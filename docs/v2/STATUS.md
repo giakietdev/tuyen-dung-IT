@@ -1,8 +1,8 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` · **Production Live:** `main` (v2.3 Playful Startup Craft & Bespoke Icons chuẩn bị merge từ `v2`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.3 — Playful Startup Craft UI, Bespoke Duotone & Tech Brand Icons, Unified `Plus Jakarta Sans` Typography READY FOR PRODUCTION (`https://vnitjobs.me`)** (đã hoàn tất M1–M5, Red Team Remediation 21/21, Cloud Staging `web-production-audit`, Production Cutover + `P0-PROD-01`, v2.1 Kinetic Tri-Tone, v2.2 Bright Daylight + D1 Showcase, và v2.3 Playful Startup Craft)
-- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor Transaction Pooler `:6543` qua `pg`/`drizzle-orm/node-postgres` + Direct `:5432`, 39/39 RLS, Private Storage, Custom OIDC Realtime)**
+- **Nhánh đang phát triển:** `v2` (`2a40c35` — v2.8 Company Map & Verified Anonymous Reviews PASS full Release Gate) · **Production Live:** `main` (`94225bb`, v2.7-B, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.8 — Company Map (Click-to-Load Facade + Branch Override Fix) & Verified Anonymous Company Reviews (4-Threat Defense-in-Depth, 42/42 RLS) READY FOR LOCAL PREVIEW & PRODUCTION CUTOVER**
+- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, đang ở `0003` — sẽ nâng lên `0004` khi Cutover v2.8)**
 
 ## Tiến Độ Milestone 1
 
@@ -274,3 +274,21 @@ Nâng cấp toàn diện trải nghiệm thị giác theo chuẩn **`docs/v2/DES
   - **Bố cục vui tươi kiểu Figma / Notion / Cal.com:** Split 2-column Asymmetric Hero (`PlayfulHeroHeadline` xoay cụm từ + nét gạch highlight vẽ tay, `PlayfulHeroStage` thẻ nổi + nút `Lưu thử` + 3 sticker nghiêng rAF mouse parallax), **4-Tile Interactive Pastel Bento Grid** (slider Gross→Net 2026 thật, chọn lịch PV `.ics ready`, mở AI Copilot `⌘K`, Blind Scorecard 1–5), lưới Job 2 cột (`layout="grid"`), chuyển `/companies` & `/salary` sang Bright Daylight header, gỡ bỏ `hero-product-stage.tsx` dư thừa.
   - **Option A Bespoke Duotone Ink-Sticker & Tech Brand Logos:** Tạo `src/components/icons/craft-icons.tsx` (4 sticker Bento 2 lớp, SLA Stopwatch, Fit Gauge Dial, La bàn lăng kính AI Copilot, Verified Seal dấu sáp răng cưa, 3 micro-SVG Remote / Bitexco TP.HCM / Tháp Rùa Hà Nội, logo Google 4 màu chuẩn) và `src/components/icons/tech-logos.tsx` (~20 logo tech thật cho Marquee, Hero, Skills & JobCard); dẹp sạch 100% `<Sparkles />` lặp lại & bỏ icon thừa trên Top Nav.
   - **Typography tiếng Việt tròn trịa & dễ thở:** Đồng bộ 100% `Plus Jakarta Sans` (`400–800`, `tabular-nums`, `letter-spacing: 0.008em`, `leading-[1.22–1.28]` cho tiêu đề tiếng Việt có dấu chồng), thêm weight `700` thật cho `JetBrains Mono` (chỉ giữ ở `⌘K`/`.ics`/slug), nâng sàn chữ nhỏ `11px → 12px`, thêm khoảng thở tiêu đề–phụ đề trên toàn bộ Card/Bento/Auth.
+
+---
+
+## v2.8 Company Map & Verified Anonymous Company Reviews (`v2`) — `DONE (RELEASE GATE PASS)`
+
+Triển khai toàn diện tính năng **Bản đồ công ty zero-billing** và **Đánh giá công ty ẩn danh xác thực** với kiến trúc phòng thủ 4 mối đe dọa đối kháng (HR đối thủ & tự buff, thuê người giả làm ứng viên, ứng viên rớt/bị đuổi nói xấu cảm tính, và chống công ty lần dấu vết ghi thù) qua 4 Wave `/swarm` (**7 atomic commits** `be439bd..2a40c35`):
+
+- **Database & Blind Vault (`39 → 42` bảng · 100% RLS):** Migration `0004_company_reviews_and_rls.sql` (dynamic `v_trgm_schema` GIN index chuẩn PM-008, zero-downtime `NOT VALID` → `VALIDATE` mở rộng `chk_reports_feedbacks_type` & `chk_ai_analysis_cache_type`), 3 bảng mới (`company_reviews`, `company_review_helpful_votes`, `reviewer_moderation_tokens`) không có FK tác giả tới `users`/`jobs`/`applications`, khóa cứng DB `CHECK` (cô lập track 3/5 tiêu chí, `abuse_escrow_token_hash IS NULL` khi `published`, `created_at` làm thô `00:00:00 UTC`), 3 Partial Unique HKDF-SHA256 Nullifiers (`REVIEW_PEPPER_SECRET` fail-fast ở Production), SSOT `publicVisibleReviewWhere(now)`.
+- **Company Map Zero-Billing & Branch Override Fix:** `src/lib/google-maps.ts` (hỗ trợ URL & `<iframe src>` giải mã `&amp;`, khóa 4 host Google Maps, 0 `fetch()` SSRF, sửa bug ghim nhầm trụ sở trên job chi nhánh/Remote/`toan-quoc`), `<CompanyMapCard />` Click-to-Load Facade (`0 KB` 3P JS khi tải trang, nút Sao chép, Chỉ đường, Báo vị trí sai `wrong_company_location`), mở `frame-src` 4 host Google Maps trên `vercel.json` (giữ nguyên 4 rule PDF CSP), live preview trong `CompanySettingsForm`.
+- **4-Threat Defense Engine, 7-Layer Anonymity & PDPL:** Conflict-of-Interest Guard (self + 90d removed HR + competitor HR 30d + Redis HR office `ipHash` overlap), 72h cooling-off toàn cục, 3 bậc chứng thực (gồm ATS `rejectApplication` recovery + 5 cổng `community_declared` với CV SHA-256 độc nhất), bộ lọc tên tiếng Việt có ngữ cảnh (`"Văn Hòa"` vs `"văn hóa"`), `pg_trgm >= 0.55` + burst fuse + Gemini `gemini-3.5-flash-lite` bounded (`attempts: 1`, fallback deterministic), điểm Bayesian nén logarit ($\kappa = 2.5$), 24h grace hold + lô xuất bản `02:00 UTC (+2..5d)`, Burn Receipt (`author_vault_hash = NULL`) + dọn PDPL `deleteCandidateAccount`, Q4 khóa 6 Portfolio Demo orgs & tắt JSON-LD `AggregateRating` trên toàn bộ showcase orgs, Server Actions hardening (`actions.ts` 1-arg → `service.ts`).
+- **UI Công khai, `/candidate/reviews`, Admin 2FA `/admin/reviews`, Copilot & MCP:** Tích hợp `<CompanyReviewsSection />`, `<CompanyMapCard />`, Organization JSON-LD trên `/companies/[slug]`, badge điểm trên `/companies`, trang quản lý `/candidate/reviews`, hàng đợi kiểm duyệt 2FA `/admin/reviews` (kèm strike & `audit_logs`), đồng bộ `reviewSummary` trên Copilot & MCP.
+
+### Bằng Chứng Nghiệm Thu Full Release Gate v2.8 (`v2 @ 2a40c35`)
+- `pnpm db:migrate` (chạy lặp idempotent trên local Postgres): **PASS** (`42/42` bảng RLS)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (exit `0`, 0 errors, 0 warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
+- `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **61/61 test files · 453/453 tests** — gồm `15` test Google Maps, `16` unit test Crypto/Scoring/Content Guard, và `15` Red-Team PostgreSQL integration tests trong `v28-reviews-defense.test.ts`)
+- `pnpm build` (`next build`): **PASS** (exit `0`, **90 App Router routes**, 0 errors)
