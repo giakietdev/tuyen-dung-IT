@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
@@ -219,19 +220,10 @@ export async function listVerifiedCompanies(
   };
 }
 
-/**
- * Loads a verified company's public profile along with its active jobs
- * (strictly filtered through `activeJobWhere(now)`).
- */
-export async function getPublicCompanyBySlug(
-  slug: string,
-  now: Date = new Date()
+async function loadPublicCompanyBySlug(
+  normalizedSlug: string,
+  now: Date
 ): Promise<PublicCompanyDetail | null> {
-  const normalizedSlug = slug.trim().toLowerCase();
-  if (!normalizedSlug) {
-    return null;
-  }
-
   const [row] = await db
     .select({
       id: organizations.id,
@@ -312,4 +304,29 @@ export async function getPublicCompanyBySlug(
     trustMetrics: mapTrustMetricsSummary(row),
     reviewSummary: reviewSummaryMap.get(row.id) ?? createEmptyCompanyReviewSummary(row.id),
   };
+}
+
+const getCachedPublicCompanyBySlug = cache((normalizedSlug: string) =>
+  loadPublicCompanyBySlug(normalizedSlug, new Date())
+);
+
+/**
+ * Loads a verified company's public profile along with its active jobs
+ * (strictly filtered through `activeJobWhere(now)`).
+ * Deduplicated per RSC request via `React.cache` when `now` is omitted (P2-07).
+ */
+export async function getPublicCompanyBySlug(
+  slug: string,
+  now?: Date
+): Promise<PublicCompanyDetail | null> {
+  const normalizedSlug = slug.trim().toLowerCase();
+  if (!normalizedSlug) {
+    return null;
+  }
+
+  if (now === undefined) {
+    return getCachedPublicCompanyBySlug(normalizedSlug);
+  }
+
+  return loadPublicCompanyBySlug(normalizedSlug, now);
 }

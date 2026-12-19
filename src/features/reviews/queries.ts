@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { publicVisibleReviewWhere } from "@/db/queries/public-visible-review-where";
 import {
@@ -46,6 +46,7 @@ export interface GetCompanyReviewsPageDataParams {
   sort?: CompanyReviewSortOption;
   page?: number;
   pageSize?: number;
+  precomputedSummary?: CompanyReviewSummary;
   now?: Date;
 }
 
@@ -181,11 +182,45 @@ export async function getCompanyReviewsSummaryMap(
   return result;
 }
 
+function buildReviewListOrderBy(sort: CompanyReviewSortOption): SQL[] {
+  if (sort === "helpful") {
+    return [
+      desc(companyReviews.helpfulCount),
+      desc(companyReviews.visibleAt),
+      desc(companyReviews.id),
+    ];
+  }
+  if (sort === "highest") {
+    return [
+      desc(companyReviews.overallRating),
+      desc(companyReviews.visibleAt),
+      desc(companyReviews.helpfulCount),
+      desc(companyReviews.id),
+    ];
+  }
+  if (sort === "lowest") {
+    return [
+      asc(companyReviews.overallRating),
+      desc(companyReviews.visibleAt),
+      desc(companyReviews.helpfulCount),
+      desc(companyReviews.id),
+    ];
+  }
+  // Default "newest": strictly sorts by quantized `visibleAt`, never raw `createdAt`
+  return [
+    desc(companyReviews.visibleAt),
+    desc(companyReviews.helpfulCount),
+    desc(companyReviews.id),
+  ];
+}
+
 /**
  * Loads the full public company reviews section payload for `/companies/[slug]`.
  *
- * Security invariants:
+ * Security & scalability invariants:
  * - Strictly filters visible rows via `publicVisibleReviewWhere(now)`.
+ * - Executes filtering, sorting, `COUNT(*)`, `LIMIT`, and `OFFSET` in PostgreSQL (P2-07).
+ * - Evaluates viewer eligibility in `passive_ui` mode so burned receipts never leak (P0-01).
  * - NEVER returns raw `createdAt`, `updatedAt`, `visibleAt`, `userId`, `authorVaultHash`,
  *   or any nullifier hash in `PublicCompanyReviewItem` (only coarse `displayPeriodLabel`).
  */
@@ -205,93 +240,78 @@ export async function getCompanyReviewsPageData(
   const track = params.track ?? "all";
   const verifiedOnly = Boolean(params.verifiedOnly);
   const sort: CompanyReviewSortOption = params.sort ?? "newest";
-
-  const visibleRows = await db
-    .select({
-      id: companyReviews.id,
-      organizationId: companyReviews.organizationId,
-      proofTier: companyReviews.proofTier,
-      reviewTrack: companyReviews.reviewTrack,
-      overallRating: companyReviews.overallRating,
-      isRecommended: companyReviews.isRecommended,
-      ratingSalary: companyReviews.ratingSalary,
-      ratingTraining: companyReviews.ratingTraining,
-      ratingManagement: companyReviews.ratingManagement,
-      ratingCulture: companyReviews.ratingCulture,
-      ratingWorkspace: companyReviews.ratingWorkspace,
-      ratingJdAccuracy: companyReviews.ratingJdAccuracy,
-      ratingInterviewerRespect: companyReviews.ratingInterviewerRespect,
-      ratingProcessTransparency: companyReviews.ratingProcessTransparency,
-      titlePlain: companyReviews.titlePlain,
-      prosPlain: companyReviews.prosPlain,
-      consPlain: companyReviews.consPlain,
-      helpfulCount: companyReviews.helpfulCount,
-      employerReplyPlain: companyReviews.employerReplyPlain,
-      employerRepliedAt: companyReviews.employerRepliedAt,
-      visibleAt: companyReviews.visibleAt,
-    })
-    .from(companyReviews)
-    .innerJoin(organizations, eq(companyReviews.organizationId, organizations.id))
-    .where(and(eq(companyReviews.organizationId, params.organizationId), publicVisibleReviewWhere(now)));
-
-  const scoringRows: ReviewScoringInput[] = [];
-  for (const row of visibleRows) {
-    if (!row.visibleAt) continue;
-    scoringRows.push({
-      proofTier: row.proofTier,
-      reviewTrack: row.reviewTrack,
-      overallRating: row.overallRating,
-      isRecommended: row.isRecommended,
-      visibleAt: row.visibleAt,
-      ratingSalary: row.ratingSalary,
-      ratingTraining: row.ratingTraining,
-      ratingManagement: row.ratingManagement,
-      ratingCulture: row.ratingCulture,
-      ratingWorkspace: row.ratingWorkspace,
-      ratingJdAccuracy: row.ratingJdAccuracy,
-      ratingInterviewerRespect: row.ratingInterviewerRespect,
-      ratingProcessTransparency: row.ratingProcessTransparency,
-    });
-  }
-
-  const summary = computeCompanyReviewSummary(params.organizationId, scoringRows, now);
-  const totalVisibleCount = visibleRows.length;
-
-  const filtered = visibleRows.filter((row) => {
-    if (!row.visibleAt) return false;
-    if (track !== "all" && row.reviewTrack !== track) return false;
-    if (verifiedOnly && row.proofTier === "community_declared") return false;
-    return true;
-  });
-
-  filtered.sort((a, b) => {
-    const visibleA = a.visibleAt?.getTime() ?? 0;
-    const visibleB = b.visibleAt?.getTime() ?? 0;
-    if (sort === "helpful") {
-      if (b.helpfulCount !== a.helpfulCount) return b.helpfulCount - a.helpfulCount;
-      if (visibleB !== visibleA) return visibleB - visibleA;
-      return b.id.localeCompare(a.id);
-    }
-    if (sort === "highest") {
-      if (b.overallRating !== a.overallRating) return b.overallRating - a.overallRating;
-      if (b.helpfulCount !== a.helpfulCount) return b.helpfulCount - a.helpfulCount;
-      return visibleB - visibleA;
-    }
-    if (sort === "lowest") {
-      if (a.overallRating !== b.overallRating) return a.overallRating - b.overallRating;
-      if (b.helpfulCount !== a.helpfulCount) return b.helpfulCount - a.helpfulCount;
-      return visibleB - visibleA;
-    }
-    // Default "newest": strictly sorts by quantized `visibleAt`, never raw `createdAt`
-    if (visibleB !== visibleA) return visibleB - visibleA;
-    if (b.helpfulCount !== a.helpfulCount) return b.helpfulCount - a.helpfulCount;
-    return b.id.localeCompare(a.id);
-  });
-
-  const total = filtered.length;
-  const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
   const offset = (page - 1) * pageSize;
-  const pageRows = filtered.slice(offset, offset + pageSize);
+
+  const listConditions: SQL[] = [
+    eq(companyReviews.organizationId, params.organizationId),
+    publicVisibleReviewWhere(now),
+  ];
+  if (track !== "all") {
+    listConditions.push(eq(companyReviews.reviewTrack, track));
+  }
+  if (verifiedOnly) {
+    listConditions.push(ne(companyReviews.proofTier, "community_declared"));
+  }
+  const listWhere = and(...listConditions);
+  const orderByClauses = buildReviewListOrderBy(sort);
+
+  const [summary, [countRow], pageRows, rawEligibility, viewerUnburnedList] = await Promise.all([
+    params.precomputedSummary
+      ? Promise.resolve(params.precomputedSummary)
+      : getCompanyReviewsSummaryMap([params.organizationId], now).then(
+          (map) =>
+            map.get(params.organizationId) ??
+            createEmptyCompanyReviewSummary(params.organizationId)
+        ),
+    db
+      .select({ cnt: sql<number>`count(*)::int` })
+      .from(companyReviews)
+      .innerJoin(organizations, eq(companyReviews.organizationId, organizations.id))
+      .where(listWhere),
+    db
+      .select({
+        id: companyReviews.id,
+        organizationId: companyReviews.organizationId,
+        proofTier: companyReviews.proofTier,
+        reviewTrack: companyReviews.reviewTrack,
+        overallRating: companyReviews.overallRating,
+        isRecommended: companyReviews.isRecommended,
+        ratingSalary: companyReviews.ratingSalary,
+        ratingTraining: companyReviews.ratingTraining,
+        ratingManagement: companyReviews.ratingManagement,
+        ratingCulture: companyReviews.ratingCulture,
+        ratingWorkspace: companyReviews.ratingWorkspace,
+        ratingJdAccuracy: companyReviews.ratingJdAccuracy,
+        ratingInterviewerRespect: companyReviews.ratingInterviewerRespect,
+        ratingProcessTransparency: companyReviews.ratingProcessTransparency,
+        titlePlain: companyReviews.titlePlain,
+        prosPlain: companyReviews.prosPlain,
+        consPlain: companyReviews.consPlain,
+        helpfulCount: companyReviews.helpfulCount,
+        employerReplyPlain: companyReviews.employerReplyPlain,
+        employerRepliedAt: companyReviews.employerRepliedAt,
+        visibleAt: companyReviews.visibleAt,
+      })
+      .from(companyReviews)
+      .innerJoin(organizations, eq(companyReviews.organizationId, organizations.id))
+      .where(listWhere)
+      .orderBy(...orderByClauses)
+      .limit(pageSize)
+      .offset(offset),
+    evaluateReviewEligibility({
+      userId: params.viewerUserId ?? null,
+      organizationId: params.organizationId,
+      mode: "passive_ui",
+      now,
+    }),
+    params.viewerUserId
+      ? listMyUnburnedReviews(params.viewerUserId, now, params.organizationId)
+      : Promise.resolve([]),
+  ]);
+
+  const totalVisibleCount = summary.totalCount;
+  const total = countRow?.cnt ?? 0;
+  const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
 
   const votedReviewIds = new Set<string>();
   if (params.viewerUserId && pageRows.length > 0) {
@@ -343,17 +363,6 @@ export async function getCompanyReviewsPageData(
         )
       : null,
   }));
-
-  const [rawEligibility, viewerUnburnedList] = await Promise.all([
-    evaluateReviewEligibility({
-      userId: params.viewerUserId ?? null,
-      organizationId: params.organizationId,
-      now,
-    }),
-    params.viewerUserId
-      ? listMyUnburnedReviews(params.viewerUserId, now, params.organizationId)
-      : Promise.resolve([]),
-  ]);
 
   return {
     summary,

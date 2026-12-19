@@ -108,8 +108,11 @@ export async function recordWorkspaceHrIpHash(
   }
 
   const redisKey = `${HR_OFFICE_IP_KEY_PREFIX}${ipHash}`;
+  const expiresAtMs = nowMs + REVIEW_HR_IP_TTL_SECONDS * 1000;
   try {
-    await redis.sadd(redisKey, organizationId);
+    // Sorted Set per-member TTL prevents one active HR from sliding-extending expired orgs (P2-02)
+    await redis.zadd(redisKey, { score: expiresAtMs, member: organizationId });
+    await redis.zremrangebyscore(redisKey, "-inf", nowMs);
     await redis.expire(redisKey, REVIEW_HR_IP_TTL_SECONDS);
     recentRecordDebounce.set(debounceKey, nowMs);
     return true;
@@ -127,6 +130,77 @@ export interface CheckHrIpOverlapOptions {
   now?: Date;
 }
 
+export interface HrOfficeIpOverlapResult {
+  competitorOverlap: boolean;
+  selfOrgOverlap: boolean;
+}
+
+/**
+ * Inspects whether `ipHash` has recently been used by HR (`owner | company_admin | recruiter`)
+ * belonging to:
+ * - ANY organization other than `targetOrgId` (`competitorOverlap`)
+ * - `targetOrgId` itself (`selfOrgOverlap`)
+ *
+ * Used strictly as soft quarantine signals (`pending_moderation`), never hard blocks,
+ * to avoid false positives on shared CGNAT/office/coffee-shop networks.
+ */
+export async function checkHrOfficeIpOverlap(
+  ipHash: string | null | undefined,
+  targetOrgId: string,
+  nowOrOptions?: Date | CheckHrIpOverlapOptions
+): Promise<HrOfficeIpOverlapResult> {
+  if (!ipHash || !targetOrgId) {
+    return { competitorOverlap: false, selfOrgOverlap: false };
+  }
+
+  const resolvedNow =
+    nowOrOptions instanceof Date ? nowOrOptions : (nowOrOptions?.now ?? new Date());
+  const nowMs = resolvedNow.getTime();
+
+  let competitorOverlap = false;
+  let selfOrgOverlap = false;
+
+  const redis = getRedisClient();
+  if (redis) {
+    const redisKey = `${HR_OFFICE_IP_KEY_PREFIX}${ipHash}`;
+    try {
+      const associatedOrgIds = await redis.zrange<string[]>(redisKey, nowMs, "+inf", {
+        byScore: true,
+      });
+      if (Array.isArray(associatedOrgIds)) {
+        selfOrgOverlap = associatedOrgIds.some((id) => id === targetOrgId);
+        competitorOverlap = associatedOrgIds.some((id) => id !== targetOrgId);
+      }
+    } catch (error) {
+      logger.warn(
+        { err: error, targetOrgId },
+        "Failed to inspect HR office IP overlap in Redis; checking in-memory fallback"
+      );
+    }
+  }
+
+  const orgMap = inMemoryHrOfficeIps.get(ipHash);
+  if (orgMap) {
+    for (const [orgId, expiresAt] of orgMap.entries()) {
+      if (expiresAt <= nowMs) {
+        orgMap.delete(orgId);
+        continue;
+      }
+      if (orgId === targetOrgId) {
+        selfOrgOverlap = true;
+      } else {
+        competitorOverlap = true;
+      }
+    }
+
+    if (orgMap.size === 0) {
+      inMemoryHrOfficeIps.delete(ipHash);
+    }
+  }
+
+  return { competitorOverlap, selfOrgOverlap };
+}
+
 /**
  * Returns `true` if `ipHash` has recently been used by HR (`owner | company_admin | recruiter`)
  * belonging to ANY organization other than `targetOrgId`.
@@ -139,48 +213,8 @@ export async function hasCompetitorHrIpOverlap(
   targetOrgId: string,
   options?: CheckHrIpOverlapOptions
 ): Promise<boolean> {
-  if (!ipHash || !targetOrgId) {
-    return false;
-  }
-
-  const nowMs = (options?.now ?? new Date()).getTime();
-  const redis = getRedisClient();
-  if (redis) {
-    const redisKey = `${HR_OFFICE_IP_KEY_PREFIX}${ipHash}`;
-    try {
-      const associatedOrgIds = await redis.smembers<string[]>(redisKey);
-      if (Array.isArray(associatedOrgIds) && associatedOrgIds.some((id) => id !== targetOrgId)) {
-        return true;
-      }
-    } catch (error) {
-      logger.warn(
-        { err: error, targetOrgId },
-        "Failed to inspect HR office IP overlap in Redis; checking in-memory fallback"
-      );
-    }
-  }
-
-  const orgMap = inMemoryHrOfficeIps.get(ipHash);
-  if (!orgMap) {
-    return false;
-  }
-
-  let hasOtherOrg = false;
-  for (const [orgId, expiresAt] of orgMap.entries()) {
-    if (expiresAt <= nowMs) {
-      orgMap.delete(orgId);
-      continue;
-    }
-    if (orgId !== targetOrgId) {
-      hasOtherOrg = true;
-    }
-  }
-
-  if (orgMap.size === 0) {
-    inMemoryHrOfficeIps.delete(ipHash);
-  }
-
-  return hasOtherOrg;
+  const result = await checkHrOfficeIpOverlap(ipHash, targetOrgId, options);
+  return result.competitorOverlap;
 }
 
 /**

@@ -981,14 +981,18 @@ export async function deleteCandidateAccount(
     await tx.delete(jobCollaborators).where(eq(jobCollaborators.userId, params.userId));
     await tx.delete(members).where(eq(members.userId, params.userId));
 
-    // PDPL v2.8 Blind Vault cleanup: sever author receipts and clear moderation strike tokens
-    // sequentially inside tx while keeping anti-Sybil nullifier hashes intact.
+    // PDPL v2.8 Blind Vault cleanup: sever author receipts, clear abuse escrow & edit windows,
+    // and delete moderation strike tokens sequentially inside tx while keeping nullifier hashes intact.
     const authorVaultHash = deriveAuthorVaultHash(params.userId);
     const moderationTokenHash = deriveModerationTokenHash(params.userId);
     await tx
       .update(companyReviews)
-      .set({ authorVaultHash: null })
+      .set({ authorVaultHash: null, editableUntil: null })
       .where(eq(companyReviews.authorVaultHash, authorVaultHash));
+    await tx
+      .update(companyReviews)
+      .set({ abuseEscrowTokenHash: null, editableUntil: null })
+      .where(eq(companyReviews.abuseEscrowTokenHash, moderationTokenHash));
     await tx
       .delete(reviewerModerationTokens)
       .where(eq(reviewerModerationTokens.tokenHash, moderationTokenHash));

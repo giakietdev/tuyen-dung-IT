@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gt, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, type DbInstance } from "@/db";
 import { aiAnalysisCache, companyReviews, type ReviewProofTier, type ReviewTrack } from "@/db/schema";
 import { unaccentVietnamese } from "@/features/reviews/content-guard";
+import { floorToUtcDay } from "@/features/reviews/crypto";
 import type {
   ReviewModerationCategory,
   ReviewModerationDecision,
@@ -224,13 +225,21 @@ function resolveGeminiReviewClient(
   return createDefaultGeminiReviewClient(env.GEMINI_API_KEY);
 }
 
-async function checkTrigramDuplicate(params: {
+export type ReviewModerationDbExecutor =
+  | DbInstance
+  | Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
+
+export async function checkTrigramDuplicate(params: {
   organizationId: string;
   candidateText: string;
   excludeReviewId?: string;
   now: Date;
+  executor?: ReviewModerationDbExecutor;
 }): Promise<{ isDuplicate: boolean; maxSimilarity: number }> {
-  const cutoff30d = new Date(params.now.getTime() - TRIGRAM_LOOKBACK_DAYS * MS_PER_DAY);
+  const executor = params.executor ?? db;
+  const cutoff30d = floorToUtcDay(
+    new Date(params.now.getTime() - TRIGRAM_LOOKBACK_DAYS * MS_PER_DAY)
+  );
 
   const conditions = [
     eq(companyReviews.organizationId, params.organizationId),
@@ -242,7 +251,7 @@ async function checkTrigramDuplicate(params: {
     conditions.push(ne(companyReviews.id, params.excludeReviewId));
   }
 
-  const [match] = await db
+  const [match] = await executor
     .select({
       sim: sql<number>`similarity(${companyReviews.normBodyTrgm}, public.f_unaccent_vn(${params.candidateText}))::double precision`,
     })
@@ -270,19 +279,43 @@ async function checkTrigramDuplicate(params: {
   };
 }
 
-async function checkCommunityBurstQuarantine(params: {
+export async function checkCommunityBurstQuarantine(params: {
   organizationId: string;
   proofTier: ReviewProofTier;
   overallRating: number;
   excludeReviewId?: string;
   now: Date;
+  executor?: ReviewModerationDbExecutor;
 }): Promise<boolean> {
+  const executor = params.executor ?? db;
+  const todayStart = floorToUtcDay(params.now);
+
+  // Universal velocity fuse across ALL proofTiers (P1-01):
+  // >= 3 non-withdrawn reviews on the same UTC day triggers burst_quarantine.
+  const universalConditions = [
+    eq(companyReviews.organizationId, params.organizationId),
+    ne(companyReviews.status, "withdrawn"),
+    gte(companyReviews.createdAt, todayStart),
+  ];
+  if (params.excludeReviewId) {
+    universalConditions.push(ne(companyReviews.id, params.excludeReviewId));
+  }
+
+  const [todayAllTiersRow] = await executor
+    .select({ cnt: sql<number>`count(*)::int` })
+    .from(companyReviews)
+    .where(and(...universalConditions));
+
+  if ((todayAllTiersRow?.cnt ?? 0) + 1 >= REVIEW_BURST_24H_LIMIT) {
+    return true;
+  }
+
   if (params.proofTier !== "community_declared") {
     return false;
   }
 
-  const cutoff24h = new Date(params.now.getTime() - 24 * MS_PER_HOUR);
-  const cutoff72h = new Date(params.now.getTime() - 72 * MS_PER_HOUR);
+  const cutoff24h = floorToUtcDay(new Date(params.now.getTime() - 24 * MS_PER_HOUR));
+  const cutoff72h = floorToUtcDay(new Date(params.now.getTime() - 72 * MS_PER_HOUR));
 
   const baseConditions = [
     eq(companyReviews.organizationId, params.organizationId),
@@ -293,12 +326,19 @@ async function checkCommunityBurstQuarantine(params: {
     baseConditions.push(ne(companyReviews.id, params.excludeReviewId));
   }
 
-  const [[count24hRow], [lowStar72hRow]] = await Promise.all([
-    db
-      .select({ cnt: sql<number>`count(*)::int` })
-      .from(companyReviews)
-      .where(and(...baseConditions, gte(companyReviews.createdAt, cutoff24h))),
-    db
+  // Strictly sequential queries so callers can safely pass a Drizzle `tx` (PM-011)
+  const [count24hRow] = await executor
+    .select({ cnt: sql<number>`count(*)::int` })
+    .from(companyReviews)
+    .where(and(...baseConditions, gte(companyReviews.createdAt, cutoff24h)));
+
+  const count24hWithCurrent = (count24hRow?.cnt ?? 0) + 1;
+  if (count24hWithCurrent >= REVIEW_BURST_24H_LIMIT) {
+    return true;
+  }
+
+  if (params.overallRating <= 2) {
+    const [lowStar72hRow] = await executor
       .select({ cnt: sql<number>`count(*)::int` })
       .from(companyReviews)
       .where(
@@ -307,18 +347,12 @@ async function checkCommunityBurstQuarantine(params: {
           gte(companyReviews.createdAt, cutoff72h),
           lte(companyReviews.overallRating, 2)
         )
-      ),
-  ]);
+      );
 
-  const count24hWithCurrent = (count24hRow?.cnt ?? 0) + 1;
-  if (count24hWithCurrent >= REVIEW_BURST_24H_LIMIT) {
-    return true;
-  }
-
-  const lowStar72hWithCurrent =
-    (lowStar72hRow?.cnt ?? 0) + (params.overallRating <= 2 ? 1 : 0);
-  if (params.overallRating <= 2 && lowStar72hWithCurrent >= REVIEW_LOW_STAR_BURST_72H_LIMIT) {
-    return true;
+    const lowStar72hWithCurrent = (lowStar72hRow?.cnt ?? 0) + 1;
+    if (lowStar72hWithCurrent >= REVIEW_LOW_STAR_BURST_72H_LIMIT) {
+      return true;
+    }
   }
 
   return false;
@@ -365,7 +399,9 @@ async function writeCachedModerationAssessment(params: {
   assessment: GeminiReviewAssessment;
   now: Date;
 }): Promise<void> {
-  const expiresAt = new Date(params.now.getTime() + REVIEW_MODERATION_CACHE_TTL_MS);
+  // Coarsen cache timestamps to UTC day to prevent sub-day submission timing correlation (P1-02)
+  const floorNow = floorToUtcDay(params.now);
+  const expiresAt = floorToUtcDay(new Date(floorNow.getTime() + REVIEW_MODERATION_CACHE_TTL_MS));
   const resultJson: Record<string, unknown> = {
     decision: params.assessment.decision,
     category: params.assessment.category,
@@ -381,7 +417,7 @@ async function writeCachedModerationAssessment(params: {
       modelName: params.modelName,
       resultJson,
       expiresAt,
-      createdAt: params.now,
+      createdAt: floorNow,
     })
     .onConflictDoUpdate({
       target: aiAnalysisCache.cacheKey,
@@ -390,7 +426,7 @@ async function writeCachedModerationAssessment(params: {
         modelName: params.modelName,
         resultJson,
         expiresAt,
-        createdAt: params.now,
+        createdAt: floorNow,
       },
     });
 }
@@ -404,6 +440,7 @@ export interface EvaluateReviewModerationParams {
   prosPlain: string;
   consPlain: string;
   competitorHrIpOverlap: boolean;
+  selfHrIpOverlap?: boolean;
   excludeReviewId?: string;
   geminiClient?: GeminiReviewModerationClient;
   skipCache?: boolean;
@@ -458,6 +495,11 @@ export async function evaluateReviewModeration(
     reasons.push("Phát hiện trùng mạng văn phòng với phiên làm việc HR của tổ chức khác.");
   }
 
+  if (params.selfHrIpOverlap) {
+    riskFlags.add("self_hr_ip_overlap");
+    reasons.push("Phát hiện trùng mạng văn phòng với phiên làm việc HR của chính doanh nghiệp này.");
+  }
+
   const legalMatches = detectLegalAllegationKeywords(candidateText);
   if (legalMatches.length > 0) {
     riskFlags.add("legal_allegation");
@@ -499,8 +541,22 @@ export async function evaluateReviewModeration(
         aiAssessment = geminiReviewModerationSchema.parse(rawVerdict);
         provider = "gemini";
         modelName = activeModel;
+      } catch (error) {
+        logger.warn(
+          { err: error, organizationId: params.organizationId },
+          "Gemini review moderation unavailable; failing closed to pending_moderation"
+        );
+        // Fail closed whenever Gemini is configured and unavailable/invalid (P1-04)
+        riskFlags.add("ai_unavailable_quarantine");
+        reasons.push(
+          "Hệ thống kiểm duyệt AI tạm thời gián đoạn nên bài viết được chuyển sang hàng chờ kiểm duyệt thủ công."
+        );
+        provider = "deterministic_fallback";
+        modelName = null;
+      }
 
-        if (!params.skipCache) {
+      if (aiAssessment && !params.skipCache) {
+        try {
           await writeCachedModerationAssessment({
             cacheKey,
             contentHash,
@@ -508,14 +564,12 @@ export async function evaluateReviewModeration(
             assessment: aiAssessment,
             now,
           });
+        } catch (cacheError) {
+          logger.warn(
+            { err: cacheError, organizationId: params.organizationId },
+            "Failed to write review moderation cache entry"
+          );
         }
-      } catch (error) {
-        logger.warn(
-          { err: error, organizationId: params.organizationId },
-          "Gemini review moderation unavailable; using deterministic fallback"
-        );
-        provider = "deterministic_fallback";
-        modelName = null;
       }
     }
   }

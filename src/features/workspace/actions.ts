@@ -413,6 +413,7 @@ export async function updateOrgMemberRoleAction(
           id: members.id,
           userId: members.userId,
           role: members.role,
+          createdAt: members.createdAt,
         })
         .from(members)
         .where(and(eq(members.id, memberId), eq(members.organizationId, ctx.organization.id)))
@@ -523,6 +524,7 @@ export async function removeOrgMemberAction(
           id: members.id,
           userId: members.userId,
           role: members.role,
+          createdAt: members.createdAt,
         })
         .from(members)
         .where(and(eq(members.id, memberId), eq(members.organizationId, ctx.organization.id)))
@@ -598,6 +600,7 @@ export async function removeOrgMemberAction(
         metadataJson: {
           targetUserId: target.userId,
           removedRole: target.role,
+          memberCreatedAt: target.createdAt.toISOString(),
         },
       });
 

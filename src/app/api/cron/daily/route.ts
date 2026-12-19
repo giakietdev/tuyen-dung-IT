@@ -1,5 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
+import { and, isNotNull, lte } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { companyReviews } from "@/db/schema";
 import { dispatchDueJobAlerts } from "@/features/candidate/engagement/service";
 import {
   purgeExpiredAiAnalysisCache,
@@ -63,6 +66,12 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
     const skillCounts = await refreshSkillJobCounts(now);
     const pdplPurge = await purgeExpiredRejectedCvs(now);
     const aiCachePurge = await purgeExpiredAiAnalysisCache(now);
+    const clearedReviews = await db
+      .update(companyReviews)
+      .set({ editableUntil: null })
+      .where(and(isNotNull(companyReviews.editableUntil), lte(companyReviews.editableUntil, now)))
+      .returning({ id: companyReviews.id });
+    const clearedReviewEditWindows = clearedReviews.length;
     const jobAlerts = await dispatchDueJobAlerts(now);
 
     logger.info(
@@ -78,6 +87,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         pdplPurgeStorageDeleted: pdplPurge.storageDeletedCount,
         pdplPurgeStorageFailed: pdplPurge.storageFailedCount,
         expiredAiCacheDeletedCount: aiCachePurge.deletedCount,
+        clearedReviewEditWindows,
       },
       "Daily cron completed"
     );
@@ -92,6 +102,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         jobAlerts,
         pdplPurge,
         expiredAiCacheDeletedCount: aiCachePurge.deletedCount,
+        clearedReviewEditWindows,
       },
       { status: 200 }
     );

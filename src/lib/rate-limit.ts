@@ -31,6 +31,7 @@ export type RateLimitBucket =
   | "contact_feedback"
   | "data_export"
   | "review_submit"
+  | "review_edit"
   | "review_vote"
   | "review_reply"
   | "review_report";
@@ -71,6 +72,7 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   contact_feedback: { limit: 5, windowMs: 3_600_000, upstashWindow: "3600 s" },
   data_export: { limit: 5, windowMs: 3_600_000, upstashWindow: "1 h" },
   review_submit: { limit: 3, windowMs: 86_400_000, upstashWindow: "86400 s" },
+  review_edit: { limit: 6, windowMs: 86_400_000, upstashWindow: "86400 s" },
   review_vote: { limit: 30, windowMs: 3_600_000, upstashWindow: "3600 s" },
   review_reply: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
   review_report: { limit: 10, windowMs: 86_400_000, upstashWindow: "86400 s" },

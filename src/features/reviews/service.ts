@@ -11,6 +11,8 @@ import {
   members,
   organizations,
   reportsFeedbacks,
+  reviewerModerationTokens,
+  talentInvites,
   users,
   type ReviewProofTier,
   type ReviewStatus,
@@ -41,10 +43,12 @@ import {
   evaluateReviewEligibility,
 } from "@/features/reviews/eligibility";
 import {
+  checkCommunityBurstQuarantine,
+  checkTrigramDuplicate,
   evaluateReviewModeration,
   type GeminiReviewModerationClient,
 } from "@/features/reviews/moderation";
-import { hasCompetitorHrIpOverlap } from "@/features/reviews/office-ip-guard";
+import { checkHrOfficeIpOverlap } from "@/features/reviews/office-ip-guard";
 import {
   reportCompanyReviewSchema,
   reviewIdInputSchema,
@@ -53,11 +57,12 @@ import {
   updateMyReviewSchema,
   type ReportCompanyReviewInput,
   type ReviewIdInput,
+  type ReviewReportReasonCode,
   type SubmitCompanyReviewInput,
   type SubmitEmployerReviewReplyInput,
   type UpdateMyReviewInput,
 } from "@/features/reviews/schemas";
-import type { CommunityGateStatus } from "@/features/reviews/types";
+import type { CommunityGateStatus, ReviewModerationVerdict } from "@/features/reviews/types";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import {
   REVIEW_EDIT_GRACE_HOURS,
@@ -68,6 +73,15 @@ import { checkRateLimit } from "@/lib/rate-limit";
 
 const MS_PER_HOUR = 3_600_000;
 const MS_PER_DAY = 86_400_000;
+
+const REVIEW_REPORT_REASON_LABELS: Readonly<Record<ReviewReportReasonCode, string>> = {
+  doxxing_pii: "Tiết lộ thông tin cá nhân / danh tính (Doxxing)",
+  profanity_harassment: "Ngôn từ xúc phạm, công kích hoặc quấy rối",
+  fake_review: "Nghi ngờ đánh giá giả mạo hoặc không đúng sự thật",
+  defamation_legal: "Cáo buộc pháp lý chưa kiểm chứng hoặc bôi nhọ",
+  conflict_of_interest: "Xung đột lợi ích (nội bộ hoặc đối thủ cạnh tranh)",
+  other: "Lý do vi phạm khác",
+};
 
 export interface ReviewActionOptions {
   now?: Date;
@@ -94,7 +108,7 @@ export type SubmitCompanyReviewActionResult =
       proofTier: ReviewProofTier;
       reviewTrack: ReviewTrack;
       receiptBurned: boolean;
-      editableUntil: string;
+      editableUntil: string | null;
       visibleAt: string | null;
       riskFlags: string[];
     }
@@ -274,14 +288,91 @@ function normalizeAndValidateSubRatings(
   };
 }
 
-async function loadOrganizationMemberNames(organizationId: string): Promise<string[]> {
-  const rows = await db
-    .select({ name: users.name })
-    .from(members)
-    .innerJoin(users, eq(members.userId, users.id))
-    .where(and(eq(members.organizationId, organizationId), isNull(users.deletedAt)));
+function reconcilePostLockModeration(params: {
+  verdict: ReviewModerationVerdict;
+  initialStatus: ReviewStatus;
+  initialVisibleAt: Date | null;
+  initialEscrow: string | null;
+  userId: string;
+  txBurstTriggered: boolean;
+  txTrigramDuplicate: boolean;
+}): {
+  status: ReviewStatus;
+  visibleAt: Date | null;
+  abuseEscrowTokenHash: string | null;
+  riskFlags: string[];
+  moderationSummaryJson: Record<string, unknown>;
+} {
+  const riskFlagSet = new Set(params.verdict.riskFlags);
+  const reasons = [...params.verdict.reasons];
+  let status = params.initialStatus;
+  let visibleAt = params.initialVisibleAt;
+  let abuseEscrowTokenHash = params.initialEscrow;
+  let decision = params.verdict.decision;
+  let category = params.verdict.category;
 
-  return rows.map((row) => row.name).filter((name) => Boolean(name && name.trim().length > 0));
+  if (params.txBurstTriggered && !riskFlagSet.has("burst_quarantine")) {
+    riskFlagSet.add("burst_quarantine");
+    reasons.push("Phát hiện mật độ đánh giá tăng đột biến trong thời gian ngắn.");
+  }
+
+  if (params.txTrigramDuplicate && !riskFlagSet.has("trigram_duplicate")) {
+    riskFlagSet.add("trigram_duplicate");
+    reasons.push("Nội dung trùng lặp cao với một đánh giá gần đây của công ty này.");
+  }
+
+  if (params.txBurstTriggered || params.txTrigramDuplicate) {
+    status = "pending_moderation";
+    visibleAt = null;
+    abuseEscrowTokenHash = deriveModerationTokenHash(params.userId);
+    decision = "pending_moderation";
+    if (!riskFlagSet.has("legal_allegation")) {
+      category = "coordinated_spam";
+    }
+  }
+
+  return {
+    status,
+    visibleAt,
+    abuseEscrowTokenHash,
+    riskFlags: Array.from(riskFlagSet),
+    moderationSummaryJson: {
+      decision,
+      category,
+      reasons,
+      provider: params.verdict.provider,
+      modelName: params.verdict.modelName,
+    },
+  };
+}
+
+async function loadOrganizationMemberNames(organizationId: string): Promise<string[]> {
+  const [activeRows, formerRows] = await Promise.all([
+    db
+      .select({ name: users.name })
+      .from(members)
+      .innerJoin(users, eq(members.userId, users.id))
+      .where(and(eq(members.organizationId, organizationId), isNull(users.deletedAt))),
+    db
+      .selectDistinct({ name: users.name })
+      .from(auditLogs)
+      .innerJoin(users, sql`${users.id}::text = ${auditLogs.metadataJson}->>'targetUserId'`)
+      .where(
+        and(
+          eq(auditLogs.action, "workspace.member_removed"),
+          eq(auditLogs.organizationId, organizationId),
+          isNull(users.deletedAt)
+        )
+      ),
+  ]);
+
+  const uniqueNames = new Set<string>();
+  for (const row of [...activeRows, ...formerRows]) {
+    if (row.name && row.name.trim().length > 0) {
+      uniqueNames.add(row.name);
+    }
+  }
+  return Array.from(uniqueNames);
 }
 
 /**
@@ -399,7 +490,11 @@ export async function submitCompanyReviewAction(
     }
 
     const { ipHash } = extractRequestConsentMeta(reqHeaders);
-    const competitorHrIpOverlap = await hasCompetitorHrIpOverlap(ipHash, org.id, { now });
+    const { competitorOverlap, selfOrgOverlap } = await checkHrOfficeIpOverlap(
+      ipHash,
+      org.id,
+      now
+    );
 
     const moderationVerdict = await evaluateReviewModeration({
       organizationId: org.id,
@@ -409,7 +504,8 @@ export async function submitCompanyReviewAction(
       titlePlain: parsed.data.titlePlain,
       prosPlain: parsed.data.prosPlain,
       consPlain: parsed.data.consPlain,
-      competitorHrIpOverlap,
+      competitorHrIpOverlap: competitorOverlap,
+      selfHrIpOverlap: selfOrgOverlap,
       geminiClient: options?.geminiClient,
       skipCache: options?.skipModerationCache,
       now,
@@ -437,32 +533,57 @@ export async function submitCompanyReviewAction(
     const authorVaultHash = burnReceipt ? null : deriveAuthorVaultHash(session.user.id);
 
     const isClean = moderationVerdict.decision === "allow";
-    const status: ReviewStatus = isClean ? "published" : "pending_moderation";
-    const abuseEscrowTokenHash = isClean ? null : deriveModerationTokenHash(session.user.id);
+    const initialStatus: ReviewStatus = isClean ? "published" : "pending_moderation";
+    const initialEscrow = isClean ? null : deriveModerationTokenHash(session.user.id);
 
-    const editableUntil = floorToUtcHour(
-      new Date(now.getTime() + REVIEW_EDIT_GRACE_HOURS * MS_PER_HOUR)
-    );
-    const visibleAt = isClean ? computeQuantizedVisibleAt(now) : null;
+    const editableUntil = burnReceipt
+      ? null
+      : floorToUtcHour(new Date(now.getTime() + REVIEW_EDIT_GRACE_HOURS * MS_PER_HOUR));
+    const initialVisibleAt = isClean ? computeQuantizedVisibleAt(now) : null;
     const coarseDay = floorToUtcDay(now);
-
-    const moderationSummaryJson: Record<string, unknown> = {
-      decision: moderationVerdict.decision,
-      category: moderationVerdict.category,
-      reasons: moderationVerdict.reasons,
-      provider: moderationVerdict.provider,
-      modelName: moderationVerdict.modelName,
-    };
+    const candidateText = `${parsed.data.titlePlain} ${parsed.data.prosPlain} ${parsed.data.consPlain}`;
 
     try {
       const inserted = await db.transaction(async (tx) => {
+        // Lock organization row to serialize concurrent burst/trigram checks (P1-03, PM-011 sequential)
+        await tx
+          .select({ id: organizations.id })
+          .from(organizations)
+          .where(eq(organizations.id, org.id))
+          .for("update");
+
+        const txBurstTriggered = await checkCommunityBurstQuarantine({
+          organizationId: org.id,
+          proofTier: eligibility.proofTier,
+          overallRating: parsed.data.overallRating,
+          now,
+          executor: tx,
+        });
+
+        const txTrigramResult = await checkTrigramDuplicate({
+          organizationId: org.id,
+          candidateText,
+          now,
+          executor: tx,
+        });
+
+        const reconciled = reconcilePostLockModeration({
+          verdict: moderationVerdict,
+          initialStatus,
+          initialVisibleAt,
+          initialEscrow,
+          userId: session.user.id,
+          txBurstTriggered,
+          txTrigramDuplicate: txTrigramResult.isDuplicate,
+        });
+
         const [row] = await tx
           .insert(companyReviews)
           .values({
             organizationId: org.id,
             proofTier: eligibility.proofTier,
             reviewTrack: eligibility.reviewTrack,
-            status,
+            status: reconciled.status,
             overallRating: parsed.data.overallRating,
             isRecommended: parsed.data.isRecommended,
             ...subRatingsCheck.values,
@@ -473,17 +594,26 @@ export async function submitCompanyReviewAction(
             emailNullifierHash,
             proofNullifierHash,
             authorVaultHash,
-            abuseEscrowTokenHash,
-            riskFlags: moderationVerdict.riskFlags,
-            moderationSummaryJson,
+            abuseEscrowTokenHash: reconciled.abuseEscrowTokenHash,
+            riskFlags: reconciled.riskFlags,
+            moderationSummaryJson: reconciled.moderationSummaryJson,
             editableUntil,
-            visibleAt,
+            visibleAt: reconciled.visibleAt,
             createdAt: coarseDay,
             updatedAt: coarseDay,
           })
           .returning({ id: companyReviews.id });
 
-        return row;
+        if (!row) {
+          return null;
+        }
+
+        return {
+          id: row.id,
+          status: reconciled.status,
+          visibleAt: reconciled.visibleAt,
+          riskFlags: reconciled.riskFlags,
+        };
       });
 
       if (!inserted) {
@@ -502,13 +632,13 @@ export async function submitCompanyReviewAction(
       return {
         ok: true,
         reviewId: inserted.id,
-        status,
+        status: inserted.status,
         proofTier: eligibility.proofTier,
         reviewTrack: eligibility.reviewTrack,
         receiptBurned: burnReceipt,
-        editableUntil: editableUntil.toISOString(),
-        visibleAt: visibleAt?.toISOString() ?? null,
-        riskFlags: moderationVerdict.riskFlags,
+        editableUntil: editableUntil?.toISOString() ?? null,
+        visibleAt: inserted.visibleAt?.toISOString() ?? null,
+        riskFlags: inserted.riskFlags,
       };
     } catch (insertError) {
       if (isPgUniqueViolation(insertError)) {
@@ -548,6 +678,17 @@ export async function updateMyReviewAction(
     const now = options?.now ?? new Date();
     const reqHeaders = await resolveRequestHeaders();
     const session = await requireSession({ headers: reqHeaders });
+
+    const rateLimit = await checkRateLimit("review_edit", session.user.id);
+    if (!rateLimit.allowed) {
+      return {
+        ok: false,
+        error: "Bạn đã đạt giới hạn chỉnh sửa đánh giá trong 24 giờ. Vui lòng thử lại sau.",
+        code: "RATE_LIMITED",
+        statusCode: 429,
+      };
+    }
+
     const vaultHash = deriveAuthorVaultHash(session.user.id);
 
     const [existing] = await db
@@ -555,6 +696,9 @@ export async function updateMyReviewAction(
         id: companyReviews.id,
         organizationId: companyReviews.organizationId,
         organizationSlug: organizations.slug,
+        organizationVerificationStatus: organizations.verificationStatus,
+        organizationBannedAt: organizations.bannedAt,
+        organizationDeletedAt: organizations.deletedAt,
         proofTier: companyReviews.proofTier,
         reviewTrack: companyReviews.reviewTrack,
         status: companyReviews.status,
@@ -577,6 +721,53 @@ export async function updateMyReviewAction(
         error: "Không tìm thấy bài đánh giá thuộc tài khoản của bạn (hoặc liên kết đã bị cắt).",
         code: "REVIEW_NOT_FOUND",
         statusCode: 404,
+      };
+    }
+
+    if (
+      existing.organizationDeletedAt !== null ||
+      existing.organizationBannedAt !== null ||
+      existing.organizationVerificationStatus !== "verified"
+    ) {
+      return {
+        ok: false,
+        error: "Doanh nghiệp này hiện không mở tính năng chỉnh sửa đánh giá công khai.",
+        code: "ORG_UNAVAILABLE",
+        statusCode: 403,
+      };
+    }
+
+    const conflict = await checkReviewerConflictOfInterest(
+      session.user.id,
+      session.user.email,
+      existing.organizationId,
+      now
+    );
+    if (conflict.conflict) {
+      return {
+        ok: false,
+        error:
+          conflict.message ?? "Tài khoản không đủ điều kiện chỉnh sửa do xung đột lợi ích.",
+        code: conflict.conflict,
+        statusCode: 403,
+      };
+    }
+
+    const moderationTokenHash = deriveModerationTokenHash(session.user.id);
+    const [strikeRow] = await db
+      .select({ cooldownUntil: reviewerModerationTokens.cooldownUntil })
+      .from(reviewerModerationTokens)
+      .where(eq(reviewerModerationTokens.tokenHash, moderationTokenHash))
+      .limit(1);
+
+    if (strikeRow?.cooldownUntil && strikeRow.cooldownUntil.getTime() > now.getTime()) {
+      return {
+        ok: false,
+        error:
+          "Tài khoản đang trong thời gian tạm khóa quyền đánh giá do vi phạm quy chuẩn cộng đồng trước đó.",
+        code: "MODERATION_COOLDOWN",
+        statusCode: 403,
+        cooldownEndsAt: strikeRow.cooldownUntil.toISOString(),
       };
     }
 
@@ -622,10 +813,10 @@ export async function updateMyReviewAction(
     }
 
     const { ipHash } = extractRequestConsentMeta(reqHeaders);
-    const competitorHrIpOverlap = await hasCompetitorHrIpOverlap(
+    const { competitorOverlap, selfOrgOverlap } = await checkHrOfficeIpOverlap(
       ipHash,
       existing.organizationId,
-      { now }
+      now
     );
 
     const moderationVerdict = await evaluateReviewModeration({
@@ -636,7 +827,8 @@ export async function updateMyReviewAction(
       titlePlain: parsed.data.titlePlain,
       prosPlain: parsed.data.prosPlain,
       consPlain: parsed.data.consPlain,
-      competitorHrIpOverlap,
+      competitorHrIpOverlap: competitorOverlap,
+      selfHrIpOverlap: selfOrgOverlap,
       excludeReviewId: existing.id,
       geminiClient: options?.geminiClient,
       skipCache: options?.skipModerationCache,
@@ -656,36 +848,62 @@ export async function updateMyReviewAction(
     }
 
     const isClean = moderationVerdict.decision === "allow";
-    const nextStatus: ReviewStatus = isClean ? "published" : "pending_moderation";
-    const nextEscrow = isClean ? null : deriveModerationTokenHash(session.user.id);
-    const nextVisibleAt = isClean
+    const initialStatus: ReviewStatus = isClean ? "published" : "pending_moderation";
+    const initialEscrow = isClean ? null : moderationTokenHash;
+    const initialVisibleAt = isClean
       ? (existing.visibleAt ?? computeQuantizedVisibleAt(now))
       : null;
     const coarseDay = floorToUtcDay(now);
-
-    const moderationSummaryJson: Record<string, unknown> = {
-      decision: moderationVerdict.decision,
-      category: moderationVerdict.category,
-      reasons: moderationVerdict.reasons,
-      provider: moderationVerdict.provider,
-      modelName: moderationVerdict.modelName,
-    };
+    const candidateText = `${parsed.data.titlePlain} ${parsed.data.prosPlain} ${parsed.data.consPlain}`;
 
     const updated = await db.transaction(async (tx) => {
+      await tx
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(eq(organizations.id, existing.organizationId))
+        .for("update");
+
+      const txBurstTriggered = await checkCommunityBurstQuarantine({
+        organizationId: existing.organizationId,
+        proofTier: existing.proofTier,
+        overallRating: parsed.data.overallRating,
+        excludeReviewId: existing.id,
+        now,
+        executor: tx,
+      });
+
+      const txTrigramResult = await checkTrigramDuplicate({
+        organizationId: existing.organizationId,
+        candidateText,
+        excludeReviewId: existing.id,
+        now,
+        executor: tx,
+      });
+
+      const reconciled = reconcilePostLockModeration({
+        verdict: moderationVerdict,
+        initialStatus,
+        initialVisibleAt,
+        initialEscrow,
+        userId: session.user.id,
+        txBurstTriggered,
+        txTrigramDuplicate: txTrigramResult.isDuplicate,
+      });
+
       const [row] = await tx
         .update(companyReviews)
         .set({
-          status: nextStatus,
+          status: reconciled.status,
           overallRating: parsed.data.overallRating,
           isRecommended: parsed.data.isRecommended,
           ...subRatingsCheck.values,
           titlePlain: parsed.data.titlePlain,
           prosPlain: parsed.data.prosPlain,
           consPlain: parsed.data.consPlain,
-          abuseEscrowTokenHash: nextEscrow,
-          riskFlags: moderationVerdict.riskFlags,
-          moderationSummaryJson,
-          visibleAt: nextVisibleAt,
+          abuseEscrowTokenHash: reconciled.abuseEscrowTokenHash,
+          riskFlags: reconciled.riskFlags,
+          moderationSummaryJson: reconciled.moderationSummaryJson,
+          visibleAt: reconciled.visibleAt,
           updatedAt: coarseDay,
         })
         .where(
@@ -697,7 +915,15 @@ export async function updateMyReviewAction(
         )
         .returning({ id: companyReviews.id });
 
-      return row;
+      if (!row) {
+        return null;
+      }
+
+      return {
+        id: row.id,
+        status: reconciled.status,
+        visibleAt: reconciled.visibleAt,
+      };
     });
 
     if (!updated) {
@@ -716,9 +942,9 @@ export async function updateMyReviewAction(
     return {
       ok: true,
       reviewId: updated.id,
-      status: nextStatus,
+      status: updated.status,
       editableUntil: existing.editableUntil.toISOString(),
-      visibleAt: nextVisibleAt?.toISOString() ?? null,
+      visibleAt: updated.visibleAt?.toISOString() ?? null,
     };
   } catch (error) {
     return handleActionError(error, "updateMyReviewAction");
@@ -786,6 +1012,7 @@ export async function withdrawMyReviewAction(
         .set({
           status: "withdrawn",
           abuseEscrowTokenHash: null,
+          editableUntil: null,
           visibleAt: null,
           updatedAt: coarseDay,
         })
@@ -863,6 +1090,7 @@ export async function burnReviewReceiptAction(
       .update(companyReviews)
       .set({
         authorVaultHash: null,
+        editableUntil: null,
         updatedAt: coarseDay,
       })
       .where(
@@ -950,6 +1178,7 @@ export async function retractPublishedReviewAction(
         .set({
           status: "retracted_by_author",
           abuseEscrowTokenHash: null,
+          editableUntil: null,
           updatedAt: coarseDay,
         })
         .where(
@@ -1214,23 +1443,54 @@ export async function submitEmployerReviewReplyAction(
       };
     }
 
-    // Load candidate names & emails who applied to this org for Anti-Doxxing Guard
-    const applicantRows = await db
-      .selectDistinct({
-        name: users.name,
-        email: users.email,
-      })
-      .from(applications)
-      .innerJoin(users, eq(applications.candidateUserId, users.id))
-      .where(and(eq(applications.organizationId, ctx.organization.id), isNull(users.deletedAt)));
+    // Load candidate, invited talent, and former hiring_manager identities for Anti-Doxxing Guard (P2-04)
+    const [applicantRows, invitedTalentRows, formerHmRows] = await Promise.all([
+      db
+        .selectDistinct({
+          name: users.name,
+          email: users.email,
+        })
+        .from(applications)
+        .innerJoin(users, eq(applications.candidateUserId, users.id))
+        .where(and(eq(applications.organizationId, ctx.organization.id), isNull(users.deletedAt))),
+      db
+        .selectDistinct({
+          name: users.name,
+          email: users.email,
+        })
+        .from(talentInvites)
+        .innerJoin(users, eq(talentInvites.candidateUserId, users.id))
+        .where(
+          and(eq(talentInvites.organizationId, ctx.organization.id), isNull(users.deletedAt))
+        ),
+      db
+        .selectDistinct({
+          name: users.name,
+          email: users.email,
+        })
+        .from(auditLogs)
+        .innerJoin(users, sql`${users.id}::text = ${auditLogs.metadataJson}->>'targetUserId'`)
+        .where(
+          and(
+            eq(auditLogs.action, "workspace.member_removed"),
+            eq(auditLogs.organizationId, ctx.organization.id),
+            sql`${auditLogs.metadataJson}->>'removedRole' = 'hiring_manager'`,
+            isNull(users.deletedAt)
+          )
+        ),
+    ]);
 
-    const candidateNames = applicantRows.map((row) => row.name).filter(Boolean);
-    const candidateEmails = applicantRows.map((row) => row.email).filter(Boolean);
+    const nameSet = new Set<string>();
+    const emailSet = new Set<string>();
+    for (const row of [...applicantRows, ...invitedTalentRows, ...formerHmRows]) {
+      if (row.name) nameSet.add(row.name);
+      if (row.email) emailSet.add(row.email);
+    }
 
     const replyCheck = validateEmployerReplyAntiDoxxing({
       replyPlain: parsed.data.replyPlain,
-      candidateNames,
-      candidateEmails,
+      candidateNames: Array.from(nameSet),
+      candidateEmails: Array.from(emailSet),
     });
 
     if (!replyCheck.ok) {
@@ -1373,22 +1633,120 @@ export async function reportCompanyReviewAction(
       };
     }
 
-    // Prevent duplicate open report by same reporter on the same review
-    const [existingOpenReport] = await db
-      .select({ id: reportsFeedbacks.id })
-      .from(reportsFeedbacks)
-      .where(
-        and(
-          eq(reportsFeedbacks.type, "review_violation"),
-          eq(reportsFeedbacks.targetType, "review"),
-          eq(reportsFeedbacks.targetId, review.id),
-          eq(reportsFeedbacks.reporterUserId, session.user.id),
-          inArray(reportsFeedbacks.status, ["open", "in_review"])
-        )
-      )
-      .limit(1);
+    const reasonLabel = REVIEW_REPORT_REASON_LABELS[parsed.data.reasonCode];
+    const formattedDescription = `${reasonLabel}: ${parsed.data.descriptionPlain}`;
+    const cutoff30d = new Date(now.getTime() - 30 * MS_PER_DAY);
 
-    if (existingOpenReport) {
+    const reportOutcome = await db.transaction(async (tx) => {
+      // Lock organization row to prevent concurrent employer dispute cap bypass (P2-04, PM-011 sequential)
+      await tx
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(eq(organizations.id, review.organizationId))
+        .for("update");
+
+      // Prevent duplicate open report by same reporter on the same review
+      const [existingOpenReport] = await tx
+        .select({ id: reportsFeedbacks.id })
+        .from(reportsFeedbacks)
+        .where(
+          and(
+            eq(reportsFeedbacks.type, "review_violation"),
+            eq(reportsFeedbacks.targetType, "review"),
+            eq(reportsFeedbacks.targetId, review.id),
+            eq(reportsFeedbacks.reporterUserId, session.user.id),
+            inArray(reportsFeedbacks.status, ["open", "in_review"])
+          )
+        )
+        .limit(1);
+
+      if (existingOpenReport) {
+        return { kind: "already_reported" as const };
+      }
+
+      // Check whether reporter is a current OR former org member subject to employer dispute cap
+      const [currentOrgMemberRow] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .where(
+          and(
+            eq(members.userId, session.user.id),
+            eq(members.organizationId, review.organizationId)
+          )
+        )
+        .limit(1);
+
+      let isOrgAffiliatedReporter = Boolean(currentOrgMemberRow);
+      if (!isOrgAffiliatedReporter) {
+        const [formerOrgMemberRow] = await tx
+          .select({ id: auditLogs.id })
+          .from(auditLogs)
+          .where(
+            and(
+              eq(auditLogs.action, "workspace.member_removed"),
+              eq(auditLogs.organizationId, review.organizationId),
+              sql`${auditLogs.metadataJson}->>'targetUserId' = ${session.user.id}`
+            )
+          )
+          .limit(1);
+        isOrgAffiliatedReporter = Boolean(formerOrgMemberRow);
+      }
+
+      if (isOrgAffiliatedReporter) {
+        const [disputeCountRow] = await tx
+          .select({ cnt: sql<number>`count(*)::int` })
+          .from(reportsFeedbacks)
+          .innerJoin(companyReviews, eq(reportsFeedbacks.targetId, companyReviews.id))
+          .where(
+            and(
+              eq(reportsFeedbacks.type, "review_violation"),
+              eq(reportsFeedbacks.targetType, "review"),
+              eq(companyReviews.organizationId, review.organizationId),
+              inArray(reportsFeedbacks.status, ["open", "in_review"]),
+              gte(reportsFeedbacks.createdAt, cutoff30d),
+              sql`(
+                EXISTS (
+                  SELECT 1 FROM members m
+                  WHERE m.user_id = ${reportsFeedbacks.reporterUserId}
+                    AND m.organization_id = ${review.organizationId}
+                )
+                OR EXISTS (
+                  SELECT 1 FROM audit_logs al
+                  WHERE al.action = 'workspace.member_removed'
+                    AND al.organization_id = ${review.organizationId}
+                    AND al.metadata_json->>'targetUserId' = ${reportsFeedbacks.reporterUserId}::text
+                )
+              )`
+            )
+          );
+
+        if ((disputeCountRow?.cnt ?? 0) >= REVIEW_EMPLOYER_DISPUTE_CAP_30D) {
+          return { kind: "cap_reached" as const };
+        }
+      }
+
+      const [created] = await tx
+        .insert(reportsFeedbacks)
+        .values({
+          reporterUserId: session.user.id,
+          reporterEmail: session.user.email,
+          type: "review_violation",
+          targetType: "review",
+          targetId: review.id,
+          descriptionPlain: formattedDescription,
+          status: "open",
+          createdAt: now,
+        })
+        .returning({ id: reportsFeedbacks.id });
+
+      if (!created) {
+        return { kind: "insert_failed" as const };
+      }
+
+      return { kind: "ok" as const, reportId: created.id };
+    });
+
+    if (reportOutcome.kind === "already_reported") {
       return {
         ok: false,
         error: "Bạn đã gửi báo cáo cho bài đánh giá này và yêu cầu đang được xem xét.",
@@ -1397,66 +1755,16 @@ export async function reportCompanyReviewAction(
       };
     }
 
-    // Check employer dispute cap (<= 5 open/in_review reports per 30 days per organization)
-    const [orgMemberRow] = await db
-      .select({ id: members.id })
-      .from(members)
-      .where(
-        and(
-          eq(members.userId, session.user.id),
-          eq(members.organizationId, review.organizationId)
-        )
-      )
-      .limit(1);
-
-    if (orgMemberRow) {
-      const cutoff30d = new Date(now.getTime() - 30 * MS_PER_DAY);
-      const [disputeCountRow] = await db
-        .select({ cnt: sql<number>`count(*)::int` })
-        .from(reportsFeedbacks)
-        .innerJoin(companyReviews, eq(reportsFeedbacks.targetId, companyReviews.id))
-        .innerJoin(
-          members,
-          and(
-            eq(members.userId, reportsFeedbacks.reporterUserId),
-            eq(members.organizationId, review.organizationId)
-          )
-        )
-        .where(
-          and(
-            eq(reportsFeedbacks.type, "review_violation"),
-            eq(reportsFeedbacks.targetType, "review"),
-            eq(companyReviews.organizationId, review.organizationId),
-            inArray(reportsFeedbacks.status, ["open", "in_review"]),
-            gte(reportsFeedbacks.createdAt, cutoff30d)
-          )
-        );
-
-      if ((disputeCountRow?.cnt ?? 0) >= REVIEW_EMPLOYER_DISPUTE_CAP_30D) {
-        return {
-          ok: false,
-          error: `Doanh nghiệp đã đạt giới hạn tối đa ${REVIEW_EMPLOYER_DISPUTE_CAP_30D} yêu cầu khiếu nại đánh giá đang chờ xử lý trong 30 ngày.`,
-          code: "EMPLOYER_DISPUTE_CAP_REACHED",
-          statusCode: 429,
-        };
-      }
+    if (reportOutcome.kind === "cap_reached") {
+      return {
+        ok: false,
+        error: `Doanh nghiệp đã đạt giới hạn tối đa ${REVIEW_EMPLOYER_DISPUTE_CAP_30D} yêu cầu khiếu nại đánh giá đang chờ xử lý trong 30 ngày.`,
+        code: "EMPLOYER_DISPUTE_CAP_REACHED",
+        statusCode: 429,
+      };
     }
 
-    const [created] = await db
-      .insert(reportsFeedbacks)
-      .values({
-        reporterUserId: session.user.id,
-        reporterEmail: session.user.email,
-        type: "review_violation",
-        targetType: "review",
-        targetId: review.id,
-        descriptionPlain: `[${parsed.data.reasonCode}] ${parsed.data.descriptionPlain}`,
-        status: "open",
-        createdAt: now,
-      })
-      .returning({ id: reportsFeedbacks.id });
-
-    if (!created) {
+    if (reportOutcome.kind === "insert_failed") {
       return {
         ok: false,
         error: "Không thể gửi báo cáo lúc này. Vui lòng thử lại.",
@@ -1470,7 +1778,7 @@ export async function reportCompanyReviewAction(
 
     return {
       ok: true,
-      reportId: created.id,
+      reportId: reportOutcome.reportId,
     };
   } catch (error) {
     return handleActionError(error, "reportCompanyReviewAction");

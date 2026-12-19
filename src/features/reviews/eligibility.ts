@@ -7,7 +7,6 @@ import {
   candidateProfiles,
   companyReviews,
   interviewRounds,
-  invitations,
   jobCollaborators,
   jobs,
   members,
@@ -80,9 +79,8 @@ function extractRawEmailDomain(email: string): string | null {
  * Checks whether `userId` has a Self-Org Conflict of Interest with `targetOrgId`:
  * - Active `members` at `targetOrgId`
  * - Active `job_collaborators` on any job of `targetOrgId`
- * - `invitations` (`pending` or `accepted`) at `targetOrgId` matching `userEmail`
  * - Corporate email domain matching `getOrganizationMatchDomains(targetOrgId)`
- * - Removed HR (`owner | company_admin | recruiter`) from `targetOrgId` within 90 days
+ * - Removed or demoted HR (`owner | company_admin | recruiter`) at `targetOrgId` within 90 days
  */
 export async function checkSelfOrgConflict(
   userId: string,
@@ -92,7 +90,7 @@ export async function checkSelfOrgConflict(
 ): Promise<boolean> {
   const selfHrCutoff = new Date(now.getTime() - REVIEW_SELF_HR_COOLDOWN_DAYS * MS_PER_DAY);
 
-  const [[memberRow], [collabRow], [inviteRow], orgDomains, [removedSelfHr]] = await Promise.all([
+  const [[memberRow], [collabRow], orgDomains, [removedSelfHr], [demotedSelfHr]] = await Promise.all([
     db
       .select({ id: members.id })
       .from(members)
@@ -103,17 +101,6 @@ export async function checkSelfOrgConflict(
       .from(jobCollaborators)
       .innerJoin(jobs, eq(jobCollaborators.jobId, jobs.id))
       .where(and(eq(jobCollaborators.userId, userId), eq(jobs.organizationId, targetOrgId)))
-      .limit(1),
-    db
-      .select({ id: invitations.id })
-      .from(invitations)
-      .where(
-        and(
-          eq(invitations.organizationId, targetOrgId),
-          sql`lower(${invitations.email}) = lower(${userEmail})`,
-          inArray(invitations.status, ["pending", "accepted"])
-        )
-      )
       .limit(1),
     getOrganizationMatchDomains(targetOrgId),
     db
@@ -129,9 +116,22 @@ export async function checkSelfOrgConflict(
         )
       )
       .limit(1),
+    db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, "workspace.member_role_updated"),
+          eq(auditLogs.organizationId, targetOrgId),
+          sql`${auditLogs.metadataJson}->>'targetUserId' = ${userId}`,
+          sql`${auditLogs.metadataJson}->>'previousRole' IN ('owner', 'company_admin', 'recruiter')`,
+          gt(auditLogs.createdAt, selfHrCutoff)
+        )
+      )
+      .limit(1),
   ]);
 
-  if (memberRow || collabRow || inviteRow || removedSelfHr) {
+  if (memberRow || collabRow || removedSelfHr || demotedSelfHr) {
     return true;
   }
 
@@ -148,7 +148,7 @@ export async function checkSelfOrgConflict(
 }
 
 /**
- * Checks whether `userId` is an active or recently-removed (< 30 days) HR
+ * Checks whether `userId` is an active or recently-removed/demoted (< 30 days) HR
  * (`owner | company_admin | recruiter`) at ANY organization other than `targetOrgId`.
  */
 export async function checkCompetitorHrConflict(
@@ -160,7 +160,7 @@ export async function checkCompetitorHrConflict(
     now.getTime() - REVIEW_COMPETITOR_HR_COOLDOWN_DAYS * MS_PER_DAY
   );
 
-  const [[otherActiveHr], [otherRemovedHr]] = await Promise.all([
+  const [[otherActiveHr], [otherRemovedHr], [otherDemotedHr]] = await Promise.all([
     db
       .select({ id: members.id })
       .from(members)
@@ -188,9 +188,23 @@ export async function checkCompetitorHrConflict(
         )
       )
       .limit(1),
+    db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, "workspace.member_role_updated"),
+          isNotNull(auditLogs.organizationId),
+          ne(auditLogs.organizationId, targetOrgId),
+          sql`${auditLogs.metadataJson}->>'targetUserId' = ${userId}`,
+          sql`${auditLogs.metadataJson}->>'previousRole' IN ('owner', 'company_admin', 'recruiter')`,
+          gt(auditLogs.createdAt, competitorHrCutoff)
+        )
+      )
+      .limit(1),
   ]);
 
-  return Boolean(otherActiveHr || otherRemovedHr);
+  return Boolean(otherActiveHr || otherRemovedHr || otherDemotedHr);
 }
 
 /**
@@ -298,6 +312,21 @@ async function resolveGlobalCoolingOffEndsAt(
   return null;
 }
 
+function hasValidFormerHmTenure(
+  removedAt: Date,
+  metadataJson: Record<string, unknown> | null
+): boolean {
+  const rawCreatedAt = metadataJson?.memberCreatedAt;
+  if (typeof rawCreatedAt !== "string" || rawCreatedAt.trim().length === 0) {
+    return false;
+  }
+  const memberCreatedMs = Date.parse(rawCreatedAt);
+  if (!Number.isFinite(memberCreatedMs)) {
+    return false;
+  }
+  return removedAt.getTime() - memberCreatedMs >= REVIEW_HIRED_MIN_DAYS * MS_PER_DAY;
+}
+
 async function resolveVerifiedEmployeeProofKey(
   userId: string,
   targetOrgId: string,
@@ -306,7 +335,7 @@ async function resolveVerifiedEmployeeProofKey(
   const hiredCutoff = new Date(now.getTime() - REVIEW_HIRED_MIN_DAYS * MS_PER_DAY);
   const removedHmCutoff = new Date(now.getTime() - REVIEW_COOLING_OFF_HOURS * MS_PER_HOUR);
 
-  const [[hiredApp], [removedHmLog]] = await Promise.all([
+  const [[hiredApp], removedHmLogs, [priorHrDemotion]] = await Promise.all([
     db
       .select({ id: applications.id })
       .from(applications)
@@ -321,7 +350,11 @@ async function resolveVerifiedEmployeeProofKey(
       .orderBy(asc(applications.createdAt))
       .limit(1),
     db
-      .select({ id: auditLogs.id })
+      .select({
+        id: auditLogs.id,
+        createdAt: auditLogs.createdAt,
+        metadataJson: auditLogs.metadataJson,
+      })
       .from(auditLogs)
       .where(
         and(
@@ -332,15 +365,32 @@ async function resolveVerifiedEmployeeProofKey(
           lte(auditLogs.createdAt, removedHmCutoff)
         )
       )
-      .orderBy(asc(auditLogs.createdAt))
+      .orderBy(asc(auditLogs.createdAt)),
+    db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, "workspace.member_role_updated"),
+          eq(auditLogs.organizationId, targetOrgId),
+          sql`${auditLogs.metadataJson}->>'targetUserId' = ${userId}`,
+          sql`${auditLogs.metadataJson}->>'previousRole' IN ('owner', 'company_admin', 'recruiter')`
+        )
+      )
       .limit(1),
   ]);
 
   if (hiredApp) {
     return `emp:${hiredApp.id}`;
   }
-  if (removedHmLog) {
-    return `emp:${removedHmLog.id}`;
+  if (priorHrDemotion) {
+    return null;
+  }
+  const qualifiedRemovedHmLog = removedHmLogs.find((log) =>
+    hasValidFormerHmTenure(log.createdAt, log.metadataJson)
+  );
+  if (qualifiedRemovedHmLog) {
+    return `emp:${qualifiedRemovedHmLog.id}`;
   }
   return null;
 }
@@ -454,9 +504,12 @@ async function evaluateCommunityDeclaredGates(
   };
 }
 
+export type ReviewEligibilityMode = "passive_ui" | "submit_mutation";
+
 export interface EvaluateReviewEligibilityParams {
   userId: string | null | undefined;
   organizationId: string;
+  mode?: ReviewEligibilityMode;
   now?: Date;
 }
 
@@ -468,12 +521,13 @@ export interface EvaluateReviewEligibilityParams {
  * 4. Abuse Strike Cooldown (`MODERATION_COOLDOWN`)
  * 5. Global 72h Cooling-Off (`COOLING_OFF_72H`, blocks ALL tracks)
  * 6. 3 Proof Tiers (highest wins: `verified_employee` -> `verified_interviewee` -> `community_declared`)
- * 7. Triple HKDF Nullifier pre-check (`ALREADY_REVIEWED`)
+ * 7. Triple HKDF Nullifier pre-check (`ALREADY_REVIEWED`; masked in `passive_ui` for burned receipts)
  */
 export async function evaluateReviewEligibility(
   params: EvaluateReviewEligibilityParams
 ): Promise<ReviewEligibilityResult> {
   const now = params.now ?? new Date();
+  const mode: ReviewEligibilityMode = params.mode ?? "submit_mutation";
 
   if (!params.userId) {
     return {
@@ -637,7 +691,10 @@ export async function evaluateReviewEligibility(
   }
 
   const [existingReview] = await db
-    .select({ id: companyReviews.id })
+    .select({
+      id: companyReviews.id,
+      authorVaultHash: companyReviews.authorVaultHash,
+    })
     .from(companyReviews)
     .where(
       and(
@@ -649,6 +706,16 @@ export async function evaluateReviewEligibility(
     .limit(1);
 
   if (existingReview) {
+    // Plausible deniability (P0-01): burned-receipt accounts must look 100% identical to
+    // never-reviewed accounts during passive page rendering; submit_mutation still hard-blocks 409.
+    if (mode === "passive_ui" && existingReview.authorVaultHash === null) {
+      return {
+        eligible: true,
+        proofTier,
+        reviewTrack,
+        proofKey,
+      };
+    }
     return {
       eligible: false,
       reason: "ALREADY_REVIEWED",

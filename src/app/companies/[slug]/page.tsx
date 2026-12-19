@@ -183,6 +183,7 @@ export default async function CompanyDetailPage({
       verifiedOnly,
       sort: reviewSort,
       page: reviewPage,
+      precomputedSummary: company.reviewSummary,
     }),
   ]);
   const savedJobIds = new Set(savedJobIdList);

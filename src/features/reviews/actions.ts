@@ -17,12 +17,17 @@ import {
   updateMyReviewAction as updateMyReviewService,
   withdrawMyReviewAction as withdrawMyReviewService,
   type ReportCompanyReviewActionResult,
+  type ReviewActionFailure,
   type SimpleReviewMutationResult,
   type SubmitCompanyReviewActionResult,
   type SubmitEmployerReviewReplyActionResult,
   type ToggleReviewHelpfulActionResult,
   type UpdateMyReviewActionResult,
 } from "@/features/reviews/service";
+
+export type PublicSubmitCompanyReviewActionResult =
+  | Omit<Extract<SubmitCompanyReviewActionResult, { ok: true }>, "riskFlags">
+  | ReviewActionFailure;
 
 export type {
   ReportCompanyReviewActionResult,
@@ -35,14 +40,28 @@ export type {
 } from "@/features/reviews/service";
 
 /**
- * Hardened Next.js Server Action entrypoints (P1-01):
- * Strictly accept ONLY the validated 1-argument client payload so RSC Flight callers
- * can never inject spoofed `options.now`, custom AI clients, or cache-bypass flags.
+ * Hardened Next.js Server Action entrypoints (P1-01, P2-03):
+ * - Strictly accept ONLY the validated 1-argument client payload so RSC Flight callers
+ *   can never inject spoofed `options.now`, custom AI clients, or cache-bypass flags.
+ * - Strip internal `riskFlags` from `submitCompanyReviewAction` before returning to client.
  */
 export async function submitCompanyReviewAction(
   input: SubmitCompanyReviewInput
-): Promise<SubmitCompanyReviewActionResult> {
-  return submitCompanyReviewService(input);
+): Promise<PublicSubmitCompanyReviewActionResult> {
+  const result = await submitCompanyReviewService(input);
+  if (!result.ok) {
+    return result;
+  }
+  return {
+    ok: true,
+    reviewId: result.reviewId,
+    status: result.status,
+    proofTier: result.proofTier,
+    reviewTrack: result.reviewTrack,
+    receiptBurned: result.receiptBurned,
+    editableUntil: result.editableUntil,
+    visibleAt: result.visibleAt,
+  };
 }
 
 export async function updateMyReviewAction(
