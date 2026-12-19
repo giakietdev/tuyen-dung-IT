@@ -237,6 +237,85 @@ describe("resolveJobBranchMapLocation (v1 branch override bug fix)", () => {
     expect(resolved.isBranchOverride).toBe(false);
     expect(resolved.embedUrl).toBe("https://www.google.com/maps/embed?pb=!1m18!HQ_HCMC_ONLY");
   });
+
+  it("P2-05: preserves HQ address and googleMapsUrl when org.citySlug is null or toan-quoc and job has no branch address", () => {
+    for (const orgCitySlug of [null, "toan-quoc"] as const) {
+      const resolvedWithMapsUrl = resolveJobBranchMapLocation({
+        workingForm: "onsite",
+        citySlug: "ho-chi-minh",
+        address: null,
+        organization: {
+          name: "TechViet Corp",
+          citySlug: orgCitySlug,
+          address: "Lô E2a-7, Khu Công nghệ cao, TP. Thủ Đức",
+          googleMapsUrl: "https://www.google.com/maps/embed?pb=!1m18!HQ_HCMC_ONLY",
+        },
+      });
+
+      expect(resolvedWithMapsUrl.mode).toBe("map");
+      expect(resolvedWithMapsUrl.isBranchOverride).toBe(false);
+      expect(resolvedWithMapsUrl.source).toBe("google_maps_embed");
+      expect(resolvedWithMapsUrl.embedUrl).toBe(
+        "https://www.google.com/maps/embed?pb=!1m18!HQ_HCMC_ONLY"
+      );
+      expect(resolvedWithMapsUrl.displayAddress).toContain(
+        "Lô E2a-7, Khu Công nghệ cao, TP. Thủ Đức"
+      );
+
+      const resolvedAddressOnly = resolveJobBranchMapLocation({
+        workingForm: "hybrid",
+        citySlug: "ho-chi-minh",
+        address: null,
+        organization: {
+          name: "TechViet Corp",
+          citySlug: orgCitySlug,
+          address: "123 Nguyễn Huệ, Quận 1",
+          googleMapsUrl: null,
+        },
+      });
+
+      expect(resolvedAddressOnly.mode).toBe("map");
+      expect(resolvedAddressOnly.isBranchOverride).toBe(false);
+      expect(resolvedAddressOnly.source).toBe("address_fallback");
+      expect(resolvedAddressOnly.displayAddress).toContain("123 Nguyễn Huệ, Quận 1");
+      expect(resolvedAddressOnly.embedUrl).toContain(encodeURIComponent("123 Nguyễn Huệ, Quận 1"));
+    }
+  });
+
+  it("strips parenthetical remote annotations from embedUrl/directionsUrl while preserving displayAddress", () => {
+    const resolved = resolveJobBranchMapLocation({
+      workingForm: "hybrid",
+      citySlug: "ho-chi-minh",
+      address: "Quận 4, TP. Hồ Chí Minh (Remote toàn quốc)",
+      organization: hqOrg,
+    });
+
+    expect(resolved.mode).toBe("map");
+    expect(resolved.isBranchOverride).toBe(true);
+    expect(resolved.displayAddress).toBe("Quận 4, TP. Hồ Chí Minh (Remote toàn quốc)");
+    expect(resolved.embedUrl).toBeTruthy();
+    expect(resolved.directionsUrl).toBeTruthy();
+    expect(decodeURIComponent(resolved.embedUrl!)).toContain("Quận 4, TP. Hồ Chí Minh");
+    expect(decodeURIComponent(resolved.embedUrl!).toLowerCase()).not.toContain("remote");
+    expect(decodeURIComponent(resolved.embedUrl!).toLowerCase()).not.toContain("toàn quốc");
+    expect(decodeURIComponent(resolved.directionsUrl!)).toContain("Quận 4, TP. Hồ Chí Minh");
+    expect(decodeURIComponent(resolved.directionsUrl!).toLowerCase()).not.toContain("remote");
+    expect(decodeURIComponent(resolved.directionsUrl!).toLowerCase()).not.toContain("toàn quốc");
+
+    const companyResolved = resolveCompanyMapLocation({
+      name: "CloudVN",
+      address: "Quận 4, TP. Hồ Chí Minh (Làm việc từ xa)",
+      citySlug: "ho-chi-minh",
+      googleMapsUrl: null,
+    });
+    expect(companyResolved.displayAddress).toBe("Quận 4, TP. Hồ Chí Minh (Làm việc từ xa)");
+    expect(decodeURIComponent(companyResolved.embedUrl!).toLowerCase()).not.toContain(
+      "làm việc từ xa"
+    );
+    expect(decodeURIComponent(companyResolved.directionsUrl!).toLowerCase()).not.toContain(
+      "làm việc từ xa"
+    );
+  });
 });
 
 describe("updateCompanyProfileSchema.googleMapsUrl integration", () => {

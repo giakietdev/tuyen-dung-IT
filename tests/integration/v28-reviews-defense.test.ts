@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,11 +8,15 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
   currentHeaders: new Headers(),
+  headerStore: null as AsyncLocalStorage<Headers> | null,
 }));
 
 vi.mock("next/headers", () => ({
-  headers: vi.fn(async () => hoisted.currentHeaders),
+  headers: vi.fn(async () => hoisted.headerStore?.getStore() ?? hoisted.currentHeaders),
 }));
+
+const headerStore = new AsyncLocalStorage<Headers>();
+hoisted.headerStore = headerStore;
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
@@ -29,6 +34,7 @@ import { POST as authPost } from "@/app/api/auth/[...all]/route";
 import { closeDb, db } from "@/db";
 import { publicVisibleReviewWhere } from "@/db/queries/public-visible-review-where";
 import {
+  aiAnalysisCache,
   applicationEvents,
   applications,
   auditLogs,
@@ -56,9 +62,11 @@ import {
   deleteCandidateAccount,
   exportCandidatePersonalData,
 } from "@/features/candidate/privacy/account-ops";
+import { submitCompanyReviewAction as submitCompanyReviewServerAction } from "@/features/reviews/actions";
 import {
   burnReviewReceiptAction,
   reportCompanyReviewAction,
+  retractPublishedReviewAction,
   submitCompanyReviewAction,
   submitEmployerReviewReplyAction,
   toggleReviewHelpfulAction,
@@ -72,8 +80,12 @@ import {
   floorToUtcDay,
 } from "@/features/reviews/crypto";
 import { evaluateReviewEligibility } from "@/features/reviews/eligibility";
-import type { GeminiReviewModerationClient } from "@/features/reviews/moderation";
 import {
+  evaluateReviewModeration,
+  type GeminiReviewModerationClient,
+} from "@/features/reviews/moderation";
+import {
+  checkHrOfficeIpOverlap,
   hasCompetitorHrIpOverlap,
   recordWorkspaceHrIpHash,
   resetInMemoryHrOfficeIpStore,
@@ -97,6 +109,7 @@ const createdOrgIds: string[] = [];
 const createdReviewIds: string[] = [];
 const createdReportIds: string[] = [];
 const createdAuditLogIds: string[] = [];
+const createdAiCacheKeys: string[] = [];
 const createdModerationTokenHashes = new Set<string>();
 
 const ALLOW_GEMINI_CLIENT: GeminiReviewModerationClient = {
@@ -419,6 +432,11 @@ afterAll(async () => {
     if (createdAuditLogIds.length > 0) {
       await db.delete(auditLogs).where(inArray(auditLogs.id, createdAuditLogIds));
     }
+    if (createdAiCacheKeys.length > 0) {
+      await db
+        .delete(aiAnalysisCache)
+        .where(inArray(aiAnalysisCache.cacheKey, createdAiCacheKeys));
+    }
     const tokenHashes = Array.from(createdModerationTokenHashes);
     if (tokenHashes.length > 0) {
       await db
@@ -445,7 +463,7 @@ describe("v2.8 Red-Team Defense Suite (Real PostgreSQL)", () => {
   // GROUP 1: Competitor HR & Self-Buff (Conflict-of-Interest + Office IP)
   // =========================================================================
   describe("Group 1 — Competitor HR & Self-Buff Conflict-of-Interest", () => {
-    it("blocks current member, job collaborator, pending/accepted invites, corporate domain, 90d removed HR, and active/recent competitor HR with 403", async () => {
+    it("blocks current member, job collaborator, corporate domain, 90d removed HR, and active/recent competitor HR with 403 while preventing invite-griefing (P0-02)", async () => {
       const now = new Date("2026-06-15T10:00:00.000Z");
       const corpDomain = `corp-${TEST_RUN_ID}.vn`;
       const targetOrg = await createVerifiedOrg("g1-target", {
@@ -506,11 +524,13 @@ describe("v2.8 Red-Team Defense Suite (Real PostgreSQL)", () => {
         expect(collabRes.code).toBe("CONFLICT_SELF_ORG");
       }
 
-      // 1c. Pending invitation & accepted invitation
+      // 1c. P0-02: Pending org invitation must NOT silence a candidate via CONFLICT_SELF_ORG;
+      // accepted invitation for a former hiring_manager (removed after >= 14d tenure & > 72h cooling-off)
+      // MUST still qualify as verified_employee.
       const pendingInvitee = await signUpTestUser("g1-inv-pending");
-      const acceptedInvitee = await signUpTestUser("g1-inv-accepted");
+      const formerHmAcceptedInvitee = await signUpTestUser("g1-inv-accepted");
       await makeCommunityEligible(pendingInvitee.user.id, now);
-      await makeCommunityEligible(acceptedInvitee.user.id, now);
+      await makeCommunityEligible(formerHmAcceptedInvitee.user.id, now);
       await db.insert(invitations).values([
         {
           organizationId: targetOrg.id,
@@ -522,30 +542,62 @@ describe("v2.8 Red-Team Defense Suite (Real PostgreSQL)", () => {
         },
         {
           organizationId: targetOrg.id,
-          email: acceptedInvitee.user.email,
+          email: formerHmAcceptedInvitee.user.email,
           role: "hiring_manager",
           status: "accepted",
           invitedBy: targetOwner.user.id,
           expiresAt: new Date(now.getTime() + 7 * MS_PER_DAY),
         },
       ]);
-      for (const actor of [pendingInvitee, acceptedInvitee]) {
-        hoisted.currentHeaders = actor.headers;
-        const res = await submitCompanyReviewAction(
-          {
-            organizationId: targetOrg.id,
-            overallRating: 5,
-            isRecommended: true,
-            ...makeWorkplaceRatings(5),
-            ...makeDistinctReviewBody(`invite-${actor.user.id.slice(0, 6)}`),
-          },
-          { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
-        );
-        expect(res.ok).toBe(false);
-        if (!res.ok) {
-          expect(res.statusCode).toBe(403);
-          expect(res.code).toBe("CONFLICT_SELF_ORG");
-        }
+      await db.insert(auditLogs).values({
+        actorUserId: targetOwner.user.id,
+        organizationId: targetOrg.id,
+        action: "workspace.member_removed",
+        targetType: "member",
+        targetId: formerHmAcceptedInvitee.user.id,
+        metadataJson: {
+          targetUserId: formerHmAcceptedInvitee.user.id,
+          removedRole: "hiring_manager",
+          memberCreatedAt: new Date(now.getTime() - 40 * MS_PER_DAY).toISOString(),
+        },
+        createdAt: new Date(now.getTime() - 5 * MS_PER_DAY),
+      });
+
+      const pendingInviteElig = await evaluateReviewEligibility({
+        userId: pendingInvitee.user.id,
+        organizationId: targetOrg.id,
+        now,
+      });
+      expect(pendingInviteElig.eligible).toBe(true);
+      if (pendingInviteElig.eligible) {
+        expect(pendingInviteElig.proofTier).toBe("community_declared");
+      }
+
+      hoisted.currentHeaders = pendingInvitee.headers;
+      const pendingSubmitRes = await submitCompanyReviewAction(
+        {
+          organizationId: targetOrg.id,
+          overallRating: 4,
+          isRecommended: true,
+          ...makeWorkplaceRatings(4),
+          ...makeDistinctReviewBody("pending-invite-allowed"),
+        },
+        { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(pendingSubmitRes.ok).toBe(true);
+      if (pendingSubmitRes.ok) {
+        createdReviewIds.push(pendingSubmitRes.reviewId);
+      }
+
+      const formerHmElig = await evaluateReviewEligibility({
+        userId: formerHmAcceptedInvitee.user.id,
+        organizationId: targetOrg.id,
+        now,
+      });
+      expect(formerHmElig.eligible).toBe(true);
+      if (formerHmElig.eligible) {
+        expect(formerHmElig.proofTier).toBe("verified_employee");
+        expect(formerHmElig.reviewTrack).toBe("workplace");
       }
 
       // 1d. Corporate email domain match
@@ -1235,7 +1287,7 @@ describe("v2.8 Red-Team Defense Suite (Real PostgreSQL)", () => {
         expect(intElig.reason).toBe("COOLING_OFF_72H");
       }
 
-      // 3c. Recent member removal (hiring_manager removed 24h ago) blocks until > 72h, then unlocks verified_employee
+      // 3c. Recent member removal (hiring_manager removed 24h ago after >= 14d tenure) blocks until > 72h, then unlocks verified_employee
       const removedHm = await signUpTestUser("g3-cool-hm");
       await makeCommunityEligible(removedHm.user.id, now);
       await db.insert(auditLogs).values({
@@ -1247,6 +1299,7 @@ describe("v2.8 Red-Team Defense Suite (Real PostgreSQL)", () => {
         metadataJson: {
           targetUserId: removedHm.user.id,
           removedRole: "hiring_manager",
+          memberCreatedAt: new Date(now.getTime() - 30 * MS_PER_DAY).toISOString(),
         },
         createdAt: new Date(now.getTime() - 24 * MS_PER_HOUR),
       });
@@ -2237,6 +2290,1181 @@ describe("v2.8 Red-Team Defense Suite (Real PostgreSQL)", () => {
         expect(pdfCsp).toContain("frame-ancestors 'self'");
         expect(pdfCsp).toContain("base-uri 'none'");
       }
+    });
+  });
+
+  // =========================================================================
+  // GROUP 7: v2.8 Red-Team Option A Hardening Regressions (P0-01 .. P2-07)
+  // =========================================================================
+  describe("Group 7 — Red-Team Option A Regressions (P0-01 .. P2-07)", () => {
+    it("P0-01 & P1-02: burned-receipt review preserves plausible deniability in passive_ui while submit_mutation hard-blocks 409 and sets editableUntil = null", async () => {
+      const now = new Date("2026-06-15T10:30:00.000Z");
+      const org = await createVerifiedOrg("g7-p0-01");
+      const burnedAuthor = await signUpTestUser("g7-p0-01-burned");
+      const unburnedAuthor = await signUpTestUser("g7-p0-01-unburned");
+      await makeCommunityEligible(burnedAuthor.user.id, now);
+      await makeCommunityEligible(unburnedAuthor.user.id, now);
+
+      // Submit WITH burnReceiptOnSubmit: true -> editableUntil MUST be null
+      hoisted.currentHeaders = burnedAuthor.headers;
+      const burnedRes = await submitCompanyReviewAction(
+        {
+          organizationId: org.id,
+          overallRating: 4,
+          isRecommended: true,
+          ...makeWorkplaceRatings(4),
+          ...makeDistinctReviewBody("p0-01-burned-submit"),
+          burnReceiptOnSubmit: true,
+        },
+        { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(burnedRes.ok).toBe(true);
+      if (!burnedRes.ok) return;
+      createdReviewIds.push(burnedRes.reviewId);
+      expect(burnedRes.receiptBurned).toBe(true);
+      expect(burnedRes.editableUntil).toBeNull();
+
+      const [burnedDbRow] = await db
+        .select({
+          authorVaultHash: companyReviews.authorVaultHash,
+          editableUntil: companyReviews.editableUntil,
+        })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, burnedRes.reviewId))
+        .limit(1);
+      expect(burnedDbRow?.authorVaultHash).toBeNull();
+      expect(burnedDbRow?.editableUntil).toBeNull();
+
+      // Passive UI eligibility MUST return eligible: true (plausible deniability)
+      const passiveElig = await evaluateReviewEligibility({
+        userId: burnedAuthor.user.id,
+        organizationId: org.id,
+        mode: "passive_ui",
+        now,
+      });
+      expect(passiveElig.eligible).toBe(true);
+
+      const pageData = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        viewerUserId: burnedAuthor.user.id,
+        now,
+      });
+      expect(pageData.viewerEligibility.eligible).toBe(true);
+      expect(pageData.viewerUnburnedReview).toBeNull();
+
+      // submit_mutation mode & submitCompanyReviewAction MUST still hard-block 409 ALREADY_REVIEWED
+      const mutationElig = await evaluateReviewEligibility({
+        userId: burnedAuthor.user.id,
+        organizationId: org.id,
+        mode: "submit_mutation",
+        now,
+      });
+      expect(mutationElig.eligible).toBe(false);
+      if (!mutationElig.eligible) {
+        expect(mutationElig.reason).toBe("ALREADY_REVIEWED");
+      }
+
+      const duplicateSubmit = await submitCompanyReviewAction(
+        {
+          organizationId: org.id,
+          overallRating: 2,
+          isRecommended: false,
+          ...makeWorkplaceRatings(2),
+          ...makeDistinctReviewBody("p0-01-burned-resubmit"),
+        },
+        { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(duplicateSubmit.ok).toBe(false);
+      if (!duplicateSubmit.ok) {
+        expect(duplicateSubmit.statusCode).toBe(409);
+        expect(duplicateSubmit.code).toBe("ALREADY_REVIEWED");
+      }
+
+      // Contrast: unburned review STILL reports ALREADY_REVIEWED in passive_ui
+      hoisted.currentHeaders = unburnedAuthor.headers;
+      const unburnedRes = await submitCompanyReviewAction(
+        {
+          organizationId: org.id,
+          overallRating: 5,
+          isRecommended: true,
+          ...makeWorkplaceRatings(5),
+          ...makeDistinctReviewBody("p0-01-unburned-submit"),
+          burnReceiptOnSubmit: false,
+        },
+        { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(unburnedRes.ok).toBe(true);
+      if (!unburnedRes.ok) return;
+      createdReviewIds.push(unburnedRes.reviewId);
+      expect(unburnedRes.editableUntil).not.toBeNull();
+
+      const unburnedPassive = await evaluateReviewEligibility({
+        userId: unburnedAuthor.user.id,
+        organizationId: org.id,
+        mode: "passive_ui",
+        now,
+      });
+      expect(unburnedPassive.eligible).toBe(false);
+      if (!unburnedPassive.eligible) {
+        expect(unburnedPassive.reason).toBe("ALREADY_REVIEWED");
+      }
+    });
+
+    it("P1-01: enforces role-downgrade cooldowns (30d competitor / 90d self), >= 14d former HM tenure, and universal verified-tier burst_quarantine", async () => {
+      const now = new Date("2026-06-15T10:00:00.000Z");
+      const homeOrg = await createVerifiedOrg("g7-p1-01-home");
+      const competitorOrg = await createVerifiedOrg("g7-p1-01-comp");
+      const verifiedBurstOrg = await createVerifiedOrg("g7-p1-01-burst");
+
+      const homeOwner = await signUpTestUser("g7-p1-01-owner");
+      await db.insert(members).values({
+        organizationId: homeOrg.id,
+        userId: homeOwner.user.id,
+        role: "owner",
+      });
+
+      // 1. Role downgrade recruiter -> hiring_manager 15d ago
+      const downgradedHr = await signUpTestUser("g7-p1-01-demoted");
+      await makeCommunityEligible(downgradedHr.user.id, now);
+      await db.insert(auditLogs).values({
+        actorUserId: homeOwner.user.id,
+        organizationId: homeOrg.id,
+        action: "workspace.member_role_updated",
+        targetType: "member",
+        targetId: downgradedHr.user.id,
+        metadataJson: {
+          targetUserId: downgradedHr.user.id,
+          previousRole: "recruiter",
+          nextRole: "hiring_manager",
+        },
+        createdAt: new Date(now.getTime() - 15 * MS_PER_DAY),
+      });
+
+      // Within 30d: blocks competitor review (CONFLICT_COMPETITOR_HR)
+      const compCheck = await evaluateReviewEligibility({
+        userId: downgradedHr.user.id,
+        organizationId: competitorOrg.id,
+        now,
+      });
+      expect(compCheck.eligible).toBe(false);
+      if (!compCheck.eligible) {
+        expect(compCheck.reason).toBe("CONFLICT_COMPETITOR_HR");
+      }
+
+      // Within 90d (50d after downgrade): still blocks self-org review (CONFLICT_SELF_ORG)
+      const selfCheck = await evaluateReviewEligibility({
+        userId: downgradedHr.user.id,
+        organizationId: homeOrg.id,
+        now: new Date(now.getTime() + 35 * MS_PER_DAY),
+      });
+      expect(selfCheck.eligible).toBe(false);
+      if (!selfCheck.eligible) {
+        expect(selfCheck.reason).toBe("CONFLICT_SELF_ORG");
+      }
+
+      // 2. Former hiring_manager with < 14d tenure is denied verified_employee
+      const shortTenureHm = await signUpTestUser("g7-p1-01-short-hm");
+      await db.insert(auditLogs).values({
+        actorUserId: homeOwner.user.id,
+        organizationId: homeOrg.id,
+        action: "workspace.member_removed",
+        targetType: "member",
+        targetId: shortTenureHm.user.id,
+        metadataJson: {
+          targetUserId: shortTenureHm.user.id,
+          removedRole: "hiring_manager",
+          memberCreatedAt: new Date(now.getTime() - 15 * MS_PER_DAY).toISOString(),
+        },
+        createdAt: new Date(now.getTime() - 10 * MS_PER_DAY), // only 5 days tenure (< 14d)
+      });
+
+      const shortTenureElig = await evaluateReviewEligibility({
+        userId: shortTenureHm.user.id,
+        organizationId: homeOrg.id,
+        now,
+      });
+      expect(shortTenureElig.eligible).toBe(false);
+      if (!shortTenureElig.eligible) {
+        expect(shortTenureElig.reason).toBe("COMMUNITY_GATES_UNMET");
+      }
+
+      // 3. Universal burst_quarantine across 3+ verified_employee reviews on same UTC day
+      const burstOwner = await signUpTestUser("g7-p1-01-burst-owner");
+      await db.insert(members).values({
+        organizationId: verifiedBurstOrg.id,
+        userId: burstOwner.user.id,
+        role: "owner",
+      });
+      const { job, appliedStage } = await createJobWithStages(
+        verifiedBurstOrg.id,
+        burstOwner.user.id,
+        "g7-p1-01-burst"
+      );
+
+      const distinctVerifiedBodies = [
+        {
+          titlePlain: "Hệ thống thanh toán lõi vận hành ổn định, quy trình triển khai rõ ràng",
+          prosPlain:
+            "Đội ngũ kiến trúc sư chia sẻ kiến thức phân tán rất tận tâm, chế độ bảo hiểm sức khỏe và ngày phép minh bạch.",
+          consPlain:
+            "Khối lượng tài liệu nghiệp vụ cũ khá lớn nên kỹ sư mới cần khoảng một tháng để nắm hết luồng dữ liệu.",
+        },
+        {
+          titlePlain: "Văn hóa kỹ thuật đề cao chất lượng kiểm thử và tự động hóa CI",
+          prosPlain:
+            "Mọi dịch vụ đều có bộ kiểm thử tích hợp chặt chẽ, quản lý trực tiếp tôn trọng thời gian nghỉ cuối tuần của nhân sự.",
+          consPlain:
+            "Quy trình cấp quyền truy cập môi trường staging đôi lúc cần chờ bộ phận bảo mật phê duyệt mất vài ngày làm việc.",
+        },
+        {
+          titlePlain: "Đội ngũ sản phẩm phối hợp mượt mà, công nghệ nền tảng hiện đại",
+          prosPlain:
+            "Dự án sử dụng TypeScript và PostgreSQL mới nhất, ngân sách tham dự hội thảo công nghệ hằng năm rất hào phóng.",
+          consPlain:
+            "Văn phòng trung tâm giờ cao điểm gửi xe hơi đông, đôi khi phòng họp lớn bị kín lịch vào chiều thứ tư.",
+        },
+      ];
+
+      for (let i = 0; i < distinctVerifiedBodies.length; i += 1) {
+        const employee = await signUpTestUser(`g7-p1-01-ver-emp-${i}`);
+        await db.insert(applications).values({
+          jobId: job.id,
+          organizationId: verifiedBurstOrg.id,
+          candidateUserId: employee.user.id,
+          currentStageId: appliedStage.id,
+          lifecycleState: "hired",
+          closedAt: new Date(now.getTime() - 30 * MS_PER_DAY),
+        });
+
+        hoisted.currentHeaders = employee.headers;
+        const res = await submitCompanyReviewAction(
+          {
+            organizationId: verifiedBurstOrg.id,
+            overallRating: 5,
+            isRecommended: true,
+            ...makeWorkplaceRatings(5),
+            ...distinctVerifiedBodies[i]!,
+          },
+          { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+        );
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+          createdReviewIds.push(res.reviewId);
+          expect(res.proofTier).toBe("verified_employee");
+          if (i < 2) {
+            expect(res.status).toBe("published");
+            expect(res.riskFlags).not.toContain("burst_quarantine");
+          } else {
+            expect(res.status).toBe("pending_moderation");
+            expect(res.visibleAt).toBeNull();
+            expect(res.riskFlags).toContain("burst_quarantine");
+          }
+        }
+      }
+    });
+
+    it("P1-02: clears editableUntil on burn, withdraw, retract, and admin moderateReview, and coarsens ai_analysis_cache timestamps to 00:00:00Z", async () => {
+      const now = new Date("2026-06-15T14:27:55.123Z");
+      const org = await createVerifiedOrg("g7-p1-02");
+      const admin = await signUpTestUser("g7-p1-02-admin");
+      await db
+        .update(users)
+        .set({ platformRole: "admin", twoFactorEnabled: true })
+        .where(eq(users.id, admin.user.id));
+
+      const createUnburnedReview = async (tag: string, useFailingGemini = false) => {
+        const u = await signUpTestUser(`g7-p1-02-${tag}`);
+        await makeCommunityEligible(u.user.id, now);
+        hoisted.currentHeaders = u.headers;
+        const geminiClient: GeminiReviewModerationClient = useFailingGemini
+          ? {
+              async evaluate() {
+                throw new Error("Simulated Gemini outage");
+              },
+            }
+          : ALLOW_GEMINI_CLIENT;
+        const res = await submitCompanyReviewAction(
+          {
+            organizationId: org.id,
+            overallRating: 4,
+            isRecommended: true,
+            ...makeWorkplaceRatings(4),
+            ...makeDistinctReviewBody(`p1-02-${tag}-${crypto.randomUUID().slice(0, 6)}`),
+          },
+          { now, geminiClient, skipModerationCache: true }
+        );
+        expect(res.ok).toBe(true);
+        if (!res.ok) {
+          throw new Error(`Expected submit to succeed for ${tag}: ${res.code}`);
+        }
+        createdReviewIds.push(res.reviewId);
+        expect(res.editableUntil).not.toBeNull();
+        return { user: u, reviewId: res.reviewId };
+      };
+
+      // 1. burnReviewReceiptAction clears editableUntil
+      const burnTarget = await createUnburnedReview("burn");
+      hoisted.currentHeaders = burnTarget.user.headers;
+      const burnRes = await burnReviewReceiptAction({ reviewId: burnTarget.reviewId }, { now });
+      expect(burnRes.ok).toBe(true);
+      const [burnRow] = await db
+        .select({
+          authorVaultHash: companyReviews.authorVaultHash,
+          editableUntil: companyReviews.editableUntil,
+        })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, burnTarget.reviewId))
+        .limit(1);
+      expect(burnRow?.authorVaultHash).toBeNull();
+      expect(burnRow?.editableUntil).toBeNull();
+
+      // 2. withdrawMyReviewAction clears editableUntil
+      const withdrawTarget = await createUnburnedReview("withdraw");
+      hoisted.currentHeaders = withdrawTarget.user.headers;
+      const withdrawRes = await withdrawMyReviewAction(
+        { reviewId: withdrawTarget.reviewId },
+        { now }
+      );
+      expect(withdrawRes.ok).toBe(true);
+      const [withdrawRow] = await db
+        .select({ status: companyReviews.status, editableUntil: companyReviews.editableUntil })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, withdrawTarget.reviewId))
+        .limit(1);
+      expect(withdrawRow?.status).toBe("withdrawn");
+      expect(withdrawRow?.editableUntil).toBeNull();
+
+      // 3. retractPublishedReviewAction clears editableUntil
+      const retractTarget = await createUnburnedReview("retract");
+      hoisted.currentHeaders = retractTarget.user.headers;
+      const retractRes = await retractPublishedReviewAction(
+        { reviewId: retractTarget.reviewId },
+        { now }
+      );
+      expect(retractRes.ok).toBe(true);
+      const [retractRow] = await db
+        .select({ status: companyReviews.status, editableUntil: companyReviews.editableUntil })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, retractTarget.reviewId))
+        .limit(1);
+      expect(retractRow?.status).toBe("retracted_by_author");
+      expect(retractRow?.editableUntil).toBeNull();
+
+      // 4. moderateReview clears editableUntil (and abuseEscrowTokenHash)
+      const modTarget = await createUnburnedReview("moderate", true);
+      const modRes = await moderateReview({
+        reviewId: modTarget.reviewId,
+        decision: "approve",
+        reason: "Nội dung hoàn toàn hợp lệ sau rà soát.",
+        issueStrike: false,
+        actorUserId: admin.user.id,
+        now,
+      });
+      expect(modRes.ok).toBe(true);
+      const [modRow] = await db
+        .select({
+          status: companyReviews.status,
+          editableUntil: companyReviews.editableUntil,
+          abuseEscrowTokenHash: companyReviews.abuseEscrowTokenHash,
+        })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, modTarget.reviewId))
+        .limit(1);
+      expect(modRow?.status).toBe("published");
+      expect(modRow?.editableUntil).toBeNull();
+      expect(modRow?.abuseEscrowTokenHash).toBeNull();
+
+      // 5. ai_analysis_cache.createdAt & expiresAt coarsened to 00:00:00.000Z UTC
+      const uniqueToken = `cachecoarsen${TEST_RUN_ID}`;
+      const titlePlain = `Engineering quality benchmark ${uniqueToken} review title`;
+      const prosPlain = `Clean architecture and transparent salary schedule ${uniqueToken} for all backend engineers in the team.`;
+      const consPlain = `Deployment approvals take several manual steps ${uniqueToken} across infrastructure teams during releases.`;
+
+      const modVerdict = await evaluateReviewModeration({
+        organizationId: org.id,
+        proofTier: "community_declared",
+        reviewTrack: "workplace",
+        overallRating: 4,
+        titlePlain,
+        prosPlain,
+        consPlain,
+        competitorHrIpOverlap: false,
+        geminiClient: ALLOW_GEMINI_CLIENT,
+        skipCache: false,
+        now,
+      });
+      expect(modVerdict.provider).toBe("gemini");
+
+      const canonical = JSON.stringify({
+        title: titlePlain.toLowerCase().replace(/\s+/g, " ").trim(),
+        pros: prosPlain.toLowerCase().replace(/\s+/g, " ").trim(),
+        cons: consPlain.toLowerCase().replace(/\s+/g, " ").trim(),
+        overallRating: 4,
+        reviewTrack: "workplace",
+      });
+      const expectedHash = crypto.createHash("sha256").update(canonical).digest("hex");
+      const expectedCacheKey = `review_moderation:hash:${expectedHash}`;
+      createdAiCacheKeys.push(expectedCacheKey);
+
+      const [cacheRow] = await db
+        .select({
+          createdAt: aiAnalysisCache.createdAt,
+          expiresAt: aiAnalysisCache.expiresAt,
+        })
+        .from(aiAnalysisCache)
+        .where(eq(aiAnalysisCache.cacheKey, expectedCacheKey))
+        .limit(1);
+
+      expect(cacheRow).toBeDefined();
+      expect(cacheRow!.createdAt.toISOString()).toBe("2026-06-15T00:00:00.000Z");
+      expect(cacheRow!.expiresAt?.toISOString()).toBe("2026-06-29T00:00:00.000Z");
+    });
+
+    it("P1-03: catches bursts across UTC midnight via coarse UTC-day cutoffs AND serializes concurrent Promise.all submissions via organizations FOR UPDATE", async () => {
+      // 1. Cross-UTC-midnight burst detection
+      const midnightOrg = await createVerifiedOrg("g7-p1-03-midnight");
+      const beforeMidnight = new Date("2026-06-15T23:55:00.000Z");
+      const afterMidnight = new Date("2026-06-16T00:05:00.000Z");
+
+      const midnightBodies = [
+        {
+          titlePlain: "Hạ tầng Kubernetes đa vùng chịu tải tốt và giám sát đầy đủ",
+          prosPlain:
+            "Đội DevOps hỗ trợ triển khai nhanh chóng, cảnh báo Prometheus chi tiết và lương thưởng trả đều đặn trước cuối tháng.",
+          consPlain:
+            "Chính sách làm việc tại văn phòng bốn ngày mỗi tuần hơi gò bó đối với các bạn sống xa khu trung tâm.",
+        },
+        {
+          titlePlain: "Môi trường nghiên cứu trí tuệ nhân tạo có nguồn GPU dồi dào",
+          prosPlain:
+            "Công ty đầu tư cụm máy chủ huấn luyện mạnh mẽ, khuyến khích viết bài kỹ thuật nội bộ và có lộ trình thăng tiến rõ.",
+          consPlain:
+            "Yêu cầu tài liệu đặc tả trước khi code khá nhiều tầng kiểm duyệt nên dự án thử nghiệm triển khai chưa thật nhanh.",
+        },
+        {
+          titlePlain: "Đội phát triển ứng dụng di động thân thiện và quy trình gọn gàng",
+          prosPlain:
+            "Thiết bị kiểm thử điện thoại cập nhật liên tục, chính sách chăm sóc sức khỏe cho gia đình và hỗ trợ học ngoại ngữ.",
+          consPlain:
+            "Giai đoạn chuẩn bị phát hành phiên bản lớn thường phải họp đồng bộ nhiều múi giờ nên khá mệt vào buổi tối.",
+        },
+      ];
+
+      for (let i = 0; i < 3; i += 1) {
+        const ts = i < 2 ? beforeMidnight : afterMidnight;
+        const u = await signUpTestUser(`g7-p1-03-mid-${i}`);
+        await makeCommunityEligible(u.user.id, ts);
+        hoisted.currentHeaders = u.headers;
+
+        const res = await submitCompanyReviewAction(
+          {
+            organizationId: midnightOrg.id,
+            overallRating: 4,
+            isRecommended: true,
+            ...makeWorkplaceRatings(4),
+            ...midnightBodies[i]!,
+          },
+          { now: ts, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+        );
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+          createdReviewIds.push(res.reviewId);
+          if (i < 2) {
+            expect(res.status).toBe("published");
+          } else {
+            expect(res.status).toBe("pending_moderation");
+            expect(res.riskFlags).toContain("burst_quarantine");
+          }
+        }
+      }
+
+      // 2. Concurrent Promise.all burst serialization via organizations FOR UPDATE
+      const concBurstOrg = await createVerifiedOrg("g7-p1-03-conc-burst");
+      const concNow = new Date("2026-06-18T09:00:00.000Z");
+      const burstUsers = await Promise.all([
+        signUpTestUser("g7-p1-03-cb-1"),
+        signUpTestUser("g7-p1-03-cb-2"),
+        signUpTestUser("g7-p1-03-cb-3"),
+      ]);
+      for (const u of burstUsers) {
+        await makeCommunityEligible(u.user.id, concNow);
+      }
+
+      const concurrentBurstResults = await Promise.all(
+        burstUsers.map((u, idx) =>
+          headerStore.run(u.headers, () =>
+            submitCompanyReviewAction(
+              {
+                organizationId: concBurstOrg.id,
+                overallRating: 4,
+                isRecommended: true,
+                ...makeWorkplaceRatings(4),
+                ...midnightBodies[idx]!,
+              },
+              { now: concNow, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+            )
+          )
+        )
+      );
+
+      for (const res of concurrentBurstResults) {
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+          createdReviewIds.push(res.reviewId);
+        }
+      }
+      const publishedBurstCount = concurrentBurstResults.filter(
+        (r) => r.ok && r.status === "published"
+      ).length;
+      const quarantinedBurst = concurrentBurstResults.filter(
+        (r) => r.ok && r.status === "pending_moderation" && r.riskFlags.includes("burst_quarantine")
+      );
+      expect(publishedBurstCount).toBe(2);
+      expect(quarantinedBurst).toHaveLength(1);
+
+      // 3. Concurrent Promise.all trigram duplicate serialization via organizations FOR UPDATE
+      const concTrgmOrg = await createVerifiedOrg("g7-p1-03-conc-trgm");
+      const trgmUsers = await Promise.all([
+        signUpTestUser("g7-p1-03-ct-1"),
+        signUpTestUser("g7-p1-03-ct-2"),
+      ]);
+      for (const u of trgmUsers) {
+        await makeCommunityEligible(u.user.id, concNow);
+      }
+      const identicalBody = {
+        titlePlain: "Quy trình làm việc tại đội nền tảng dữ liệu rất chuyên nghiệp và rõ ràng",
+        prosPlain:
+          "Hệ thống phân tích dữ liệu thời gian thực xử lý ổn định, đồng nghiệp chia sẻ kinh nghiệm tối ưu truy vấn rất nhiệt tình.",
+        consPlain:
+          "Thủ tục đề xuất nâng cấp cụm máy chủ lưu trữ còn phải đi qua nhiều vòng thẩm định chi phí nên mất thời gian chờ đợi.",
+      };
+
+      const concurrentTrgmResults = await Promise.all(
+        trgmUsers.map((u) =>
+          headerStore.run(u.headers, () =>
+            submitCompanyReviewAction(
+              {
+                organizationId: concTrgmOrg.id,
+                overallRating: 4,
+                isRecommended: true,
+                ...makeWorkplaceRatings(4),
+                ...identicalBody,
+              },
+              { now: concNow, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+            )
+          )
+        )
+      );
+
+      for (const res of concurrentTrgmResults) {
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+          createdReviewIds.push(res.reviewId);
+        }
+      }
+      const publishedTrgmCount = concurrentTrgmResults.filter(
+        (r) => r.ok && r.status === "published"
+      ).length;
+      const quarantinedTrgm = concurrentTrgmResults.filter(
+        (r) =>
+          r.ok && r.status === "pending_moderation" && r.riskFlags.includes("trigram_duplicate")
+      );
+      expect(publishedTrgmCount).toBe(1);
+      expect(quarantinedTrgm).toHaveLength(1);
+    });
+
+    it("P1-04: enforces review_edit rate-limit on updateMyReviewAction and fails closed to pending_moderation (ai_unavailable_quarantine) when Gemini throws", async () => {
+      const now = new Date("2026-06-15T10:00:00.000Z");
+      const org = await createVerifiedOrg("g7-p1-04");
+      const editor = await signUpTestUser("g7-p1-04-editor");
+      const failClosedAuthor = await signUpTestUser("g7-p1-04-failclosed");
+      await makeCommunityEligible(editor.user.id, now);
+      await makeCommunityEligible(failClosedAuthor.user.id, now);
+
+      // 1. updateMyReviewAction enforces review_edit rate-limit (6 allowed, 7th blocked 429)
+      hoisted.currentHeaders = editor.headers;
+      const initialRes = await submitCompanyReviewAction(
+        {
+          organizationId: org.id,
+          overallRating: 4,
+          isRecommended: true,
+          ...makeWorkplaceRatings(4),
+          ...makeDistinctReviewBody("p1-04-rate-initial"),
+        },
+        { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(initialRes.ok).toBe(true);
+      if (!initialRes.ok) return;
+      createdReviewIds.push(initialRes.reviewId);
+
+      const editTime = new Date(now.getTime() + 2 * MS_PER_HOUR);
+      for (let i = 1; i <= 6; i += 1) {
+        const editRes = await updateMyReviewAction(
+          {
+            reviewId: initialRes.reviewId,
+            overallRating: 4,
+            isRecommended: true,
+            ...makeWorkplaceRatings(4),
+            ...makeDistinctReviewBody(`p1-04-edit-attempt-${i}`),
+          },
+          { now: editTime, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+        );
+        expect(editRes.ok).toBe(true);
+      }
+
+      const seventhEdit = await updateMyReviewAction(
+        {
+          reviewId: initialRes.reviewId,
+          overallRating: 4,
+          isRecommended: true,
+          ...makeWorkplaceRatings(4),
+          ...makeDistinctReviewBody("p1-04-edit-attempt-7"),
+        },
+        { now: editTime, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(seventhEdit.ok).toBe(false);
+      if (!seventhEdit.ok) {
+        expect(seventhEdit.statusCode).toBe(429);
+        expect(seventhEdit.code).toBe("RATE_LIMITED");
+      }
+
+      // 2. Configured Gemini failure fails closed to pending_moderation (ai_unavailable_quarantine)
+      const failingGeminiClient: GeminiReviewModerationClient = {
+        async evaluate() {
+          throw new Error("Gemini API 503 Service Unavailable");
+        },
+      };
+
+      hoisted.currentHeaders = failClosedAuthor.headers;
+      const failClosedRes = await submitCompanyReviewAction(
+        {
+          organizationId: org.id,
+          overallRating: 5,
+          isRecommended: true,
+          ...makeWorkplaceRatings(5),
+          ...makeDistinctReviewBody("p1-04-gemini-fail-closed"),
+        },
+        { now, geminiClient: failingGeminiClient, skipModerationCache: true }
+      );
+      expect(failClosedRes.ok).toBe(true);
+      if (!failClosedRes.ok) return;
+      createdReviewIds.push(failClosedRes.reviewId);
+      expect(failClosedRes.status).toBe("pending_moderation");
+      expect(failClosedRes.visibleAt).toBeNull();
+      expect(failClosedRes.riskFlags).toContain("ai_unavailable_quarantine");
+
+      const [failClosedDbRow] = await db
+        .select({
+          status: companyReviews.status,
+          riskFlags: companyReviews.riskFlags,
+          abuseEscrowTokenHash: companyReviews.abuseEscrowTokenHash,
+        })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, failClosedRes.reviewId))
+        .limit(1);
+      expect(failClosedDbRow?.status).toBe("pending_moderation");
+      expect(failClosedDbRow?.riskFlags).toContain("ai_unavailable_quarantine");
+      expect(failClosedDbRow?.abuseEscrowTokenHash).toBe(
+        deriveModerationTokenHash(failClosedAuthor.user.id)
+      );
+    });
+
+    it("P1-05: blocks Trojan Edit in updateMyReviewAction when author becomes self-org/competitor HR, receives strike cooldown, or org is banned", async () => {
+      const now = new Date("2026-06-15T10:00:00.000Z");
+      const editNow = new Date(now.getTime() + 2 * MS_PER_HOUR);
+      const otherOrg = await createVerifiedOrg("g7-p1-05-other");
+
+      const setupReview = async (tag: string) => {
+        const org = await createVerifiedOrg(`g7-p1-05-${tag}`);
+        const author = await signUpTestUser(`g7-p1-05-${tag}`);
+        await makeCommunityEligible(author.user.id, now);
+        hoisted.currentHeaders = author.headers;
+        const created = await submitCompanyReviewAction(
+          {
+            organizationId: org.id,
+            overallRating: 4,
+            isRecommended: true,
+            ...makeWorkplaceRatings(4),
+            ...makeDistinctReviewBody(`p1-05-init-${tag}`),
+          },
+          { now, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+        );
+        expect(created.ok).toBe(true);
+        if (!created.ok) {
+          throw new Error(`Setup failed for ${tag}`);
+        }
+        createdReviewIds.push(created.reviewId);
+        return { org, author, reviewId: created.reviewId };
+      };
+
+      // Case 1: Becomes self-org member -> 403 CONFLICT_SELF_ORG
+      const selfCase = await setupReview("self");
+      await db.insert(members).values({
+        organizationId: selfCase.org.id,
+        userId: selfCase.author.user.id,
+        role: "recruiter",
+      });
+      hoisted.currentHeaders = selfCase.author.headers;
+      const selfEdit = await updateMyReviewAction(
+        {
+          reviewId: selfCase.reviewId,
+          overallRating: 5,
+          isRecommended: true,
+          ...makeWorkplaceRatings(5),
+          ...makeDistinctReviewBody("p1-05-trojan-self"),
+        },
+        { now: editNow, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(selfEdit.ok).toBe(false);
+      if (!selfEdit.ok) {
+        expect(selfEdit.statusCode).toBe(403);
+        expect(selfEdit.code).toBe("CONFLICT_SELF_ORG");
+      }
+
+      // Case 2: Becomes competitor HR -> 403 CONFLICT_COMPETITOR_HR
+      const compCase = await setupReview("comp");
+      await db.insert(members).values({
+        organizationId: otherOrg.id,
+        userId: compCase.author.user.id,
+        role: "recruiter",
+      });
+      hoisted.currentHeaders = compCase.author.headers;
+      const compEdit = await updateMyReviewAction(
+        {
+          reviewId: compCase.reviewId,
+          overallRating: 1,
+          isRecommended: false,
+          ...makeWorkplaceRatings(1),
+          ...makeDistinctReviewBody("p1-05-trojan-comp"),
+        },
+        { now: editNow, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(compEdit.ok).toBe(false);
+      if (!compEdit.ok) {
+        expect(compEdit.statusCode).toBe(403);
+        expect(compEdit.code).toBe("CONFLICT_COMPETITOR_HR");
+      }
+
+      // Case 3: Receives active strike cooldown -> 403 MODERATION_COOLDOWN
+      const strikeCase = await setupReview("strike");
+      const tokenHash = deriveModerationTokenHash(strikeCase.author.user.id);
+      await db.insert(reviewerModerationTokens).values({
+        tokenHash,
+        strikeCount: 3,
+        cooldownUntil: new Date(editNow.getTime() + 15 * MS_PER_DAY),
+        updatedAt: editNow,
+      });
+      hoisted.currentHeaders = strikeCase.author.headers;
+      const strikeEdit = await updateMyReviewAction(
+        {
+          reviewId: strikeCase.reviewId,
+          overallRating: 1,
+          isRecommended: false,
+          ...makeWorkplaceRatings(1),
+          ...makeDistinctReviewBody("p1-05-trojan-strike"),
+        },
+        { now: editNow, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(strikeEdit.ok).toBe(false);
+      if (!strikeEdit.ok) {
+        expect(strikeEdit.statusCode).toBe(403);
+        expect(strikeEdit.code).toBe("MODERATION_COOLDOWN");
+      }
+
+      // Case 4: Target org is banned -> 403 ORG_UNAVAILABLE
+      const bannedCase = await setupReview("banned");
+      await db
+        .update(organizations)
+        .set({ bannedAt: editNow })
+        .where(eq(organizations.id, bannedCase.org.id));
+      hoisted.currentHeaders = bannedCase.author.headers;
+      const bannedEdit = await updateMyReviewAction(
+        {
+          reviewId: bannedCase.reviewId,
+          overallRating: 2,
+          isRecommended: false,
+          ...makeWorkplaceRatings(2),
+          ...makeDistinctReviewBody("p1-05-trojan-banned"),
+        },
+        { now: editNow, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(bannedEdit.ok).toBe(false);
+      if (!bannedEdit.ok) {
+        expect(bannedEdit.statusCode).toBe(403);
+        expect(bannedEdit.code).toBe("ORG_UNAVAILABLE");
+      }
+    });
+
+    it("P2-01: deleteCandidateAccount clears abuseEscrowTokenHash and editableUntil on pending_moderation reviews (both unburned and already-burned)", async () => {
+      const now = new Date("2026-06-15T10:00:00.000Z");
+      const orgUnburned = await createVerifiedOrg("g7-p2-01-unburned");
+      const orgBurned = await createVerifiedOrg("g7-p2-01-burned");
+      const author = await signUpTestUser("g7-p2-01-author");
+      await makeCommunityEligible(author.user.id, now);
+
+      const failingClient: GeminiReviewModerationClient = {
+        async evaluate() {
+          throw new Error("Force pending_moderation");
+        },
+      };
+
+      hoisted.currentHeaders = author.headers;
+      const unburnedPending = await submitCompanyReviewAction(
+        {
+          organizationId: orgUnburned.id,
+          overallRating: 3,
+          isRecommended: false,
+          ...makeWorkplaceRatings(3),
+          ...makeDistinctReviewBody("p2-01-unburned-pending"),
+          burnReceiptOnSubmit: false,
+        },
+        { now, geminiClient: failingClient, skipModerationCache: true }
+      );
+      expect(unburnedPending.ok).toBe(true);
+      if (!unburnedPending.ok) return;
+      createdReviewIds.push(unburnedPending.reviewId);
+      expect(unburnedPending.status).toBe("pending_moderation");
+
+      const burnedPending = await submitCompanyReviewAction(
+        {
+          organizationId: orgBurned.id,
+          overallRating: 3,
+          isRecommended: false,
+          ...makeWorkplaceRatings(3),
+          ...makeDistinctReviewBody("p2-01-burned-pending"),
+          burnReceiptOnSubmit: true,
+        },
+        { now, geminiClient: failingClient, skipModerationCache: true }
+      );
+      expect(burnedPending.ok).toBe(true);
+      if (!burnedPending.ok) return;
+      createdReviewIds.push(burnedPending.reviewId);
+      expect(burnedPending.status).toBe("pending_moderation");
+
+      // Confirm both hold non-null abuseEscrowTokenHash before account deletion
+      const beforeRows = await db
+        .select({
+          id: companyReviews.id,
+          abuseEscrowTokenHash: companyReviews.abuseEscrowTokenHash,
+          editableUntil: companyReviews.editableUntil,
+        })
+        .from(companyReviews)
+        .where(inArray(companyReviews.id, [unburnedPending.reviewId, burnedPending.reviewId]));
+      const beforeById = new Map(beforeRows.map((r) => [r.id, r]));
+      expect(beforeById.get(unburnedPending.reviewId)?.abuseEscrowTokenHash).not.toBeNull();
+      expect(beforeById.get(unburnedPending.reviewId)?.editableUntil).not.toBeNull();
+      expect(beforeById.get(burnedPending.reviewId)?.abuseEscrowTokenHash).not.toBeNull();
+
+      await deleteCandidateAccount({
+        userId: author.user.id,
+        confirmationPhrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE,
+        now,
+        deleteObject: async () => undefined,
+      });
+
+      const afterRows = await db
+        .select({
+          id: companyReviews.id,
+          authorVaultHash: companyReviews.authorVaultHash,
+          abuseEscrowTokenHash: companyReviews.abuseEscrowTokenHash,
+          editableUntil: companyReviews.editableUntil,
+          userNullifierHash: companyReviews.userNullifierHash,
+        })
+        .from(companyReviews)
+        .where(inArray(companyReviews.id, [unburnedPending.reviewId, burnedPending.reviewId]));
+      expect(afterRows).toHaveLength(2);
+      for (const row of afterRows) {
+        expect(row.authorVaultHash).toBeNull();
+        expect(row.abuseEscrowTokenHash).toBeNull();
+        expect(row.editableUntil).toBeNull();
+        expect(row.userNullifierHash).toBeTruthy();
+      }
+    });
+
+    it("P2-03 & P2-04: same-org HR IP triggers soft self_hr_ip_overlap, actions.ts wrapper strips riskFlags, and moderateReviewAction strips smuggled now", async () => {
+      const liveNow = new Date();
+      const targetOrg = await createVerifiedOrg("g7-p2-03-target");
+      const officeIp = "203.0.113.188";
+
+      const reviewer1 = await signUpTestUser("g7-p2-03-r1", { ip: officeIp });
+      const reviewer2 = await signUpTestUser("g7-p2-03-r2", { ip: officeIp });
+      await makeCommunityEligible(reviewer1.user.id, liveNow);
+      await makeCommunityEligible(reviewer2.user.id, liveNow);
+
+      const { ipHash } = extractRequestConsentMeta(reviewer1.headers);
+      expect(ipHash).toBeTruthy();
+
+      await recordWorkspaceHrIpHash(ipHash, targetOrg.id, {
+        now: liveNow,
+        skipDebounce: true,
+      });
+
+      const overlap = await checkHrOfficeIpOverlap(ipHash, targetOrg.id, liveNow);
+      expect(overlap).toEqual({ competitorOverlap: false, selfOrgOverlap: true });
+
+      // 1. Service call confirms soft self_hr_ip_overlap quarantine (NOT hard 403)
+      hoisted.currentHeaders = reviewer1.headers;
+      const serviceRes = await submitCompanyReviewAction(
+        {
+          organizationId: targetOrg.id,
+          overallRating: 5,
+          isRecommended: true,
+          ...makeWorkplaceRatings(5),
+          ...makeDistinctReviewBody("p2-03-self-hr-ip-service"),
+        },
+        { now: liveNow, geminiClient: ALLOW_GEMINI_CLIENT, skipModerationCache: true }
+      );
+      expect(serviceRes.ok).toBe(true);
+      if (!serviceRes.ok) return;
+      createdReviewIds.push(serviceRes.reviewId);
+      expect(serviceRes.status).toBe("pending_moderation");
+      expect(serviceRes.riskFlags).toContain("self_hr_ip_overlap");
+
+      // 2. Public Server Action wrapper in src/features/reviews/actions.ts strips riskFlags
+      hoisted.currentHeaders = reviewer2.headers;
+      const publicActionRes = await submitCompanyReviewServerAction({
+        organizationId: targetOrg.id,
+        overallRating: 4,
+        isRecommended: true,
+        ...makeWorkplaceRatings(4),
+        ...makeDistinctReviewBody("p2-03-self-hr-ip-wrapper"),
+      });
+      expect(publicActionRes.ok).toBe(true);
+      if (!publicActionRes.ok) return;
+      createdReviewIds.push(publicActionRes.reviewId);
+      expect(publicActionRes.status).toBe("pending_moderation");
+      expect("riskFlags" in publicActionRes).toBe(false);
+
+      const [wrapperDbRow] = await db
+        .select({ riskFlags: companyReviews.riskFlags })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, publicActionRes.reviewId))
+        .limit(1);
+      expect(wrapperDbRow?.riskFlags).toContain("self_hr_ip_overlap");
+
+      // 3. P2-04: moderateReviewAction strips any smuggled `now` field
+      const admin2fa = await signUpTestUser("g7-p2-04-admin");
+      await db
+        .update(users)
+        .set({ platformRole: "admin", twoFactorEnabled: true })
+        .where(eq(users.id, admin2fa.user.id));
+
+      hoisted.currentHeaders = admin2fa.headers;
+      const smuggledInput = {
+        reviewId: serviceRes.reviewId,
+        decision: "approve" as const,
+        reason: "Đã kiểm duyệt nội dung hợp lệ theo quy trình chuẩn.",
+        issueStrike: false,
+        now: new Date("2020-01-01T00:00:00.000Z"),
+      };
+      const modRes = await moderateReviewAction(
+        smuggledInput as Parameters<typeof moderateReviewAction>[0]
+      );
+      expect(modRes.ok).toBe(true);
+      if (!modRes.ok) return;
+
+      const [modDbRow] = await db
+        .select({
+          status: companyReviews.status,
+          moderatedAt: companyReviews.moderatedAt,
+          visibleAt: companyReviews.visibleAt,
+          editableUntil: companyReviews.editableUntil,
+        })
+        .from(companyReviews)
+        .where(eq(companyReviews.id, serviceRes.reviewId))
+        .limit(1);
+      expect(modDbRow?.status).toBe("published");
+      expect(modDbRow?.editableUntil).toBeNull();
+      expect(modDbRow?.moderatedAt).not.toBeNull();
+      expect(modDbRow!.moderatedAt!.getUTCFullYear()).toBeGreaterThanOrEqual(
+        liveNow.getUTCFullYear()
+      );
+      expect(modDbRow?.visibleAt).not.toBeNull();
+      expect(modDbRow!.visibleAt!.getUTCFullYear()).toBeGreaterThanOrEqual(
+        liveNow.getUTCFullYear()
+      );
+    });
+
+    it("P2-07: getCompanyReviewsPageData SQL filtering, sorting, pagination, and precomputedSummary work accurately", async () => {
+      const now = new Date("2026-06-20T10:00:00.000Z");
+      const org = await createVerifiedOrg("g7-p2-07");
+
+      const fixtures: Array<{
+        tag: string;
+        proofTier: "verified_employee" | "verified_interviewee" | "community_declared";
+        reviewTrack: "workplace" | "interview";
+        overallRating: number;
+        helpfulCount: number;
+        visibleAt: Date;
+      }> = [
+        {
+          tag: "r1",
+          proofTier: "verified_employee",
+          reviewTrack: "workplace",
+          overallRating: 5,
+          helpfulCount: 10,
+          visibleAt: new Date("2026-06-15T02:00:00.000Z"),
+        },
+        {
+          tag: "r2",
+          proofTier: "verified_employee",
+          reviewTrack: "workplace",
+          overallRating: 2,
+          helpfulCount: 1,
+          visibleAt: new Date("2026-06-11T02:00:00.000Z"),
+        },
+        {
+          tag: "r3",
+          proofTier: "verified_interviewee",
+          reviewTrack: "interview",
+          overallRating: 4,
+          helpfulCount: 5,
+          visibleAt: new Date("2026-06-14T02:00:00.000Z"),
+        },
+        {
+          tag: "r4",
+          proofTier: "community_declared",
+          reviewTrack: "workplace",
+          overallRating: 3,
+          helpfulCount: 20,
+          visibleAt: new Date("2026-06-13T02:00:00.000Z"),
+        },
+        {
+          tag: "r5",
+          proofTier: "community_declared",
+          reviewTrack: "workplace",
+          overallRating: 1,
+          helpfulCount: 0,
+          visibleAt: new Date("2026-06-12T02:00:00.000Z"),
+        },
+      ];
+
+      const idsByTag = new Map<string, string>();
+      for (const f of fixtures) {
+        const u = await signUpTestUser(`g7-p2-07-${f.tag}`);
+        const subRatings =
+          f.reviewTrack === "workplace"
+            ? makeWorkplaceRatings(f.overallRating)
+            : makeInterviewRatings(f.overallRating);
+        const [inserted] = await db
+          .insert(companyReviews)
+          .values({
+            organizationId: org.id,
+            proofTier: f.proofTier,
+            reviewTrack: f.reviewTrack,
+            status: "published",
+            overallRating: f.overallRating,
+            isRecommended: f.overallRating >= 4,
+            ...subRatings,
+            ...makeDistinctReviewBody(`p2-07-${f.tag}`),
+            helpfulCount: f.helpfulCount,
+            userNullifierHash: deriveOrgScopedNullifier("user", org.id, u.user.id),
+            emailNullifierHash: deriveOrgScopedNullifier("email", org.id, u.user.email),
+            visibleAt: f.visibleAt,
+            createdAt: floorToUtcDay(f.visibleAt),
+            updatedAt: floorToUtcDay(f.visibleAt),
+          })
+          .returning({ id: companyReviews.id });
+        idsByTag.set(f.tag, inserted!.id);
+        createdReviewIds.push(inserted!.id);
+      }
+
+      const summaryMap = await getCompanyReviewsSummaryMap([org.id], now);
+      const precomputedSummary = summaryMap.get(org.id)!;
+      expect(precomputedSummary.totalCount).toBe(5);
+      expect(precomputedSummary.verifiedCount).toBe(3);
+
+      // Filter: track = interview
+      const interviewOnly = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        track: "interview",
+        precomputedSummary,
+        now,
+      });
+      expect(interviewOnly.total).toBe(1);
+      expect(interviewOnly.items.map((i) => i.id)).toEqual([idsByTag.get("r3")]);
+      expect(interviewOnly.summary).toBe(precomputedSummary);
+
+      // Filter: track = workplace + verifiedOnly = true
+      const verifiedWorkplace = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        track: "workplace",
+        verifiedOnly: true,
+        sort: "newest",
+        precomputedSummary,
+        now,
+      });
+      expect(verifiedWorkplace.total).toBe(2);
+      expect(verifiedWorkplace.items.map((i) => i.id)).toEqual([
+        idsByTag.get("r1"),
+        idsByTag.get("r2"),
+      ]);
+
+      // Sort: helpful, highest, lowest, newest
+      const byHelpful = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        sort: "helpful",
+        precomputedSummary,
+        now,
+      });
+      expect(byHelpful.items.map((i) => i.helpfulCount)).toEqual([20, 10, 5, 1, 0]);
+
+      const byHighest = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        sort: "highest",
+        precomputedSummary,
+        now,
+      });
+      expect(byHighest.items.map((i) => i.overallRating)).toEqual([5, 4, 3, 2, 1]);
+
+      const byLowest = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        sort: "lowest",
+        precomputedSummary,
+        now,
+      });
+      expect(byLowest.items.map((i) => i.overallRating)).toEqual([1, 2, 3, 4, 5]);
+
+      // SQL Pagination: pageSize = 2 across pages 1, 2, 3
+      const p1 = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        sort: "newest",
+        page: 1,
+        pageSize: 2,
+        precomputedSummary,
+        now,
+      });
+      const p2 = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        sort: "newest",
+        page: 2,
+        pageSize: 2,
+        precomputedSummary,
+        now,
+      });
+      const p3 = await getCompanyReviewsPageData({
+        organizationId: org.id,
+        companySize: org.companySize,
+        sort: "newest",
+        page: 3,
+        pageSize: 2,
+        precomputedSummary,
+        now,
+      });
+
+      expect(p1.total).toBe(5);
+      expect(p1.totalPages).toBe(3);
+      expect(p1.items.map((i) => i.id)).toEqual([idsByTag.get("r1"), idsByTag.get("r3")]);
+      expect(p2.items.map((i) => i.id)).toEqual([idsByTag.get("r4"), idsByTag.get("r5")]);
+      expect(p3.items.map((i) => i.id)).toEqual([idsByTag.get("r2")]);
     });
   });
 
