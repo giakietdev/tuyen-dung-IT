@@ -77,9 +77,9 @@ export function CompanyMapCard({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>{title ?? "Địa điểm làm việc"}</span>
+              <span>{title ?? t("map.remoteTitle")}</span>
             </CardTitle>
-            <Badge variant="success">Remote</Badge>
+            <Badge variant="success">{t("map.remoteBadge")}</Badge>
           </div>
         </CardHeader>
         <CardContent className="pt-0">
@@ -98,7 +98,8 @@ export function CompanyMapCard({
   }
 
   const cardTitle =
-    title ?? (location.isBranchOverride ? "Địa điểm chi nhánh" : "Vị trí văn phòng");
+    title ??
+    (location.isBranchOverride ? t("map.branchLocationTitle") : t("map.officeLocationTitle"));
 
   const handleCopyAddress = async () => {
     if (!location.displayAddress) {
@@ -212,7 +213,7 @@ export function CompanyMapCard({
                 className="mt-0.5 bg-[var(--bg-surface)]"
               >
                 <Map className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Xem bản đồ tương tác</span>
+                <span>{t("map.loadInteractiveMap")}</span>
               </Button>
             </div>
           )
@@ -236,7 +237,7 @@ export function CompanyMapCard({
               ) : (
                 <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span>{copied ? "Đã sao chép" : "Sao chép địa chỉ"}</span>
+              <span>{copied ? t("map.copiedAddress") : t("map.copyAddress")}</span>
             </Button>
           ) : null}
 
@@ -250,7 +251,7 @@ export function CompanyMapCard({
                 "flex-1 whitespace-nowrap"
               )}
             >
-              <span>Chỉ đường trên Google Maps</span>
+              <span>{t("map.directions")}</span>
               <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </a>
           ) : null}
@@ -261,7 +262,7 @@ export function CompanyMapCard({
             <Dialog open={reportOpen} onOpenChange={handleReportOpenChange}>
               <DialogTrigger className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--accent-coral-text)]">
                 <Flag className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Báo vị trí sai</span>
+                <span>{t("map.reportWrongLocation")}</span>
               </DialogTrigger>
 
               <DialogContent>

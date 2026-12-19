@@ -217,7 +217,7 @@ export function MyReviewsManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
-                  <span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--text-primary)]">
+                  <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[var(--text-primary)]">
                     <Star
                       className="h-3.5 w-3.5 text-amber-500"
                       fill="currentColor"

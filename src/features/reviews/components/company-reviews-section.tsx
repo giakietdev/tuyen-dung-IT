@@ -58,7 +58,7 @@ function SubRatingBar({
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="text-[var(--text-secondary)]">{label}</span>
-        <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+        <span className="font-semibold tabular-nums text-[var(--text-primary)]">
           {score.toFixed(1)}
         </span>
       </div>
@@ -211,7 +211,7 @@ export function CompanyReviewsSection({
                   </span>
                   <div className="mt-1 inline-flex items-center gap-0.5 text-amber-500">
                     <Star className="h-3 w-3" fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
-                    <span className="font-mono text-[10px] font-semibold text-[var(--status-success-text)]">
+                    <span className="text-[10px] font-semibold tabular-nums text-[var(--status-success-text)]">
                       / 5.0
                     </span>
                   </div>
@@ -241,7 +241,7 @@ export function CompanyReviewsSection({
                   <span className="font-display text-2xl font-extrabold leading-none tabular-nums text-[var(--accent-coral-text)]">
                     {summary.bayesianScore.toFixed(1)}
                   </span>
-                  <span className="mt-1 font-mono text-[10px] font-semibold text-[var(--accent-coral-text)]">
+                  <span className="mt-1 text-[10px] font-semibold text-[var(--accent-coral-text)]">
                     Tham khảo
                   </span>
                 </div>
@@ -609,7 +609,7 @@ export function CompanyReviewsSection({
             <span />
           )}
 
-          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+          <span className="text-xs tabular-nums text-[var(--text-muted)]">
             Trang {data.page} / {data.totalPages}
           </span>
 

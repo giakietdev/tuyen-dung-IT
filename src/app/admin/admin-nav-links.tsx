@@ -3,13 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageSquareText } from "lucide-react";
 import {
   NavAdminConsoleCraftIcon,
   NavAuditLogsCraftIcon,
   NavJobModerationCraftIcon,
   NavOrgModerationCraftIcon,
   NavReportsCraftIcon,
+  NavReviewsCraftIcon,
   NavSkillsCraftIcon,
 } from "@/components/icons/craft-icons";
 import { t } from "@/lib/i18n";
@@ -75,8 +75,8 @@ export function AdminNavLinks({
     },
     {
       href: "/admin/reviews",
-      label: "Duyệt Đánh giá",
-      icon: MessageSquareText,
+      label: t("adminOps.navReviews"),
+      icon: NavReviewsCraftIcon,
       tone: "coral" as const,
       exact: false,
       count: pendingReviewsCount,

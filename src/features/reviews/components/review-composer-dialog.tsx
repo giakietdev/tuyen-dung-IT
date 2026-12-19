@@ -106,7 +106,7 @@ function StarRatingInput({
             </button>
           );
         })}
-        <span className="ml-1 w-6 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+        <span className="ml-1 w-6 text-right text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
           {value}/5
         </span>
       </div>
@@ -419,7 +419,7 @@ function ReviewComposerForm({
 
           {/* Track-specific Sub-Ratings: hide 5 Workplace ratings when verified_interviewee */}
           <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+            <p className="text-xs font-semibold text-[var(--text-muted)]">
               {isInterviewTrack
                 ? t("reviews.interviewCriteriaTitle")
                 : t("reviews.workplaceCriteriaTitle")}
@@ -485,7 +485,7 @@ function ReviewComposerForm({
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="review-title">{t("reviews.composer.titleLabel")}</Label>
-              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+              <span className="text-[11px] tabular-nums text-[var(--text-muted)]">
                 {titlePlain.trim().length}/{REVIEW_TITLE_MAX_CHARS}
               </span>
             </div>
@@ -530,7 +530,7 @@ function ReviewComposerForm({
               <Label htmlFor="review-pros">{t("reviews.prosLabel")}</Label>
               <span
                 className={cn(
-                  "font-mono text-[11px] tabular-nums",
+                  "text-[11px] tabular-nums",
                   prosStats.charCount >= REVIEW_CONTENT_MIN_CHARS &&
                     prosStats.wordCount >= REVIEW_MIN_WORDS
                     ? "text-[var(--accent-primary)]"
@@ -581,7 +581,7 @@ function ReviewComposerForm({
               <Label htmlFor="review-cons">{t("reviews.consLabel")}</Label>
               <span
                 className={cn(
-                  "font-mono text-[11px] tabular-nums",
+                  "text-[11px] tabular-nums",
                   consStats.charCount >= REVIEW_CONTENT_MIN_CHARS &&
                     consStats.wordCount >= REVIEW_MIN_WORDS
                     ? "text-[var(--accent-primary)]"

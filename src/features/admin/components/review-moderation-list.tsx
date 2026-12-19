@@ -87,6 +87,9 @@ const RISK_FLAG_FILTERS: ReadonlyArray<{
   label: string;
 }> = [
   { value: "all", label: "Tất cả cờ rủi ro" },
+  { value: "ai_flagged", label: "AI gắn cờ" },
+  { value: "ai_unavailable_quarantine", label: "AI tạm gián đoạn" },
+  { value: "self_hr_ip_overlap", label: "Trùng IP HR nội bộ" },
   { value: "competitor_hr_ip_overlap", label: "Trùng IP HR đối thủ" },
   { value: "trigram_duplicate", label: "Trùng lặp nội dung" },
   { value: "burst_quarantine", label: "Đột biến bất thường" },
@@ -94,15 +97,52 @@ const RISK_FLAG_FILTERS: ReadonlyArray<{
 ];
 
 const RISK_FLAG_LABELS: Record<string, string> = {
+  ai_flagged: "AI gắn cờ kiểm duyệt",
+  ai_unavailable_quarantine: "Cách ly do AI tạm gián đoạn",
+  self_hr_ip_overlap: "Trùng IP HR nội bộ",
   competitor_hr_ip_overlap: "Trùng IP HR đối thủ",
   trigram_duplicate: "Trùng lặp nội dung (Trigram)",
   burst_quarantine: "Đột biến bất thường (Burst)",
+  static_doxxing_or_legal: "Phát hiện từ khóa pháp lý / lộ PII",
   legal_allegation: "Cáo buộc pháp lý nhạy cảm",
   profanity_harassment: "Ngôn từ công kích / tục tĩu",
   doxxing_pii: "Nguy cơ lộ thông tin cá nhân",
   coordinated_spam: "Nghi vấn spam có tổ chức",
   gemini_pending_moderation: "AI đề nghị kiểm duyệt thủ công",
 };
+
+const MODERATION_CATEGORY_LABELS: Record<string, string> = {
+  clean: "Nội dung hợp lệ",
+  constructive_criticism: "Góp ý xây dựng",
+  legal_allegation: "Cáo buộc pháp lý",
+  doxxing_pii: "Lộ thông tin cá nhân (PII)",
+  abusive_profanity: "Ngôn từ công kích / tục tĩu",
+  profanity_harassment: "Ngôn từ công kích / quấy rối",
+  coordinated_spam: "Nghi vấn spam có tổ chức",
+  off_topic_spam: "Nội dung rác / lạc đề",
+};
+
+const MODERATION_DECISION_LABELS: Record<string, string> = {
+  allow: "Cho phép xuất bản",
+  pending_moderation: "Cần kiểm duyệt thủ công",
+  block: "Chặn xuất bản",
+  reject_inline: "Từ chối trực tiếp",
+};
+
+function formatRiskFlagLabel(flag: string): string {
+  return RISK_FLAG_LABELS[flag] ?? "Cờ kiểm duyệt bổ sung";
+}
+
+function formatModerationCategoryLabel(category: string): string {
+  return MODERATION_CATEGORY_LABELS[category] ?? "Phân loại kiểm duyệt khác";
+}
+
+function formatModerationDecisionLabel(decision: string | null): string {
+  if (!decision) {
+    return "Cần kiểm duyệt thủ công";
+  }
+  return MODERATION_DECISION_LABELS[decision] ?? "Cần kiểm duyệt thủ công";
+}
 
 const PROOF_TIER_BADGES: Record<
   ReviewProofTier,
@@ -457,7 +497,7 @@ export function ReviewModerationList({
                       </span>
                       {item.riskFlags.map((flag) => (
                         <Badge key={flag} variant="warning" className="text-xs">
-                          {RISK_FLAG_LABELS[flag] ?? flag}
+                          {formatRiskFlagLabel(flag)}
                         </Badge>
                       ))}
                     </div>
@@ -526,7 +566,7 @@ export function ReviewModerationList({
                         <span>Phân tích tiền kiểm duyệt tự động</span>
                         {modSummary.category ? (
                           <Badge variant="sky" className="text-[11px]">
-                            {modSummary.category}
+                            {formatModerationCategoryLabel(modSummary.category)}
                           </Badge>
                         ) : null}
                         {modSummary.modelName ? (
@@ -543,7 +583,7 @@ export function ReviewModerationList({
                         </ul>
                       ) : (
                         <p className="text-[var(--text-secondary)]">
-                          Kết luận tự động: {modSummary.decision ?? "pending_moderation"}
+                          Kết luận tự động: {formatModerationDecisionLabel(modSummary.decision)}
                         </p>
                       )}
                     </div>

@@ -225,7 +225,7 @@ export function ReviewCard({
         <div className="flex items-center gap-2.5">
           <div className="inline-flex items-center gap-1.5">
             {renderStarsRow(review.overallRating)}
-            <span className="font-mono text-xs font-bold tabular-nums text-[var(--text-primary)]">
+            <span className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
               {review.overallRating}.0
             </span>
           </div>
@@ -269,7 +269,7 @@ export function ReviewCard({
               className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--text-secondary)]"
             >
               <span>{chip.label}:</span>
-              <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+              <span className="font-semibold tabular-nums text-[var(--text-primary)]">
                 {chip.score}/5
               </span>
             </span>
@@ -308,7 +308,7 @@ export function ReviewCard({
             <Label htmlFor={`employer-reply-${review.id}`}>
               {t("reviews.employerReplyTitle")}
             </Label>
-            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            <span className="text-[11px] tabular-nums text-[var(--text-muted)]">
               {replyPlain.trim().length}/{REVIEW_EMPLOYER_REPLY_MAX_CHARS}
             </span>
           </div>
@@ -382,7 +382,7 @@ export function ReviewCard({
           >
             <ThumbsUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>{t("reviews.helpfulAction")}</span>
-            <span className="font-mono tabular-nums">({helpfulCount})</span>
+            <span className="tabular-nums">({helpfulCount})</span>
           </Button>
 
           {canEmployerReply && !localReply && !replyOpen ? (
