@@ -763,6 +763,28 @@ export function NavSavedCraftIcon({ className }: CraftIconProps) {
   );
 }
 
+/** Candidate: Đánh giá công ty (Emerald/Amber speech-star duotone ink-sticker). */
+export function NavReviewsCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <path
+        d="M3 5.2C3 3.9 4.1 2.8 5.4 2.8H14.6C15.9 2.8 17 3.9 17 5.2V11.8C17 13.1 15.9 14.2 14.6 14.2H8.8L4.8 17.2V14.2H5.4C4.1 14.2 3 13.1 3 11.8V5.2Z"
+        fill="#D1FAE5"
+        stroke="#18181B"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10 5.4L11 7.5L13.3 7.8L11.6 9.4L12 11.7L10 10.6L8 11.7L8.4 9.4L6.7 7.8L9 7.5L10 5.4Z"
+        fill="#FBBF24"
+        stroke="#18181B"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** Candidate: Quyền riêng tư & Chặn công ty (Coral masked eye-shield). */
 export function NavPrivacyCraftIcon({ className }: CraftIconProps) {
   return (

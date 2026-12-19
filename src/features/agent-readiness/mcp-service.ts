@@ -417,6 +417,12 @@ async function executeListCompaniesTool(args: Record<string, unknown>, origin: s
             computedAt: company.trustMetrics.computedAt?.toISOString() ?? null,
           }
         : null,
+      reviewSummary: {
+        displayState: company.reviewSummary.displayState,
+        bayesianScore: company.reviewSummary.bayesianScore,
+        verifiedCount: company.reviewSummary.verifiedCount,
+        totalCount: company.reviewSummary.totalCount,
+      },
     })),
   });
 }
@@ -459,6 +465,12 @@ async function executeGetCompanyDetailsTool(args: Record<string, unknown>, origi
           computedAt: company.trustMetrics.computedAt?.toISOString() ?? null,
         }
       : null,
+    reviewSummary: {
+      displayState: company.reviewSummary.displayState,
+      bayesianScore: company.reviewSummary.bayesianScore,
+      verifiedCount: company.reviewSummary.verifiedCount,
+      totalCount: company.reviewSummary.totalCount,
+    },
     activeJobs: company.activeJobs.map((job) => formatPublicJobForAgent(job, origin)),
   });
 }

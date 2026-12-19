@@ -17,6 +17,9 @@ import {
   type PublicCompanyTrustSummary,
   type PublicJobCardItem,
 } from "@/features/jobs/queries";
+import { getCompanyReviewsSummaryMap } from "@/features/reviews/queries";
+import { createEmptyCompanyReviewSummary } from "@/features/reviews/scoring";
+import type { CompanyReviewSummary } from "@/features/reviews/types";
 import { isValidCitySlug } from "@/lib/locations";
 
 const COMPANY_MODEL_SET: ReadonlySet<string> = new Set(COMPANY_MODELS);
@@ -38,6 +41,7 @@ export interface PublicCompanyListItem {
   verifiedEmailDomains: string[];
   activeJobsCount: number;
   trustMetrics: PublicCompanyTrustSummary | null;
+  reviewSummary: CompanyReviewSummary;
 }
 
 export interface ListVerifiedCompaniesParams {
@@ -185,6 +189,11 @@ export async function listVerifiedCompanies(
     .limit(pageSize)
     .offset(offset);
 
+  const reviewSummaryMap = await getCompanyReviewsSummaryMap(
+    rows.map((row) => row.id),
+    now
+  );
+
   return {
     items: rows.map((row) => ({
       id: row.id,
@@ -201,6 +210,7 @@ export async function listVerifiedCompanies(
       verifiedEmailDomains: row.verifiedEmailDomains ?? [],
       activeJobsCount: row.activeJobsCount,
       trustMetrics: mapTrustMetricsSummary(row),
+      reviewSummary: reviewSummaryMap.get(row.id) ?? createEmptyCompanyReviewSummary(row.id),
     })),
     total,
     page,
@@ -266,15 +276,18 @@ export async function getPublicCompanyBySlug(
     return null;
   }
 
-  const activeJobsResult = await searchPublicJobs(
-    {
-      companySlug: row.slug,
-      sort: "newest",
-      page: 1,
-      pageSize: 50,
-    },
-    now
-  );
+  const [activeJobsResult, reviewSummaryMap] = await Promise.all([
+    searchPublicJobs(
+      {
+        companySlug: row.slug,
+        sort: "newest",
+        page: 1,
+        pageSize: 50,
+      },
+      now
+    ),
+    getCompanyReviewsSummaryMap([row.id], now),
+  ]);
 
   return {
     id: row.id,
@@ -297,5 +310,6 @@ export async function getPublicCompanyBySlug(
     activeJobsCount: activeJobsResult.total,
     activeJobs: activeJobsResult.items,
     trustMetrics: mapTrustMetricsSummary(row),
+    reviewSummary: reviewSummaryMap.get(row.id) ?? createEmptyCompanyReviewSummary(row.id),
   };
 }

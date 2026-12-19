@@ -18,6 +18,8 @@ import {
   searchPublicJobs,
   type PublicJobCardItem,
 } from "@/features/jobs/queries";
+import { getCompanyReviewsSummaryMap } from "@/features/reviews/queries";
+import type { ReviewDisplayState } from "@/features/reviews/types";
 import {
   formatSalaryDisplay,
   grossToNet2026,
@@ -91,6 +93,13 @@ export interface CopilotSalarySummary {
   siHiCap: number;
 }
 
+export interface CopilotCompanyReviewSummary {
+  displayState: ReviewDisplayState;
+  bayesianScore: number | null;
+  verifiedCount: number;
+  totalCount: number;
+}
+
 export interface CopilotCompanyTrustCard {
   id: string;
   name: string;
@@ -101,6 +110,7 @@ export interface CopilotCompanyTrustCard {
   responseRate90d: number | null;
   medianResponseHours90d: number | null;
   sampleQualified: boolean;
+  reviewSummary?: CopilotCompanyReviewSummary;
   href: string;
 }
 
@@ -298,7 +308,7 @@ const COPILOT_TOOLS: CopilotToolDeclaration[] = [
     type: "function",
     name: "get_company_trust_profile",
     description:
-      "Look up verified IT companies on VN.ITJobs and their 90-day candidate response SLA metrics (response rate, median response hours, verified domain, active jobs count).",
+      "Look up verified IT companies on VN.ITJobs and their 90-day candidate response SLA metrics (response rate, median response hours, verified domain, active jobs count) along with verified anonymous company review summaries.",
     parameters: {
       type: "object",
       properties: {
@@ -550,6 +560,11 @@ export async function executeGetCompanyTrustProfileTool(
     )
     .limit(limit);
 
+  const reviewSummaryMap = await getCompanyReviewsSummaryMap(
+    rows.map((row) => row.id),
+    now
+  );
+
   const companies: CopilotCompanyTrustCard[] = rows.map((row) => {
     const responseRate =
       row.responseRate90d !== null && Number.isFinite(Number(row.responseRate90d))
@@ -561,6 +576,7 @@ export async function executeGetCompanyTrustProfileTool(
         ? Number(row.medianResponseHours90d)
         : null;
     const qualified = Boolean(row.sampleQualified);
+    const rev = reviewSummaryMap.get(row.id);
 
     return {
       id: row.id,
@@ -572,6 +588,12 @@ export async function executeGetCompanyTrustProfileTool(
       responseRate90d: qualified ? responseRate : null,
       medianResponseHours90d: qualified ? medianHours : null,
       sampleQualified: qualified,
+      reviewSummary: {
+        displayState: rev?.displayState ?? "insufficient",
+        bayesianScore: rev?.bayesianScore ?? null,
+        verifiedCount: rev?.verifiedCount ?? 0,
+        totalCount: rev?.totalCount ?? 0,
+      },
       href: `/companies/${row.slug}`,
     };
   });
