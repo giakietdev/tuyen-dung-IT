@@ -18,6 +18,7 @@ import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
 import {
   auditLogs,
+  companyReviews,
   jobSkills,
   jobs,
   organizations,
@@ -858,6 +859,7 @@ export async function listReportsForAdmin(
 
   const jobOrgs = alias(organizations, "report_job_org");
   const directOrgs = alias(organizations, "report_direct_org");
+  const reviewOrgs = alias(organizations, "report_review_org");
 
   const [[countRow], rows] = await Promise.all([
     db.select({ total: count() }).from(reportsFeedbacks).where(whereClause),
@@ -876,6 +878,9 @@ export async function listReportsForAdmin(
         jobOrgName: jobOrgs.name,
         directOrgName: directOrgs.name,
         directOrgStatus: directOrgs.verificationStatus,
+        reviewTitle: companyReviews.titlePlain,
+        reviewStatus: companyReviews.status,
+        reviewOrgName: reviewOrgs.name,
         descriptionPlain: reportsFeedbacks.descriptionPlain,
         status: reportsFeedbacks.status,
         resolvedByUserId: reportsFeedbacks.resolvedByUserId,
@@ -897,6 +902,14 @@ export async function listReportsForAdmin(
           eq(directOrgs.id, reportsFeedbacks.targetId)
         )
       )
+      .leftJoin(
+        companyReviews,
+        and(
+          eq(reportsFeedbacks.targetType, "review"),
+          eq(companyReviews.id, reportsFeedbacks.targetId)
+        )
+      )
+      .leftJoin(reviewOrgs, eq(reviewOrgs.id, companyReviews.organizationId))
       .where(whereClause)
       .orderBy(
         sql`CASE ${reportsFeedbacks.status} WHEN 'open' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END`,
@@ -957,6 +970,18 @@ export async function listReportsForAdmin(
           ? row.directOrgStatus
           : "all";
       moderationHref = `/admin/organizations?status=${validOrgFilter}`;
+    } else if (row.targetType === "review") {
+      targetTitle = row.reviewTitle ? `Đánh giá công ty: ${row.reviewTitle}` : "Đánh giá công ty";
+      targetOrganizationName = row.reviewOrgName ?? null;
+      targetStatus = row.reviewStatus ?? null;
+      const validReviewFilter =
+        row.reviewStatus === "pending_moderation" ||
+        row.reviewStatus === "published" ||
+        row.reviewStatus === "hidden" ||
+        row.reviewStatus === "rejected"
+          ? row.reviewStatus
+          : "all";
+      moderationHref = `/admin/reviews?status=${validReviewFilter}`;
     }
 
     return {

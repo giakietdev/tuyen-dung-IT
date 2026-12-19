@@ -10,6 +10,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
 import { members, organizations } from "@/db/schema";
 import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/auth/guards";
+import {
+  isHrOfficeTrackedRole,
+  recordWorkspaceHrIpHash,
+} from "@/features/reviews/office-ip-guard";
+import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const metadata: Metadata = {
@@ -69,7 +74,15 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
     .where(and(eq(members.userId, ctx.session.user.id), isNull(organizations.deletedAt)))
     .orderBy(asc(organizations.name));
 
-  const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
+  const reqHeaders = await headers();
+  if (isHrOfficeTrackedRole(ctx.member.role)) {
+    const { ipHash } = extractRequestConsentMeta(reqHeaders);
+    if (ipHash) {
+      await recordWorkspaceHrIpHash(ipHash, ctx.organization.id);
+    }
+  }
+
+  const initialWelcomeOpen = reqHeaders.get(WELCOME_HEADER_NAME) === "1";
 
   return (
     <WorkspaceShell

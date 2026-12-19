@@ -22,6 +22,7 @@ export const AI_ANALYSIS_TYPES = [
   "scam_moderation",
   "cv_profile_autofill",
   "interview_prep",
+  "review_moderation",
 ] as const;
 export type AiAnalysisType = (typeof AI_ANALYSIS_TYPES)[number];
 
@@ -31,6 +32,8 @@ export const REPORT_FEEDBACK_TYPES = [
   "abuse_message",
   "bug_report",
   "feature_feedback",
+  "review_violation",
+  "wrong_company_location",
 ] as const;
 export type ReportFeedbackType = (typeof REPORT_FEEDBACK_TYPES)[number];
 
@@ -60,7 +63,7 @@ export const aiAnalysisCache = pgTable(
     index("idx_ai_cache_app_lookup").on(t.applicationId, t.cvVersionNo),
     check(
       "chk_ai_analysis_cache_type",
-      sql`${t.analysisType} IN ('jd_cv_fit', 'screening_summary', 'interview_kit', 'jd_linter', 'scam_moderation', 'cv_profile_autofill', 'interview_prep')`
+      sql`${t.analysisType} IN ('jd_cv_fit', 'screening_summary', 'interview_kit', 'jd_linter', 'scam_moderation', 'cv_profile_autofill', 'interview_prep', 'review_moderation')`
     ),
   ]
 );
@@ -129,7 +132,7 @@ export const reportsFeedbacks = pgTable(
     index("idx_reports_feedbacks_status_created").on(t.status, t.createdAt),
     check(
       "chk_reports_feedbacks_type",
-      sql`${t.type} IN ('scam_job', 'spam_company', 'abuse_message', 'bug_report', 'feature_feedback')`
+      sql`${t.type} IN ('scam_job', 'spam_company', 'abuse_message', 'bug_report', 'feature_feedback', 'review_violation', 'wrong_company_location')`
     ),
     check(
       "chk_reports_feedbacks_status",

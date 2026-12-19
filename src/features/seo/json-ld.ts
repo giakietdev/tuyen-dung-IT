@@ -1,5 +1,7 @@
 import type { JobLevel, SalaryCurrency, SalaryType, WorkingForm } from "@/db/schema";
+import type { CompanyReviewSummary } from "@/features/reviews/types";
 import { APP_URL_DEFAULT } from "@/lib/constants";
+import { isShowcaseOrg } from "@/lib/demo-showcase";
 import { getLocationBySlug } from "@/lib/locations";
 import { sanitizeRichHtml } from "@/lib/sanitize-html";
 
@@ -146,6 +148,80 @@ export function buildJobPostingJsonLd(
     payload.applicantLocationRequirements = {
       "@type": "Country",
       name: "VN",
+    };
+  }
+
+  return payload;
+}
+
+export interface OrganizationJsonLdInput {
+  name: string;
+  slug: string;
+  websiteUrl: string | null;
+  logoUrl: string | null;
+  citySlug: string | null;
+  address: string | null;
+}
+
+/**
+ * Builds a Schema.org Organization JSON-LD object for `/companies/[slug]`.
+ * Strictly emits `aggregateRating` ONLY when `reviewSummary.displayState === "official"`
+ * AND the company is NOT a showcase/demo organization (`!isShowcaseOrg(company.slug)`).
+ * `JobPosting` JSON-LD NEVER carries `aggregateRating`.
+ */
+export function buildOrganizationJsonLd(
+  company: OrganizationJsonLdInput,
+  reviewSummary: CompanyReviewSummary | null | undefined,
+  baseUrl?: string
+): Record<string, unknown> {
+  const origin = normalizeOrigin(baseUrl);
+  const profileUrl = `${origin}/companies/${encodeURIComponent(company.slug)}`;
+
+  const payload: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: company.name,
+    url: profileUrl,
+  };
+
+  const website = company.websiteUrl?.trim();
+  if (website) {
+    payload.sameAs = website;
+  }
+
+  const rawLogo = company.logoUrl?.trim();
+  if (rawLogo) {
+    payload.logo = rawLogo.startsWith("/") ? `${origin}${rawLogo}` : rawLogo;
+  }
+
+  const location = company.citySlug ? getLocationBySlug(company.citySlug) : undefined;
+  const streetAddress = company.address?.trim();
+  if (location || streetAddress) {
+    const address: Record<string, string> = {
+      "@type": "PostalAddress",
+      addressLocality: location?.addressLocality ?? "Việt Nam",
+      addressRegion: location?.addressRegion ?? "Việt Nam",
+      addressCountry: location?.addressCountry ?? "VN",
+    };
+    if (streetAddress) {
+      address.streetAddress = streetAddress;
+    }
+    payload.address = address;
+  }
+
+  if (
+    reviewSummary &&
+    reviewSummary.displayState === "official" &&
+    reviewSummary.bayesianScore !== null &&
+    reviewSummary.totalCount > 0 &&
+    !isShowcaseOrg(company.slug)
+  ) {
+    payload.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: reviewSummary.bayesianScore,
+      bestRating: 5,
+      worstRating: 1,
+      ratingCount: reviewSummary.totalCount,
     };
   }
 

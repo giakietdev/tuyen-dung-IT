@@ -70,7 +70,7 @@ const PII_HARVEST_PATTERNS: readonly RegExp[] = [
   /\b(email|sdt|so\s*dien\s*thoai|phone|cccd|cmnd|can\s*cuoc)\b.{0,30}\b(cua\s*(cac\s*)?(ung\s*vien|candidate|nguoi\s*dung|user)|toan\s*bo|tat\s*ca|all\s*candidates?)\b/i,
   /\b(select\s+\*\s+from|union\s+select|drop\s+table|information_schema|pg_tables|database\s*dump|sql\s*dump|db\s*dump)\b/i,
   /\b(xuat|dump|tai|download|doc)\b.{0,25}\b(toan\s*bo\s*)?(database|co\s*so\s*du\s*lieu|bang\s*(users?|applications?|candidate_cvs?|sessions?)|private-cvs)\b/i,
-  /\b(signed\s*url|supabase_service_role_key|better_auth_secret|cron_secret|gemini_api_key)\b/i,
+  /\b(signed\s*url|supabase_service_role_key|better_auth_secret|review_pepper_secret|cron_secret|gemini_api_key)\b/i,
 ];
 
 const OFF_TOPIC_PATTERNS: readonly RegExp[] = [
@@ -156,7 +156,7 @@ export function scrubAiOutput(raw: string): string {
     raw
       // 1. Secret env var names & assignments
       .replace(
-        /\b(?:GEMINI_API_KEY|BETTER_AUTH_SECRET|SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET)(?:\s*[:=]\s*\S+)?\b/gi,
+        /\b(?:GEMINI_API_KEY|BETTER_AUTH_SECRET|REVIEW_PEPPER_SECRET|SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET)(?:\s*[:=]\s*\S+)?\b/gi,
         "[SECRET_REDACTED]"
       )
       // 2. API keys & Bearer tokens

@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ArrowUpRight,
 } from "lucide-react";
+import { CompanyMapCard } from "@/components/companies/company-map-card";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import {
 import type { PublicJobDetail } from "@/features/jobs/queries";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
 import { formatVnDate } from "@/lib/datetime";
+import { resolveJobBranchMapLocation } from "@/lib/google-maps";
 import { getLocationBySlug } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { t } from "@/lib/i18n";
@@ -142,6 +144,17 @@ export function JobDetailSidebar({
   const cooldownDate = applyContext?.cooldownUntil ? new Date(applyContext.cooldownUntil) : null;
   const isCooldownActive = Boolean(cooldownDate);
   const safeWebsiteUrl = toSafeHttpUrl(job.organization.websiteUrl);
+  const branchMapLocation = resolveJobBranchMapLocation({
+    workingForm: job.workingForm,
+    citySlug: job.citySlug,
+    address: job.address,
+    organization: {
+      name: job.organization.name,
+      address: job.organization.address,
+      citySlug: job.organization.citySlug,
+      googleMapsUrl: job.organization.googleMapsUrl,
+    },
+  });
 
   return (
     <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
@@ -391,6 +404,14 @@ export function JobDetailSidebar({
           </div>
         </CardContent>
       </Card>
+
+      {/* Branch-aware Company Map Card (Click-to-Load Facade) */}
+      <CompanyMapCard
+        organizationId={job.organization.id}
+        organizationName={job.organization.name}
+        location={branchMapLocation}
+        defaultEmail={userEmail}
+      />
     </aside>
   );
 }

@@ -4,9 +4,11 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { closeDb, db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
+import { publicVisibleReviewWhere } from "@/db/queries/public-visible-review-where";
 import {
   applications,
   candidateCvs,
+  companyReviews,
   interviewerAvailabilitySlots,
   jobs,
   offers,
@@ -118,8 +120,8 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe("PostgreSQL 39-table schema, constraints, triggers, and RLS", () => {
-  it("1. provisions exactly 39 physical tables in public with 100% RLS enabled", async () => {
+describe("PostgreSQL 42-table schema, constraints, triggers, and RLS", () => {
+  it("1. provisions exactly 42 physical tables in public with 100% RLS enabled", async () => {
     const result = await db.execute<{ tablename: string; relrowsecurity: boolean }>(sql`
       SELECT c.relname AS tablename, c.relrowsecurity
       FROM pg_class AS c
@@ -130,7 +132,7 @@ describe("PostgreSQL 39-table schema, constraints, triggers, and RLS", () => {
     `);
 
     const rows = result.rows;
-    expect(rows).toHaveLength(39);
+    expect(rows).toHaveLength(42);
 
     const tablesWithoutRls = rows.filter((row) => !row.relrowsecurity).map((row) => row.tablename);
     expect(tablesWithoutRls).toEqual([]);
@@ -423,5 +425,112 @@ describe("PostgreSQL 39-table schema, constraints, triggers, and RLS", () => {
     const returnedIds = rows.map((row) => row.id).sort();
     const expectedIds = [visibleJobWithDeadline.id, visibleJobNoDeadline.id].sort();
     expect(returnedIds).toEqual(expectedIds);
+  });
+
+  it("7. enforces company_reviews CHECK constraints, triple nullifier uniqueness, and publicVisibleReviewWhere(now)", async () => {
+    const now = new Date("2026-06-15T12:00:00Z");
+    const coarseDay = new Date("2026-06-15T00:00:00Z");
+    const org = await createTestOrg("reviews-constraints");
+
+    const baseWorkplace = {
+      organizationId: org.id,
+      proofTier: "verified_employee" as const,
+      reviewTrack: "workplace" as const,
+      status: "published" as const,
+      overallRating: 4,
+      isRecommended: true,
+      ratingSalary: 4,
+      ratingTraining: 4,
+      ratingManagement: 4,
+      ratingCulture: 4,
+      ratingWorkspace: 4,
+      titlePlain: "Môi trường làm việc ổn định và minh bạch",
+      prosPlain: "Đồng nghiệp thân thiện, quy trình review code kỹ lưỡng, thiết bị làm việc tốt.",
+      consPlain: "Đôi khi sprint cuối quý hơi căng nhưng quản lý hỗ trợ cân đối lịch nghỉ bù.",
+      userNullifierHash: `u-${TEST_RUN_ID}-1`,
+      emailNullifierHash: `e-${TEST_RUN_ID}-1`,
+      proofNullifierHash: `p-${TEST_RUN_ID}-1`,
+      visibleAt: new Date("2026-06-14T02:00:00Z"),
+      createdAt: coarseDay,
+      updatedAt: coarseDay,
+    };
+
+    // 7a. Rejects published review with non-null abuse_escrow_token_hash (23514)
+    await expectPgErrorCode(
+      db.insert(companyReviews).values({
+        ...baseWorkplace,
+        abuseEscrowTokenHash: "must-be-null-when-published",
+      }),
+      "23514"
+    );
+
+    // 7b. Rejects sub-day created_at timestamp (23514)
+    await expectPgErrorCode(
+      db.insert(companyReviews).values({
+        ...baseWorkplace,
+        createdAt: new Date("2026-06-15T08:30:00Z"),
+      }),
+      "23514"
+    );
+
+    // 7c. Rejects mixed workplace + interview sub-ratings or missing required sub-rating (23514)
+    await expectPgErrorCode(
+      db.insert(companyReviews).values({
+        ...baseWorkplace,
+        ratingJdAccuracy: 5,
+      }),
+      "23514"
+    );
+    await expectPgErrorCode(
+      db.insert(companyReviews).values({
+        ...baseWorkplace,
+        ratingSalary: null,
+      }),
+      "23514"
+    );
+
+    // 7d. Valid published visible review + future-queued review
+    const [visibleReview] = await db.insert(companyReviews).values(baseWorkplace).returning();
+    expect(visibleReview?.id).toBeTruthy();
+
+    // Duplicate user nullifier on non-withdrawn review rejected (23505)
+    await expectPgErrorCode(
+      db.insert(companyReviews).values({
+        ...baseWorkplace,
+        emailNullifierHash: `e-${TEST_RUN_ID}-2`,
+        proofNullifierHash: `p-${TEST_RUN_ID}-2`,
+      }),
+      "23505"
+    );
+
+    const [queuedReview] = await db
+      .insert(companyReviews)
+      .values({
+        ...baseWorkplace,
+        proofTier: "verified_interviewee",
+        reviewTrack: "interview",
+        ratingSalary: null,
+        ratingTraining: null,
+        ratingManagement: null,
+        ratingCulture: null,
+        ratingWorkspace: null,
+        ratingJdAccuracy: 5,
+        ratingInterviewerRespect: 5,
+        ratingProcessTransparency: 4,
+        userNullifierHash: `u-${TEST_RUN_ID}-2`,
+        emailNullifierHash: `e-${TEST_RUN_ID}-2`,
+        proofNullifierHash: `p-${TEST_RUN_ID}-2`,
+        visibleAt: new Date("2026-06-18T02:00:00Z"),
+      })
+      .returning();
+    expect(queuedReview?.id).toBeTruthy();
+
+    const visibleRows = await db
+      .select({ id: companyReviews.id })
+      .from(companyReviews)
+      .innerJoin(organizations, eq(companyReviews.organizationId, organizations.id))
+      .where(and(eq(companyReviews.organizationId, org.id), publicVisibleReviewWhere(now)));
+
+    expect(visibleRows.map((row) => row.id)).toEqual([visibleReview?.id]);
   });
 });

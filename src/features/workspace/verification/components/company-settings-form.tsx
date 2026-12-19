@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
+import { CompanyMapCard } from "@/components/companies/company-map-card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +51,7 @@ import {
   updateCompanyProfileAction,
 } from "@/features/workspace/verification/actions";
 import { MAX_COMPANY_LOGO_SIZE_BYTES } from "@/lib/constants";
+import { resolveCompanyMapLocation, validateGoogleMapsInput } from "@/lib/google-maps";
 import { t, type MessageKey } from "@/lib/i18n";
 import { VN_LOCATIONS } from "@/lib/locations";
 
@@ -155,6 +157,25 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
 
   const canSubmitForVerification =
     verificationStatus === "unverified" || verificationStatus === "rejected";
+
+  const mapsValidation = React.useMemo(() => {
+    const trimmed = googleMapsUrl.trim();
+    if (trimmed.length === 0) {
+      return null;
+    }
+    return validateGoogleMapsInput(trimmed);
+  }, [googleMapsUrl]);
+
+  const previewMapLocation = React.useMemo(
+    () =>
+      resolveCompanyMapLocation({
+        name: name.trim() || organization.name,
+        address: address.trim() || null,
+        citySlug: citySlug || null,
+        googleMapsUrl: googleMapsUrl.trim() || null,
+      }),
+    [name, organization.name, address, citySlug, googleMapsUrl]
+  );
 
   const handleLogoFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -537,16 +558,48 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
             </div>
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label htmlFor="company-maps">Liên kết Google Maps (không bắt buộc)</Label>
+              <Label htmlFor="company-maps">
+                Liên kết Google Maps hoặc mã nhúng iframe (không bắt buộc)
+              </Label>
+              <p id="company-maps-hint" className="text-xs text-[var(--text-muted)]">
+                Hỗ trợ dán link chia sẻ Google Maps (maps.google.com, maps.app.goo.gl) hoặc nguyên
+                thẻ &lt;iframe src=&quot;...&quot;&gt; từ mục Nhúng bản đồ của Google Maps.
+              </p>
               <Input
                 id="company-maps"
                 name="googleMapsUrl"
-                type="url"
+                type="text"
                 value={googleMapsUrl}
                 onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                placeholder="https://maps.google.com/..."
+                placeholder='https://maps.app.goo.gl/... hoặc <iframe src="https://www.google.com/maps/embed?pb=..." ...></iframe>'
                 spellCheck={false}
+                aria-invalid={mapsValidation && !mapsValidation.ok ? true : undefined}
+                aria-describedby={
+                  mapsValidation && !mapsValidation.ok
+                    ? "company-maps-hint company-maps-error"
+                    : "company-maps-hint"
+                }
               />
+              {mapsValidation && !mapsValidation.ok ? (
+                <p
+                  id="company-maps-error"
+                  role="alert"
+                  className="text-xs text-[var(--status-danger-text)]"
+                >
+                  {mapsValidation.error}
+                </p>
+              ) : null}
+
+              {previewMapLocation.mode === "map" ? (
+                <div className="mt-2">
+                  <CompanyMapCard
+                    organizationName={name.trim() || organization.name}
+                    location={previewMapLocation}
+                    title="Xem trước bản đồ trên hồ sơ công ty"
+                    allowReport={false}
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">

@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
+  Star,
 } from "lucide-react";
 import { CompaniesFilterForm } from "@/app/companies/companies-filter-form";
 import { CompanyLogo } from "@/components/companies/company-logo";
@@ -158,6 +159,28 @@ export default async function CompaniesPage({
                         {isPortfolioDemoOrg(company.slug) ? (
                           <Badge variant="outline" className="text-[var(--text-muted)]">
                             {PORTFOLIO_DEMO_BADGE_LABEL}
+                          </Badge>
+                        ) : null}
+                        {company.reviewSummary.displayState === "official" &&
+                        company.reviewSummary.bayesianScore !== null ? (
+                          <Badge variant="success" className="tabular-nums">
+                            <Star
+                              className="h-3 w-3 text-amber-500"
+                              fill="currentColor"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {company.reviewSummary.bayesianScore.toFixed(1)}★ (
+                              {company.reviewSummary.totalCount})
+                            </span>
+                          </Badge>
+                        ) : company.reviewSummary.displayState === "community_reference" &&
+                          company.reviewSummary.bayesianScore !== null ? (
+                          <Badge variant="coral" className="tabular-nums">
+                            <span>
+                              Tham khảo · {company.reviewSummary.bayesianScore.toFixed(1)}★
+                            </span>
                           </Badge>
                         ) : null}
                       </div>

@@ -11,6 +11,7 @@ import {
   candidateCvs,
   candidateProfiles,
   companyFollows,
+  companyReviews,
   dataConsentLogs,
   interviewRounds,
   interviewSlotOptions,
@@ -22,6 +23,7 @@ import {
   members,
   offers,
   organizations,
+  reviewerModerationTokens,
   savedJobs,
   sessions,
   talentInvites,
@@ -29,6 +31,10 @@ import {
   users,
 } from "@/db/schema";
 import { buildCvAutofillCacheKeyPrefix } from "@/features/candidate/privacy/ai-consent";
+import {
+  deriveAuthorVaultHash,
+  deriveModerationTokenHash,
+} from "@/features/reviews/crypto";
 import { revokeUserSecondarySessions } from "@/lib/auth";
 import { PDPL_POLICY_VERSION } from "@/lib/constants";
 import { renderAccountDeletedEmail } from "@/lib/email-templates";
@@ -187,6 +193,24 @@ export interface CandidateExportPayload {
     granted: boolean;
     createdAt: string;
   }>;
+  companyReviewsPrivacyNote: string;
+  companyReviews: Array<{
+    id: string;
+    organizationId: string;
+    organizationName: string;
+    organizationSlug: string;
+    proofTier: string;
+    reviewTrack: string;
+    status: string;
+    overallRating: number;
+    isRecommended: boolean;
+    titlePlain: string;
+    prosPlain: string;
+    consPlain: string;
+    editableUntil: string | null;
+    visibleAt: string | null;
+    createdAt: string;
+  }>;
 }
 
 export interface DeleteCandidateAccountParams {
@@ -226,6 +250,7 @@ export async function exportCandidatePersonalData(
   userId: string,
   now: Date = new Date()
 ): Promise<CandidateExportPayload> {
+  const authorVaultHash = deriveAuthorVaultHash(userId);
   const [
     [userRow],
     [profileRow],
@@ -238,6 +263,7 @@ export async function exportCandidatePersonalData(
     blockedCompanyRows,
     blockedDomainRows,
     consentRows,
+    unburnedReviewRows,
   ] = await Promise.all([
     db
       .select({
@@ -387,6 +413,28 @@ export async function exportCandidatePersonalData(
       .from(dataConsentLogs)
       .where(eq(dataConsentLogs.userId, userId))
       .orderBy(desc(dataConsentLogs.createdAt)),
+    db
+      .select({
+        id: companyReviews.id,
+        organizationId: companyReviews.organizationId,
+        organizationName: organizations.name,
+        organizationSlug: organizations.slug,
+        proofTier: companyReviews.proofTier,
+        reviewTrack: companyReviews.reviewTrack,
+        status: companyReviews.status,
+        overallRating: companyReviews.overallRating,
+        isRecommended: companyReviews.isRecommended,
+        titlePlain: companyReviews.titlePlain,
+        prosPlain: companyReviews.prosPlain,
+        consPlain: companyReviews.consPlain,
+        editableUntil: companyReviews.editableUntil,
+        visibleAt: companyReviews.visibleAt,
+        createdAt: companyReviews.createdAt,
+      })
+      .from(companyReviews)
+      .innerJoin(organizations, eq(companyReviews.organizationId, organizations.id))
+      .where(eq(companyReviews.authorVaultHash, authorVaultHash))
+      .orderBy(desc(companyReviews.updatedAt)),
   ]);
 
   if (!userRow || userRow.deletedAt !== null) {
@@ -566,6 +614,25 @@ export async function exportCandidatePersonalData(
       targetEntityId: row.targetEntityId,
       policyVersion: row.policyVersion,
       granted: row.granted,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    companyReviewsPrivacyNote:
+      "Chỉ xuất các bài đánh giá công ty chưa cắt liên kết khỏi tài khoản (Burn Receipt). Các bài đã cắt liên kết được ẩn danh tuyệt đối và hệ thống không thể truy xuất ngược về tài khoản của bạn.",
+    companyReviews: unburnedReviewRows.map((row) => ({
+      id: row.id,
+      organizationId: row.organizationId,
+      organizationName: row.organizationName,
+      organizationSlug: row.organizationSlug,
+      proofTier: row.proofTier,
+      reviewTrack: row.reviewTrack,
+      status: row.status,
+      overallRating: row.overallRating,
+      isRecommended: row.isRecommended,
+      titlePlain: row.titlePlain,
+      prosPlain: row.prosPlain,
+      consPlain: row.consPlain,
+      editableUntil: row.editableUntil?.toISOString() ?? null,
+      visibleAt: row.visibleAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     })),
   };
@@ -913,6 +980,22 @@ export async function deleteCandidateAccount(
       .where(eq(candidateBlockedDomains.candidateUserId, params.userId));
     await tx.delete(jobCollaborators).where(eq(jobCollaborators.userId, params.userId));
     await tx.delete(members).where(eq(members.userId, params.userId));
+
+    // PDPL v2.8 Blind Vault cleanup: sever author receipts, clear abuse escrow & edit windows,
+    // and delete moderation strike tokens sequentially inside tx while keeping nullifier hashes intact.
+    const authorVaultHash = deriveAuthorVaultHash(params.userId);
+    const moderationTokenHash = deriveModerationTokenHash(params.userId);
+    await tx
+      .update(companyReviews)
+      .set({ authorVaultHash: null, editableUntil: null })
+      .where(eq(companyReviews.authorVaultHash, authorVaultHash));
+    await tx
+      .update(companyReviews)
+      .set({ abuseEscrowTokenHash: null, editableUntil: null })
+      .where(eq(companyReviews.abuseEscrowTokenHash, moderationTokenHash));
+    await tx
+      .delete(reviewerModerationTokens)
+      .where(eq(reviewerModerationTokens.tokenHash, moderationTokenHash));
 
     // Revoke all authentication sessions, 2FA secrets, and linked OAuth/password accounts.
     await tx.delete(sessions).where(eq(sessions.userId, params.userId));

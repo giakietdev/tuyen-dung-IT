@@ -11,6 +11,7 @@ import {
   NavOverviewCraftIcon,
   NavPrivacyCraftIcon,
   NavProfileCraftIcon,
+  NavReviewsCraftIcon,
   NavSavedCraftIcon,
   NavSecurityCraftIcon,
 } from "@/components/icons/craft-icons";
@@ -53,6 +54,7 @@ interface CandidateNavItem {
     | "candidate.applications"
     | "candidate.invites"
     | "candidate.saved"
+    | "candidate.reviews"
     | "candidate.privacy"
     | "candidate.security";
   icon: React.ComponentType<{ className?: string }>;
@@ -99,6 +101,12 @@ const CANDIDATE_NAV_ITEMS: readonly CandidateNavItem[] = [
     icon: NavSavedCraftIcon,
     tone: "coral",
     matchPrefixes: ["/candidate/saved", "/candidate/following", "/candidate/alerts"],
+  },
+  {
+    href: "/candidate/reviews",
+    labelKey: "candidate.reviews",
+    icon: NavReviewsCraftIcon,
+    tone: "emerald",
   },
   {
     href: "/candidate/settings/privacy",

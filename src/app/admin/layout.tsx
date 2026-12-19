@@ -113,6 +113,7 @@ export default async function AdminLayout({
         <AdminNavLinks
           pendingOrgsCount={summary.pendingOrgsCount}
           pendingJobsCount={summary.pendingJobsCount}
+          pendingReviewsCount={summary.pendingReviewsCount}
           openReportsCount={summary.openReportsCount}
         />
       </header>

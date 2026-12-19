@@ -71,6 +71,8 @@ const REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
   abuse_message: "Tin nhắn quấy rối",
   bug_report: "Báo lỗi kỹ thuật",
   feature_feedback: "Góp ý tính năng",
+  review_violation: "Báo cáo đánh giá vi phạm",
+  wrong_company_location: "Báo vị trí bản đồ công ty sai",
 };
 
 const SELECT_CLASS =
@@ -95,17 +97,30 @@ const ORG_VERIFICATION_LABELS: Record<string, string> = {
   suspended: t("verification.statuses.suspended"),
 };
 
+const REVIEW_STATUS_LABELS: Record<string, string> = {
+  published: "Đang hiển thị",
+  pending_moderation: "Chờ kiểm duyệt",
+  rejected: "Đã từ chối",
+  hidden: "Đã ẩn",
+  hidden_by_admin: "Đã ẩn",
+  retracted_by_author: "Tác giả tự rút",
+  withdrawn: "Đã thu hồi",
+};
+
 function formatTargetStatusLabel(targetType: string | null, status: string | null): string | null {
   if (!status) {
     return null;
   }
   if (targetType === "job") {
-    return JOB_STATUS_LABELS[status] ?? status;
+    return JOB_STATUS_LABELS[status] ?? "Không xác định";
   }
   if (targetType === "organization") {
-    return ORG_VERIFICATION_LABELS[status] ?? status;
+    return ORG_VERIFICATION_LABELS[status] ?? "Không xác định";
   }
-  return status;
+  if (targetType === "review") {
+    return REVIEW_STATUS_LABELS[status] ?? "Không xác định";
+  }
+  return "Không xác định";
 }
 
 function getTargetStatusVariant(
@@ -331,7 +346,8 @@ export function ReportsTriageList({
                         <span className="font-semibold text-[var(--text-primary)]">
                           {item.targetTitle}
                         </span>
-                        {item.targetType === "job" && item.targetOrganizationName ? (
+                        {(item.targetType === "job" || item.targetType === "review") &&
+                        item.targetOrganizationName ? (
                           <span className="text-[var(--text-secondary)]">
                             · {item.targetOrganizationName}
                           </span>

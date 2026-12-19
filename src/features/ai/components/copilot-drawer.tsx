@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
+  Star,
 } from "lucide-react";
 import { CopilotCompassMark, VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
@@ -443,6 +444,13 @@ function CopilotCompanyTrustCardItem({
   company: CopilotCompanyTrustCard;
   onNavigate: () => void;
 }) {
+  const reviewSummary = company.reviewSummary;
+  const showReviewScore =
+    reviewSummary !== undefined &&
+    reviewSummary.bayesianScore !== null &&
+    (reviewSummary.displayState === "official" ||
+      reviewSummary.displayState === "community_reference");
+
   return (
     <Link
       href={company.href}
@@ -495,6 +503,31 @@ function CopilotCompanyTrustCardItem({
           </span>
         )}
       </div>
+
+      {showReviewScore && reviewSummary && reviewSummary.bayesianScore !== null ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs">
+          <div className="flex items-center gap-1.5">
+            <Star
+              className="h-3.5 w-3.5 shrink-0 fill-amber-500 text-amber-500"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+              {reviewSummary.bayesianScore.toFixed(1)}/5
+            </span>
+            <Badge
+              variant={reviewSummary.displayState === "official" ? "success" : "coral"}
+              className="px-1.5 py-0 text-[10px]"
+            >
+              {reviewSummary.displayState === "official" ? "Chính thức" : "Tham khảo"}
+            </Badge>
+          </div>
+          <span className="tabular-nums text-[var(--text-muted)]">
+            {reviewSummary.totalCount} đánh giá
+            {reviewSummary.verifiedCount > 0 ? ` · ${reviewSummary.verifiedCount} xác thực` : ""}
+          </span>
+        </div>
+      ) : null}
     </Link>
   );
 }

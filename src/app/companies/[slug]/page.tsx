@@ -13,20 +13,31 @@ import {
   ExternalLink,
   Info,
 } from "lucide-react";
+import { and, eq, inArray } from "drizzle-orm";
 import { CompanyLogo } from "@/components/companies/company-logo";
+import { CompanyMapCard } from "@/components/companies/company-map-card";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { db } from "@/db";
+import { members, type ReviewTrack } from "@/db/schema";
 import { FollowCompanyButton } from "@/features/candidate/engagement/components/follow-company-button";
 import {
   getSavedJobIds,
   isFollowingCompany,
 } from "@/features/candidate/engagement/queries";
 import { getPublicCompanyBySlug } from "@/features/companies/queries";
+import { CompanyReviewsSection } from "@/features/reviews/components/company-reviews-section";
+import {
+  getCompanyReviewsPageData,
+  type CompanyReviewSortOption,
+} from "@/features/reviews/queries";
+import { buildOrganizationJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
+import { resolveCompanyMapLocation } from "@/lib/google-maps";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
@@ -35,6 +46,28 @@ import { t } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 type CompanyDetailParams = Promise<{ slug: string }>;
+type CompanyDetailSearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+function pickFirstParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) {
+    return value[0]?.trim() ?? "";
+  }
+  return value?.trim() ?? "";
+}
+
+function parseReviewTrackParam(raw: string): ReviewTrack | "all" {
+  if (raw === "workplace" || raw === "interview") {
+    return raw;
+  }
+  return "all";
+}
+
+function parseReviewSortParam(raw: string): CompanyReviewSortOption {
+  if (raw === "helpful" || raw === "highest" || raw === "lowest") {
+    return raw;
+  }
+  return "newest";
+}
 
 export async function generateMetadata({
   params,
@@ -71,24 +104,52 @@ function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
+async function getOptionalAuthUser(): Promise<{
+  id: string;
+  email: string;
+  name: string;
+} | null> {
   try {
     const result = await auth.api.getSession({ headers: await headers() });
     if (!result?.user) {
       return null;
     }
-    return { id: result.user.id, email: result.user.email };
+    return {
+      id: result.user.id,
+      email: result.user.email,
+      name: result.user.name,
+    };
   } catch {
     return null;
   }
 }
 
+async function canUserReplyAsEmployer(
+  userId: string,
+  organizationId: string
+): Promise<boolean> {
+  const [membership] = await db
+    .select({ id: members.id })
+    .from(members)
+    .where(
+      and(
+        eq(members.userId, userId),
+        eq(members.organizationId, organizationId),
+        inArray(members.role, ["owner", "company_admin"])
+      )
+    )
+    .limit(1);
+  return Boolean(membership);
+}
+
 export default async function CompanyDetailPage({
   params,
+  searchParams,
 }: {
   params: CompanyDetailParams;
+  searchParams: CompanyDetailSearchParams;
 }) {
-  const { slug } = await params;
+  const [{ slug }, rawSearchParams] = await Promise.all([params, searchParams]);
   const [company, sessionUser] = await Promise.all([
     getPublicCompanyBySlug(slug),
     getOptionalAuthUser(),
@@ -98,15 +159,33 @@ export default async function CompanyDetailPage({
     notFound();
   }
 
-  const [following, savedJobIdList] = sessionUser
-    ? await Promise.all([
-        isFollowingCompany(sessionUser.id, company.id),
-        getSavedJobIds(
+  const reviewTrack = parseReviewTrackParam(pickFirstParam(rawSearchParams.reviewTrack));
+  const verifiedOnly = pickFirstParam(rawSearchParams.verifiedOnly) === "1";
+  const reviewSort = parseReviewSortParam(pickFirstParam(rawSearchParams.reviewSort));
+  const parsedReviewPage = Number.parseInt(pickFirstParam(rawSearchParams.reviewPage) || "1", 10);
+  const reviewPage =
+    Number.isFinite(parsedReviewPage) && parsedReviewPage >= 1 ? parsedReviewPage : 1;
+
+  const [following, savedJobIdList, canEmployerReply, reviewsData] = await Promise.all([
+    sessionUser ? isFollowingCompany(sessionUser.id, company.id) : Promise.resolve(false),
+    sessionUser
+      ? getSavedJobIds(
           sessionUser.id,
-          company.activeJobs.map((j) => j.id),
-        ),
-      ])
-    : [false, [] as string[]];
+          company.activeJobs.map((j) => j.id)
+        )
+      : Promise.resolve([] as string[]),
+    sessionUser ? canUserReplyAsEmployer(sessionUser.id, company.id) : Promise.resolve(false),
+    getCompanyReviewsPageData({
+      organizationId: company.id,
+      companySize: company.companySize,
+      viewerUserId: sessionUser?.id ?? null,
+      track: reviewTrack,
+      verifiedOnly,
+      sort: reviewSort,
+      page: reviewPage,
+      precomputedSummary: company.reviewSummary,
+    }),
+  ]);
   const savedJobIds = new Set(savedJobIdList);
 
   const trust = company.trustMetrics;
@@ -122,9 +201,19 @@ export default async function CompanyDetailPage({
     : "";
   const safeWebsiteUrl = toSafeHttpUrl(company.websiteUrl);
   const isDemoOrg = isPortfolioDemoOrg(company.slug);
+  const mapLocation = resolveCompanyMapLocation(company);
+  const orgJsonLd = !isDemoOrg
+    ? serializeJsonLdSafe(buildOrganizationJsonLd(company, company.reviewSummary))
+    : null;
 
   return (
     <PublicShellServer>
+      {orgJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: orgJsonLd }}
+        />
+      ) : null}
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
         <Link href="/" className="hover:text-[var(--accent-primary)]">
@@ -275,6 +364,20 @@ export default async function CompanyDetailPage({
               </Card>
             )}
           </section>
+
+          <CompanyReviewsSection
+            organizationId={company.id}
+            organizationName={company.name}
+            organizationSlug={company.slug}
+            data={reviewsData}
+            activeTrack={reviewTrack}
+            verifiedOnly={verifiedOnly}
+            activeSort={reviewSort}
+            isSignedIn={Boolean(sessionUser)}
+            canEmployerReply={canEmployerReply}
+            authorName={sessionUser?.name}
+            authorEmail={sessionUser?.email}
+          />
         </div>
 
         {/* Sidebar: Trust Metrics + Metadata */}
@@ -348,6 +451,13 @@ export default async function CompanyDetailPage({
               ) : null}
             </CardContent>
           </Card>
+
+          <CompanyMapCard
+            organizationId={company.id}
+            organizationName={company.name}
+            location={mapLocation}
+            defaultEmail={sessionUser?.email ?? null}
+          />
         </aside>
       </div>
     </PublicShellServer>

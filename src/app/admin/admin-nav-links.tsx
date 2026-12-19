@@ -9,6 +9,7 @@ import {
   NavJobModerationCraftIcon,
   NavOrgModerationCraftIcon,
   NavReportsCraftIcon,
+  NavReviewsCraftIcon,
   NavSkillsCraftIcon,
 } from "@/components/icons/craft-icons";
 import { t } from "@/lib/i18n";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 export interface AdminNavLinksProps {
   pendingOrgsCount: number;
   pendingJobsCount: number;
+  pendingReviewsCount?: number;
   openReportsCount: number;
 }
 
@@ -33,6 +35,7 @@ const ADMIN_ACTIVE_TONE: Record<AdminNavTone, string> = {
 export function AdminNavLinks({
   pendingOrgsCount,
   pendingJobsCount,
+  pendingReviewsCount = 0,
   openReportsCount,
 }: AdminNavLinksProps) {
   const pathname = usePathname() ?? "";
@@ -69,6 +72,14 @@ export function AdminNavLinks({
       tone: "coral" as const,
       exact: false,
       count: pendingJobsCount,
+    },
+    {
+      href: "/admin/reviews",
+      label: t("adminOps.navReviews"),
+      icon: NavReviewsCraftIcon,
+      tone: "coral" as const,
+      exact: false,
+      count: pendingReviewsCount,
     },
     {
       href: "/admin/skills",

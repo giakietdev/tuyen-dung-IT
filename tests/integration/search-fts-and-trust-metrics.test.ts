@@ -814,6 +814,7 @@ describe("Trust Metrics recomputation, auto-close expired jobs, skill cache, and
     // Production without CRON_SECRET returns 503
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("BETTER_AUTH_SECRET", "prod-test-strong-secret-0123456789abcdef0123456789abcdef");
+    vi.stubEnv("REVIEW_PEPPER_SECRET", "prod-test-review-pepper-fedcba9876543210fedcba9876543210");
     vi.stubEnv("ALLOW_LOCAL_PROD_SMOKE", "true");
     vi.stubEnv("CRON_SECRET", "");
     const prodUnsetRes = await cronDailyGet(

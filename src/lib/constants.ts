@@ -18,6 +18,8 @@ export const GEMINI_INTERACTION_TIMEOUT_MS = GEMINI_LITE_TIMEOUT_MS;
 export const ADMIN_MAX_QUOTA_LIMIT = 500;
 export const DEV_DEFAULT_BETTER_AUTH_SECRET =
   "dev-only-replace-with-at-least-32-character-random-secret" as const;
+export const DEV_DEFAULT_REVIEW_PEPPER_SECRET =
+  "dev-only-review-pepper-replace-with-at-least-32-character-secret" as const;
 export const MAX_DAILY_JOB_ALERT_EMAILS = 40;
 export const JOB_ALERT_CONFIRM_TTL_HOURS = 24;
 export const PUBLIC_AGENT_MAX_BODY_BYTES = 16 * 1024;
@@ -111,4 +113,89 @@ export const FREE_WEBMAIL_DOMAINS: ReadonlySet<string> = new Set([
   "yandex.com",
   "tutanota.com",
   "fastmail.com",
+]);
+
+// v2.8 Company Reviews & Maps SSOT Constants
+export const REVIEW_COOLING_OFF_HOURS = 72;
+export const REVIEW_EDIT_GRACE_HOURS = 24;
+export const REVIEW_PUBLISH_MIN_DAYS = 2;
+export const REVIEW_PUBLISH_MAX_DAYS = 5;
+export const REVIEW_PUBLISH_BATCH_HOUR_UTC = 2;
+export const REVIEW_HIRED_MIN_DAYS = 14;
+export const REVIEW_COMMUNITY_MIN_ACCOUNT_DAYS = 7;
+export const REVIEW_SELF_HR_COOLDOWN_DAYS = 90;
+export const REVIEW_COMPETITOR_HR_COOLDOWN_DAYS = 30;
+export const REVIEW_HR_IP_TTL_SECONDS = 14 * 86_400;
+export const REVIEW_STRIKE_LOCK_THRESHOLD = 3;
+export const REVIEW_STRIKE_COOLDOWN_DAYS = 30;
+
+export const REVIEW_TITLE_MIN_CHARS = 8;
+export const REVIEW_TITLE_MAX_CHARS = 120;
+export const REVIEW_CONTENT_MIN_CHARS = 40;
+export const REVIEW_CONTENT_MAX_CHARS = 2_000;
+export const REVIEW_MIN_WORDS = 8;
+export const REVIEW_MIN_UNIQUE_WORD_RATIO = 0.45;
+export const REVIEW_EMPLOYER_REPLY_MAX_CHARS = 1_500;
+export const REVIEW_EMPLOYER_DISPUTE_CAP_30D = 5;
+export const REVIEW_BURST_24H_LIMIT = 3;
+export const REVIEW_LOW_STAR_BURST_72H_LIMIT = 4;
+export const REVIEW_TRIGRAM_SIMILARITY_THRESHOLD = 0.55;
+
+export const REVIEW_BAYESIAN_C = 5.0;
+export const REVIEW_BAYESIAN_PRIOR_M = 3.8;
+export const REVIEW_COMMUNITY_LOG_KAPPA = 2.5;
+export const REVIEW_WEIGHT_VERIFIED_EMPLOYEE = 1.0;
+export const REVIEW_WEIGHT_VERIFIED_INTERVIEWEE = 0.75;
+export const REVIEW_WEIGHT_COMMUNITY_DECLARED = 0.35;
+export const REVIEW_TIME_DECAY_MONTHS = 24;
+export const REVIEW_TIME_DECAY_FACTOR = 0.6;
+export const REVIEW_OFFICIAL_MIN_VERIFIED = 3;
+export const REVIEW_COMMUNITY_MIN_TOTAL = 5;
+export const REVIEW_QUARTER_ONLY_THRESHOLD = 10;
+
+export const DISPOSABLE_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
+  "mailinator.com",
+  "guerrillamail.com",
+  "guerrillamail.net",
+  "guerrillamail.org",
+  "guerrillamail.de",
+  "guerrillamailblock.com",
+  "10minutemail.com",
+  "10minutemail.net",
+  "tempmail.com",
+  "temp-mail.org",
+  "temp-mail.io",
+  "yopmail.com",
+  "yopmail.fr",
+  "yopmail.net",
+  "sharklasers.com",
+  "grr.la",
+  "pokemail.net",
+  "spam4.me",
+  "trashmail.com",
+  "trashmail.net",
+  "trashmail.me",
+  "getnada.com",
+  "nada.email",
+  "mohmal.com",
+  "dispostable.com",
+  "maildrop.cc",
+  "mailnesia.com",
+  "throwawaymail.com",
+  "fakeinbox.com",
+  "mintemail.com",
+  "burnermail.io",
+  "tempail.com",
+  "emailondeck.com",
+  "tmpmail.org",
+  "tmpmail.net",
+  "tempr.email",
+  "dropmail.me",
+  "mytemp.email",
+  "mailcatch.com",
+  "crazymailing.com",
+  "getairmail.com",
+  "harakirimail.com",
+  "inboxbear.com",
+  "moakt.com",
 ]);

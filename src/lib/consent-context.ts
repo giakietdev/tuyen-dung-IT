@@ -13,6 +13,15 @@ function extractClientIp(reqHeaders?: Headers): string | null {
     return null;
   }
 
+  // Prioritize Vercel edge-injected client IP to prevent x-forwarded-for spoofing (P2-02)
+  const vercelForwarded = reqHeaders.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const firstIp = vercelForwarded.split(",")[0]?.trim();
+    if (firstIp) {
+      return firstIp;
+    }
+  }
+
   const forwarded = reqHeaders.get("x-forwarded-for");
   if (forwarded) {
     const firstIp = forwarded.split(",")[0]?.trim();

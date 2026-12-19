@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { COMPANY_MODELS, COMPANY_SIZES } from "@/db/schema/workspace";
 import { FREE_WEBMAIL_DOMAINS } from "@/lib/constants";
+import { validateGoogleMapsInput } from "@/lib/google-maps";
 import { isValidCitySlug } from "@/lib/locations";
 
 const HTTP_URL_RE = /^https?:\/\//i;
@@ -86,6 +87,30 @@ const optionalNullableLogoUrl = z
     "URL logo không hợp lệ (cần bắt đầu bằng https:// hoặc tải ảnh trực tiếp)."
   );
 
+const optionalNullableGoogleMapsUrl = z
+  .string()
+  .trim()
+  .max(2048, "Liên kết hoặc mã nhúng Google Maps tối đa 2.048 ký tự.")
+  .nullable()
+  .optional()
+  .transform((val, ctx) => {
+    if (val === undefined) {
+      return undefined;
+    }
+    if (val === null || val.length === 0) {
+      return null;
+    }
+    const validation = validateGoogleMapsInput(val);
+    if (!validation.ok) {
+      ctx.addIssue({
+        code: "custom",
+        message: validation.error,
+      });
+      return z.NEVER;
+    }
+    return validation.normalizedUrl;
+  });
+
 export const updateCompanyProfileSchema = z.object({
   name: z
     .string()
@@ -111,7 +136,7 @@ export const updateCompanyProfileSchema = z.object({
       "Thành phố không hợp lệ."
     ),
   address: optionalNullableText(240),
-  googleMapsUrl: optionalNullableUrl("Liên kết Google Maps"),
+  googleMapsUrl: optionalNullableGoogleMapsUrl,
   companyModel: z.enum(COMPANY_MODELS).nullable().optional(),
   companySize: z.enum(COMPANY_SIZES).nullable().optional(),
   workingTime: optionalNullableText(160),
