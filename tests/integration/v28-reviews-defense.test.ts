@@ -64,7 +64,7 @@ import {
   toggleReviewHelpfulAction,
   updateMyReviewAction,
   withdrawMyReviewAction,
-} from "@/features/reviews/actions";
+} from "@/features/reviews/service";
 import {
   deriveAuthorVaultHash,
   deriveModerationTokenHash,
