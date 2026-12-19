@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
+  MessageSquareText,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -118,6 +119,19 @@ export default async function AdminDashboardPage() {
         summary.pendingJobsCount > 0 ? "hover:border-[#fcd34d]" : "hover:border-[#7dd3fc]",
     },
     {
+      label: "Đánh giá chờ duyệt",
+      href: "/admin/reviews?status=pending_moderation",
+      value: summary.pendingReviewsCount,
+      subtext: `${summary.openReportsCount} báo cáo đang mở`,
+      sticker: MessageSquareText,
+      iconWellClass:
+        summary.pendingReviewsCount > 0
+          ? "border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]"
+          : "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]",
+      hoverBorderClass:
+        summary.pendingReviewsCount > 0 ? "hover:border-[#fdba74]" : "hover:border-[#7dd3fc]",
+    },
+    {
       label: t("moderation.verifiedOrgsCount"),
       href: "/admin/organizations?status=verified",
       value: summary.verifiedOrgsCount,
@@ -184,11 +198,20 @@ export default async function AdminDashboardPage() {
               <span className="tabular-nums">({summary.pendingJobsCount})</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
+            <Link
+              href="/admin/reviews?status=pending_moderation"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Duyệt Đánh giá</span>
+              <span className="tabular-nums">({summary.pendingReviewsCount})</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {metrics.map(({ label, href, value, subtext, sticker: Sticker, iconWellClass, hoverBorderClass }) => (
           <Link
             key={label}

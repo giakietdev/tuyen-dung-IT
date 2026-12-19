@@ -4,6 +4,7 @@ import { activeJobWhere } from "@/db/queries/active-job-where";
 import {
   aiAnalysisCache,
   auditLogs,
+  companyReviews,
   jobScreeningQuestions,
   jobSkills,
   jobs,
@@ -36,6 +37,7 @@ export interface AdminModerationSummary {
   totalJobsCount: number;
   totalUsersCount: number;
   openReportsCount: number;
+  pendingReviewsCount: number;
 }
 
 export interface AdminOrganizationListItem {
@@ -179,9 +181,9 @@ function parseScamAssessment(
 export async function getAdminModerationSummary(
   now: Date = new Date()
 ): Promise<AdminModerationSummary> {
-  // Collapse 10 count(*) round-trips into 4 concurrent queries (within max: 5 prod pool)
-  // using PostgreSQL COUNT(*) FILTER (WHERE ...) while preserving exact activeJobWhere(now) SSOT.
-  const [[orgStats], [jobStats], [totalUsers], [openReports]] = await Promise.all([
+  // Collapse 11 count(*) round-trips into 4 concurrent queries (within max: 5 prod pool)
+  // using PostgreSQL COUNT(*) FILTER (WHERE ...) + scalar subquery while preserving exact activeJobWhere(now) SSOT.
+  const [[orgStats], [jobStats], [totalUsers], [reportAndReviewStats]] = await Promise.all([
     db
       .select({
         pendingOrgsCount: sql<number>`count(*) filter (where ${eq(organizations.verificationStatus, "pending")})::int`,
@@ -214,7 +216,16 @@ export async function getAdminModerationSummary(
       .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
       .where(isNull(jobs.deletedAt)),
     db.select({ total: count() }).from(users).where(isNull(users.deletedAt)),
-    db.select({ total: count() }).from(reportsFeedbacks).where(eq(reportsFeedbacks.status, "open")),
+    db
+      .select({
+        openReportsCount: sql<number>`count(*)::int`,
+        pendingReviewsCount: sql<number>`(select count(*)::int from ${companyReviews} where ${eq(
+          companyReviews.status,
+          "pending_moderation"
+        )})`,
+      })
+      .from(reportsFeedbacks)
+      .where(eq(reportsFeedbacks.status, "open")),
   ]);
 
   return {
@@ -227,7 +238,8 @@ export async function getAdminModerationSummary(
     pausedJobsCount: jobStats?.pausedJobsCount ?? 0,
     totalJobsCount: jobStats?.totalJobsCount ?? 0,
     totalUsersCount: totalUsers?.total ?? 0,
-    openReportsCount: openReports?.total ?? 0,
+    openReportsCount: reportAndReviewStats?.openReportsCount ?? 0,
+    pendingReviewsCount: reportAndReviewStats?.pendingReviewsCount ?? 0,
   };
 }
 
