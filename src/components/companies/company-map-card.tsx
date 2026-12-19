@@ -51,6 +51,9 @@ export function CompanyMapCard({
   allowReport = true,
   className,
 }: CompanyMapCardProps) {
+  // Render iframe immediately on initial SSR/mount (with native loading="lazy"),
+  // and debounce subsequent URL updates (e.g. live typing in Workspace Settings).
+  const [activeEmbedUrl, setActiveEmbedUrl] = React.useState<string | null>(location.embedUrl);
   const [loadedEmbedUrl, setLoadedEmbedUrl] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
   const [reportOpen, setReportOpen] = React.useState(false);
@@ -60,7 +63,17 @@ export function CompanyMapCard({
   const [reportSubmitted, setReportSubmitted] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
 
-  const mapLoaded = Boolean(location.embedUrl && loadedEmbedUrl === location.embedUrl);
+  React.useEffect(() => {
+    if (location.embedUrl === activeEmbedUrl) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setActiveEmbedUrl(location.embedUrl);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [location.embedUrl, activeEmbedUrl]);
+
+  const iframeLoaded = Boolean(activeEmbedUrl && loadedEmbedUrl === activeEmbedUrl);
 
   if (location.mode === "empty") {
     return null;
@@ -179,44 +192,33 @@ export function CompanyMapCard({
           </p>
         ) : null}
 
-        {/* Click-to-Load Facade: 0 KB third-party map JS until user clicks */}
-        {location.embedUrl ? (
-          mapLoaded ? (
-            <div className="overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]">
-              <iframe
-                src={location.embedUrl}
-                title={`Bản đồ vị trí ${organizationName}`}
-                className="h-56 w-full border-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/70 px-4 py-6 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
-                <Map className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Bản đồ tương tác Google Maps
-                </p>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Chỉ tải khi bạn bấm xem để giữ trang tải nhanh
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setLoadedEmbedUrl(location.embedUrl)}
-                className="mt-0.5 bg-[var(--bg-surface)]"
+        {/* Direct Google Maps embed with native loading="lazy" + fixed height (0 CLS) */}
+        {activeEmbedUrl ? (
+          <div className="relative h-56 w-full overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] [contain:layout_style_paint]">
+            {!iframeLoaded ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-[var(--text-muted)]"
               >
-                <Map className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>{t("map.loadInteractiveMap")}</span>
-              </Button>
-            </div>
-          )
+                <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
+                  <Map className="h-4 w-4" strokeWidth={1.75} />
+                </div>
+                <span>Đang tải bản đồ...</span>
+              </div>
+            ) : null}
+            <iframe
+              key={activeEmbedUrl}
+              src={activeEmbedUrl}
+              title={`Bản đồ vị trí ${organizationName}`}
+              width={600}
+              height={224}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              onLoad={() => setLoadedEmbedUrl(activeEmbedUrl)}
+              className="relative z-[1] h-full w-full border-0"
+            />
+          </div>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">

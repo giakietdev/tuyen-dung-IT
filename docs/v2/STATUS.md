@@ -1,8 +1,8 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`f94ffed` — v2.8 Company Map & Verified Anonymous Reviews + Red-Team Option A 16/16 PASS full Release Gate) · **Production Live:** `main` (`94225bb`, v2.7-B, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.8 — Company Map & Verified Anonymous Company Reviews (Local Preview A PASS + Independent Red-Team Audit B 16/16 Remediated) READY FOR PRODUCTION CUTOVER**
-- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, đang ở `0003` — sẽ nâng lên `0004` khi Cutover v2.8)**
+- **Nhánh đang phát triển:** `v2` (`b50e2c6` — v2.8 Company Map & Verified Anonymous Reviews + Red-Team Option A 16/16) · **Production Live:** `main` (`1aa2009`, **v2.8 LIVE**, deploy `dpl_9AyoacMN9b87NoH7yUhRfHzcgmes`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.8 — Company Map & Verified Anonymous Company Reviews LIVE trên `https://vnitjobs.me`**
+- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
 
@@ -297,3 +297,8 @@ Triển khai toàn diện tính năng **Bản đồ công ty zero-billing** và 
 - `pnpm typecheck` (`tsc --noEmit`): **PASS** (exit `0`)
 - `pnpm test:ci` (`vitest run`): **PASS** (exit `0`, **61/61 test files · 464/464 tests** — gồm `17` test Google Maps, `16` unit test Crypto/Scoring/Content Guard, và `24` Red-Team PostgreSQL integration tests trong `v28-reviews-defense.test.ts`)
 - `pnpm build` (`next build`): **PASS** (exit `0`, **90 App Router routes**, 0 errors)
+- **Production Cutover LIVE (`main @ 1aa2009`, `dpl_9AyoacMN9b87NoH7yUhRfHzcgmes`, `READY` trong `91s`, `sin1`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Vercel Env: đã nạp `REVIEW_PEPPER_SECRET` (`sensitive`, `production`).
+  - Supabase Cloud (`hfgtywnktevcdicyhosr`): đã chạy `0004_company_reviews_and_rls` + đồng bộ `drizzle.__drizzle_migrations` (`5/5`), kiểm chứng **`42/42` RLS**, `gin_remaining: 0`, `2/2` CHECK `VALID`.
+  - Live Smoke `https://vnitjobs.me`: `/api/health` `200` (`database: connected, redis: upstash`), `/companies` `200` (4 Google Maps hosts trong CSP `frame-src`, `robots: null`), `/companies/vng-corporation` & `/companies/momo` `200` (Map Facade 0 eager `<iframe>`, Q4 Demo Lock hiện, `AggregateRating` ẩn), `/candidate/reviews` & `/admin/reviews` `307` → `/auth/sign-in` + `X-Robots-Tag: noindex, nofollow`, `/search` & `/jobs/viettel-middle-ai-llm-python` `200`, `POST /api/ai/copilot` `200` (`ok: true`).
+  - Vercel Runtime Logs (`error`/`fatal`): **`0` lỗi**.
