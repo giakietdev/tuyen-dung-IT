@@ -177,27 +177,8 @@ CREATE INDEX IF NOT EXISTS idx_company_reviews_author_vault
 
 --> statement-breakpoint
 
--- GIN trigram index on norm_body_trgm (dynamic pg_trgm schema lookup for Supabase extensions schema, PM-008)
-DO $$
-DECLARE
-  v_trgm_schema text;
-BEGIN
-  SELECT n.nspname
-  INTO v_trgm_schema
-  FROM pg_catalog.pg_extension AS e
-  JOIN pg_catalog.pg_namespace AS n ON n.oid = e.extnamespace
-  WHERE e.extname = 'pg_trgm';
-
-  IF v_trgm_schema IS NULL THEN
-    RAISE EXCEPTION 'Required extension "pg_trgm" is not installed';
-  END IF;
-
-  EXECUTE format(
-    'CREATE INDEX IF NOT EXISTS idx_company_reviews_norm_body_trgm ON public.company_reviews USING gin (norm_body_trgm %I.gin_trgm_ops)',
-    v_trgm_schema
-  );
-END;
-$$;
+-- Drop unused GIN trigram index on norm_body_trgm (P2-06 remediation)
+DROP INDEX IF EXISTS public.idx_company_reviews_norm_body_trgm;
 
 --> statement-breakpoint
 

@@ -58,7 +58,10 @@ export async function moderateReviewAction(
     const meta = extractRequestConsentMeta(reqHeaders);
 
     const result = await moderateReview({
-      ...input,
+      reviewId: input.reviewId,
+      decision: input.decision,
+      reason: input.reason,
+      issueStrike: input.issueStrike,
       actorUserId: session.user.id,
       ipHash: meta.ipHash,
       userAgent: meta.userAgent,

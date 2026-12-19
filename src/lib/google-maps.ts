@@ -382,12 +382,32 @@ function formatDisplayAddress(address: string | null, cityLabel: string | null):
   return address ?? cityLabel;
 }
 
+// Strips parenthetical remote annotations (e.g., "(Remote)", "(Remote toàn quốc)",
+// "(Làm việc từ xa)") from addresses when building Google Maps embed/directions queries,
+// while preserving the raw string in `displayAddress` for UI display.
+const REMOTE_ANNOTATION_RE =
+  /\s*\(\s*(?:remote(?:\s+[^()]{0,40})?|(?:làm\s+việc\s+từ\s+xa|lam\s+viec\s+tu\s+xa)(?:\s+[^()]{0,40})?)\s*\)/gi;
+
+function stripRemoteAnnotationsForMapsQuery(address: string | null): string | null {
+  if (!address) {
+    return null;
+  }
+  const cleaned = address
+    .replace(REMOTE_ANNOTATION_RE, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s*,\s*,+/g, ",")
+    .replace(/^[\s,-]+|[\s,-]+$/g, "")
+    .trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 function buildFallbackSearchQuery(
   companyName: string | null | undefined,
   address: string | null,
   cityLabel: string | null
 ): string | null {
-  if (!address && !cityLabel) {
+  const queryAddress = stripRemoteAnnotationsForMapsQuery(address);
+  if (!queryAddress && !cityLabel) {
     return null;
   }
 
@@ -396,10 +416,10 @@ function buildFallbackSearchQuery(
   if (trimmedName) {
     parts.push(trimmedName);
   }
-  if (address) {
-    parts.push(address);
+  if (queryAddress) {
+    parts.push(queryAddress);
   }
-  if (cityLabel && (!address || !address.toLowerCase().includes(cityLabel.toLowerCase()))) {
+  if (cityLabel && (!queryAddress || !queryAddress.toLowerCase().includes(cityLabel.toLowerCase()))) {
     parts.push(cityLabel);
   }
 
@@ -494,9 +514,10 @@ export function resolveJobBranchMapLocation(job: JobBranchMapLocationInput): Res
   const orgCitySlug = job.organization.citySlug?.trim().toLowerCase() || null;
   const jobCityLabel = resolveNonNationwideCityLabel(jobCitySlug);
   const jobIsNationwide = Boolean(jobCitySlug && getLocationBySlug(jobCitySlug)?.isNationwide);
+  const orgIsNationwide = Boolean(orgCitySlug && getLocationBySlug(orgCitySlug)?.isNationwide);
 
   const hasDifferentCity = Boolean(
-    jobCitySlug && !jobIsNationwide && jobCitySlug !== orgCitySlug
+    orgCitySlug && !orgIsNationwide && jobCitySlug && !jobIsNationwide && jobCitySlug !== orgCitySlug
   );
   const hasDifferentAddress = Boolean(
     jobAddress &&

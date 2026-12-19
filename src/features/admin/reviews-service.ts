@@ -219,7 +219,7 @@ export async function listReviewsForAdmin(
       .where(
         and(
           eq(reportsFeedbacks.targetType, "review"),
-          eq(reportsFeedbacks.status, "open"),
+          inArray(reportsFeedbacks.status, ["open", "in_review"]),
           inArray(reportsFeedbacks.targetId, reviewIds)
         )
       )
@@ -299,8 +299,8 @@ function validateDecisionTransition(
 
 /**
  * Moderates a company review inside a strictly sequential ACID transaction (PM-011).
- * Clears `abuseEscrowTokenHash` on approve/reject/hide/restore so no published or settled
- * review ever retains a linkable moderation strike token.
+ * Clears `abuseEscrowTokenHash` and `editableUntil` on approve/reject/hide/restore so no
+ * published or settled review ever retains a linkable moderation strike token or open edit window.
  */
 export async function moderateReview(
   params: ModerateReviewInput & {
@@ -420,6 +420,7 @@ export async function moderateReview(
       .set({
         status: nextStatus,
         abuseEscrowTokenHash: null,
+        editableUntil: null,
         visibleAt: nextVisibleAt,
         moderatedByUserId: params.actorUserId,
         moderatedAt: now,
