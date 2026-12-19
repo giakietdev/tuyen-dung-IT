@@ -5,6 +5,7 @@ import {
   DEFAULT_CV_BUCKET,
   DEFAULT_USD_TO_VND_RATE,
   DEV_DEFAULT_BETTER_AUTH_SECRET,
+  DEV_DEFAULT_REVIEW_PEPPER_SECRET,
 } from "@/lib/constants";
 
 const ENV_BOM_AND_WHITESPACE_REGEX = /^[\uFEFF\s]+|[\uFEFF\s]+$/g;
@@ -66,6 +67,10 @@ const serverEnvSchema = z.object({
     sanitizeEnvString,
     z.string().min(32).default(DEV_DEFAULT_BETTER_AUTH_SECRET)
   ),
+  REVIEW_PEPPER_SECRET: z.preprocess(
+    sanitizeEnvString,
+    z.string().min(32).default(DEV_DEFAULT_REVIEW_PEPPER_SECRET)
+  ),
   BETTER_AUTH_URL: withDefault("http://localhost:3000", z.url()),
   GOOGLE_CLIENT_ID: emptyToUndefined(z.string().min(1)),
   GOOGLE_CLIENT_SECRET: emptyToUndefined(z.string().min(1)),
@@ -110,6 +115,18 @@ export function getServerEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv
     if (parsed.BETTER_AUTH_SECRET === DEV_DEFAULT_BETTER_AUTH_SECRET) {
       throw new Error(
         "Production runtime requires a strong unique BETTER_AUTH_SECRET (default dev secret is forbidden)."
+      );
+    }
+
+    if (parsed.REVIEW_PEPPER_SECRET === DEV_DEFAULT_REVIEW_PEPPER_SECRET) {
+      throw new Error(
+        "Production runtime requires a strong unique REVIEW_PEPPER_SECRET (default dev secret is forbidden)."
+      );
+    }
+
+    if (parsed.REVIEW_PEPPER_SECRET === parsed.BETTER_AUTH_SECRET) {
+      throw new Error(
+        "Production runtime requires REVIEW_PEPPER_SECRET to be distinct from BETTER_AUTH_SECRET."
       );
     }
 

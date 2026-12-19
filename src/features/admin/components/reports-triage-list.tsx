@@ -71,6 +71,8 @@ const REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
   abuse_message: "Tin nhắn quấy rối",
   bug_report: "Báo lỗi kỹ thuật",
   feature_feedback: "Góp ý tính năng",
+  review_violation: "Báo cáo đánh giá vi phạm",
+  wrong_company_location: "Báo vị trí bản đồ công ty sai",
 };
 
 const SELECT_CLASS =

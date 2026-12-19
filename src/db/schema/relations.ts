@@ -32,6 +32,7 @@ import {
   skills,
 } from "./jobs";
 import { aiAnalysisCache, auditLogs, notifications, reportsFeedbacks } from "./ops";
+import { companyReviewHelpfulVotes, companyReviews } from "./reviews";
 import { companyTrustMetrics, invitations, members, organizations } from "./workspace";
 
 export const usersRelations = relations(users, ({ one, many }) => ({
@@ -75,6 +76,7 @@ export const organizationsRelations = relations(organizations, ({ one, many }) =
   applications: many(applications),
   talentInvites: many(talentInvites),
   followers: many(companyFollows),
+  reviews: many(companyReviews),
   auditLogs: many(auditLogs),
 }));
 
@@ -366,3 +368,31 @@ export const reportsFeedbacksRelations = relations(reportsFeedbacks, ({ one }) =
     references: [users.id],
   }),
 }));
+
+export const companyReviewsRelations = relations(companyReviews, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [companyReviews.organizationId],
+    references: [organizations.id],
+  }),
+  moderatedBy: one(users, {
+    fields: [companyReviews.moderatedByUserId],
+    references: [users.id],
+    relationName: "reviewModerator",
+  }),
+  employerReplyBy: one(users, {
+    fields: [companyReviews.employerReplyByUserId],
+    references: [users.id],
+    relationName: "reviewEmployerReplier",
+  }),
+  helpfulVotes: many(companyReviewHelpfulVotes),
+}));
+
+export const companyReviewHelpfulVotesRelations = relations(
+  companyReviewHelpfulVotes,
+  ({ one }) => ({
+    review: one(companyReviews, {
+      fields: [companyReviewHelpfulVotes.reviewId],
+      references: [companyReviews.id],
+    }),
+  })
+);

@@ -4,6 +4,7 @@ import {
   COOLDOWN_DAYS,
   DAILY_TALENT_INVITE_CAP,
   DEV_DEFAULT_BETTER_AUTH_SECRET,
+  DEV_DEFAULT_REVIEW_PEPPER_SECRET,
   FREE_ACTIVE_JOB_LIMIT,
   FREE_MONTHLY_PUBLISH_CAP,
   FREE_WEBMAIL_DOMAINS,
@@ -39,6 +40,7 @@ const VALID_PROD_ENV: NodeJS.ProcessEnv = {
   APP_URL: "https://vnitjobs.me",
   BETTER_AUTH_URL: "https://vnitjobs.me",
   BETTER_AUTH_SECRET: "prod-super-strong-unique-secret-at-least-32-chars",
+  REVIEW_PEPPER_SECRET: "prod-distinct-review-pepper-secret-at-least-32-chars",
   DATABASE_URL:
     "postgresql://postgres:secret@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres",
   DATABASE_DIRECT_URL: "postgresql://postgres:secret@db.example.supabase.co:5432/postgres",
@@ -99,6 +101,26 @@ describe("getServerEnv production fail-fast & pool configuration", () => {
     expect(() => getServerEnv(withoutSecret)).toThrow(/BETTER_AUTH_SECRET/i);
   });
 
+  it("rejects default or reused REVIEW_PEPPER_SECRET in production runtime", () => {
+    expect(() =>
+      getServerEnv({
+        ...VALID_PROD_ENV,
+        REVIEW_PEPPER_SECRET: DEV_DEFAULT_REVIEW_PEPPER_SECRET,
+      })
+    ).toThrow(/REVIEW_PEPPER_SECRET/i);
+
+    const withoutPepper = { ...VALID_PROD_ENV };
+    delete withoutPepper.REVIEW_PEPPER_SECRET;
+    expect(() => getServerEnv(withoutPepper)).toThrow(/REVIEW_PEPPER_SECRET/i);
+
+    expect(() =>
+      getServerEnv({
+        ...VALID_PROD_ENV,
+        REVIEW_PEPPER_SECRET: VALID_PROD_ENV.BETTER_AUTH_SECRET,
+      })
+    ).toThrow(/REVIEW_PEPPER_SECRET/i);
+  });
+
   it("rejects localhost/127.0.0.1 URLs in production runtime unless ALLOW_LOCAL_PROD_SMOKE=true", () => {
     expect(() =>
       getServerEnv({
@@ -149,9 +171,11 @@ describe("getServerEnv production fail-fast & pool configuration", () => {
       BETTER_AUTH_URL: "http://localhost:3000",
       DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2",
       BETTER_AUTH_SECRET: DEV_DEFAULT_BETTER_AUTH_SECRET,
+      REVIEW_PEPPER_SECRET: DEV_DEFAULT_REVIEW_PEPPER_SECRET,
     });
     expect(buildEnv.NODE_ENV).toBe("production");
     expect(buildEnv.BETTER_AUTH_SECRET).toBe(DEV_DEFAULT_BETTER_AUTH_SECRET);
+    expect(buildEnv.REVIEW_PEPPER_SECRET).toBe(DEV_DEFAULT_REVIEW_PEPPER_SECRET);
   });
 
   it("validates optional DATABASE_POOL_MAX coerced integer in [1..50]", () => {
