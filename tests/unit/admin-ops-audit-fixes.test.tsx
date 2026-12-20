@@ -111,7 +111,7 @@ describe("[P0-7] Seed Admin TOTP Encryption", () => {
       })
     );
 
-    expect(decryptedSecret).toBe(SEED_ADMIN_TOTP_SECRET);
+    expect(decryptedSecret).toBe(`base32:${SEED_ADMIN_TOTP_SECRET}`);
     expect(decryptedBackupCodes).toEqual([...SEED_ADMIN_BACKUP_CODES]);
   });
 });
@@ -428,7 +428,7 @@ describe("[P1-P3-3] SkillsManager safe merge & delete confirmation", () => {
   it("initializes merge target to empty placeholder, disables submit until selected, and avoids raw SQL text", () => {
     render(<SkillsManager skills={skills} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Gộp kỹ năng \(Atomic Merge\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Gộp kỹ năng$/i }));
     const dialog = screen.getByRole("dialog");
 
     expect(within(dialog).queryByText(/job_skills/i)).not.toBeInTheDocument();

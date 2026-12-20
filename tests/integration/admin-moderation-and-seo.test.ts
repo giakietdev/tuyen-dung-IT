@@ -794,14 +794,49 @@ describe("Admin 2FA Moderation Actions, Employer Reactivation Safety & Audit Log
     });
     expect(restoreActionRes).toEqual({ ok: true });
 
-    const rejectActionRes = await rejectJobModerationAction({
+    // v2.8.2 P1-01: rejectJobModerationAction only accepts `pending_moderation` (rejects published/draft/closed_*)
+    const rejectPublishedRes = await rejectJobModerationAction({
       jobId: pendingJob.id,
-      reason: "Đóng tin sau kiểm duyệt",
+      reason: "Không thể từ chối kiểm duyệt tin đang xuất bản",
+    });
+    expect(rejectPublishedRes.ok).toBe(false);
+    if (!rejectPublishedRes.ok) {
+      expect(rejectPublishedRes.code).toBe("INVALID_STATUS");
+    }
+
+    const draftJob = await createTestJob(org.id, "reject-draft-guard", { status: "draft" });
+    const rejectDraftRes = await rejectJobModerationAction({
+      jobId: draftJob.id,
+      reason: "Không thể từ chối tin nháp",
+    });
+    expect(rejectDraftRes.ok).toBe(false);
+    if (!rejectDraftRes.ok) {
+      expect(rejectDraftRes.code).toBe("INVALID_STATUS");
+    }
+
+    const closedJob = await createTestJob(org.id, "reject-closed-guard", {
+      status: "closed_manual",
+    });
+    const rejectClosedRes = await rejectJobModerationAction({
+      jobId: closedJob.id,
+      reason: "Không thể từ chối tin đã đóng",
+    });
+    expect(rejectClosedRes.ok).toBe(false);
+    if (!rejectClosedRes.ok) {
+      expect(rejectClosedRes.code).toBe("INVALID_STATUS");
+    }
+
+    const pendingRejectTarget = await createTestJob(org.id, "pending-action-reject", {
+      status: "pending_moderation",
+    });
+    const rejectActionRes = await rejectJobModerationAction({
+      jobId: pendingRejectTarget.id,
+      reason: "Cần bổ sung mô tả công việc rõ ràng hơn",
     });
     expect(rejectActionRes).toEqual({ ok: true });
 
     const reApproveActionRes = await approveJobModerationAction({
-      jobId: pendingJob.id,
+      jobId: pendingRejectTarget.id,
       note: "Duyệt lại tin",
     });
     expect(reApproveActionRes).toEqual({ ok: true });
