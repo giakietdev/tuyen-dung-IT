@@ -76,11 +76,11 @@ export default async function AdminReportsPage({
   ]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+        <h1 className="flex items-center gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <Flag
-            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-coral)]"
+            className="h-5 w-5 shrink-0 text-[var(--accent-coral)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />

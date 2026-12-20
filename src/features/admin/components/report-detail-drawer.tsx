@@ -1,0 +1,436 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  Briefcase,
+  Building2,
+  Clock,
+  ExternalLink,
+  Mail,
+  MessageSquareText,
+  User,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  REPORT_FEEDBACK_STATUSES,
+  type ReportFeedbackStatus,
+  type ReportFeedbackType,
+} from "@/db/schema";
+import { formatAuditTargetType, formatShortUuid } from "@/features/admin/audit-formatters";
+import {
+  AdminDrawerNavControls,
+  AdminFeedbackBanner,
+} from "@/features/admin/components/admin-queue-primitives";
+import { ReportAiTriagePanel } from "@/features/admin/components/report-ai-triage-panel";
+import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
+import { formatVnDateTime } from "@/lib/datetime";
+import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export interface ReportDraft {
+  status: ReportFeedbackStatus;
+  resolutionNotePlain: string;
+}
+
+export interface ReportRowFeedback {
+  type: "success" | "error";
+  message: string;
+}
+
+export const REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
+  scam_job: "Báo cáo tin lừa đảo",
+  spam_company: "Công ty spam / giả mạo",
+  abuse_message: "Tin nhắn quấy rối",
+  bug_report: "Báo lỗi kỹ thuật",
+  feature_feedback: "Góp ý tính năng",
+  review_violation: "Báo cáo đánh giá vi phạm",
+  wrong_company_location: "Báo vị trí bản đồ công ty sai",
+};
+
+export const COMPACT_REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
+  scam_job: "Tin lừa đảo",
+  spam_company: "Công ty spam",
+  abuse_message: "Quấy rối",
+  bug_report: "Báo lỗi",
+  feature_feedback: "Góp ý",
+  review_violation: "Đánh giá vi phạm",
+  wrong_company_location: "Sai bản đồ",
+};
+
+const SELECT_CLASS =
+  "flex h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
+
+const JOB_STATUS_LABELS: Record<string, string> = {
+  draft: t("jobs.statuses.draft"),
+  pending_moderation: t("jobs.statuses.pending_moderation"),
+  published: t("jobs.statuses.published"),
+  paused: t("jobs.statuses.paused"),
+  closed_filled: t("jobs.statuses.closed_filled"),
+  closed_expired: t("jobs.statuses.closed_expired"),
+  closed_manual: t("jobs.statuses.closed_manual"),
+  rejected_moderation: t("jobs.statuses.rejected_moderation"),
+};
+
+const ORG_VERIFICATION_LABELS: Record<string, string> = {
+  unverified: t("verification.statuses.unverified"),
+  pending: t("verification.statuses.pending"),
+  verified: t("verification.statuses.verified"),
+  rejected: t("verification.statuses.rejected"),
+  suspended: t("verification.statuses.suspended"),
+};
+
+const REVIEW_STATUS_LABELS: Record<string, string> = {
+  published: "Đang hiển thị",
+  pending_moderation: "Chờ kiểm duyệt",
+  rejected: "Đã từ chối",
+  hidden: "Đã ẩn",
+  hidden_by_admin: "Đã ẩn",
+  retracted_by_author: "Tác giả tự rút",
+  withdrawn: "Đã thu hồi",
+};
+
+export function isHighPriorityReportType(type: ReportFeedbackType): boolean {
+  return type === "scam_job" || type === "spam_company" || type === "abuse_message";
+}
+
+export function getReportStatusBadgeVariant(
+  status: ReportFeedbackStatus,
+): "coral" | "sky" | "success" | "outline" {
+  switch (status) {
+    case "open":
+      return "coral";
+    case "in_review":
+      return "sky";
+    case "resolved":
+      return "success";
+    case "dismissed":
+      return "outline";
+  }
+}
+
+export function getReportStatusLabel(status: ReportFeedbackStatus): string {
+  switch (status) {
+    case "open":
+      return t("adminOps.reportStatuses.open");
+    case "in_review":
+      return t("adminOps.reportStatuses.in_review");
+    case "resolved":
+      return t("adminOps.reportStatuses.resolved");
+    case "dismissed":
+      return t("adminOps.reportStatuses.dismissed");
+  }
+}
+
+function formatTargetStatusLabel(targetType: string | null, status: string | null): string | null {
+  if (!status) {
+    return null;
+  }
+  if (targetType === "job") {
+    return JOB_STATUS_LABELS[status] ?? "Không xác định";
+  }
+  if (targetType === "organization") {
+    return ORG_VERIFICATION_LABELS[status] ?? "Không xác định";
+  }
+  if (targetType === "review") {
+    return REVIEW_STATUS_LABELS[status] ?? "Không xác định";
+  }
+  return "Không xác định";
+}
+
+function getTargetStatusVariant(
+  status: string | null,
+): "success" | "warning" | "danger" | "outline" {
+  switch (status) {
+    case "published":
+    case "verified":
+      return "success";
+    case "pending_moderation":
+    case "pending":
+    case "paused":
+      return "warning";
+    case "rejected_moderation":
+    case "rejected":
+    case "suspended":
+      return "danger";
+    default:
+      return "outline";
+  }
+}
+
+export interface ReportDetailDrawerProps {
+  item: AdminReportFeedbackItem | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  draft: ReportDraft | null;
+  isBusy: boolean;
+  feedback?: ReportRowFeedback;
+  targetId?: string | null;
+  currentIndex: number;
+  total: number;
+  isCompletedFallback: boolean;
+  hasNextAvailable: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+  onSelectNextAfterComplete: () => void;
+  onUpdateDraft: (patch: Partial<ReportDraft>) => void;
+  onSaveReport: () => void;
+  onBulkClosed: () => void;
+}
+
+export function ReportDetailDrawer({
+  item,
+  open,
+  onOpenChange,
+  draft,
+  isBusy,
+  feedback,
+  targetId = null,
+  currentIndex,
+  total,
+  isCompletedFallback,
+  hasNextAvailable,
+  onPrev,
+  onNext,
+  onSelectNextAfterComplete,
+  onUpdateDraft,
+  onSaveReport,
+  onBulkClosed,
+}: ReportDetailDrawerProps) {
+  if (!item || !draft) {
+    return null;
+  }
+
+  const isHighPriority = isHighPriorityReportType(item.type);
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" layout="fixed-chrome" className="w-full max-w-2xl">
+        <SheetHeader className="gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={isHighPriority ? "danger" : "sky"}>
+                {REPORT_TYPE_LABELS[item.type]}
+              </Badge>
+              <Badge variant={getReportStatusBadgeVariant(item.status)}>
+                {getReportStatusLabel(item.status)}
+              </Badge>
+            </div>
+            <AdminDrawerNavControls
+              currentIndex={currentIndex}
+              total={total}
+              onPrev={onPrev}
+              onNext={onNext}
+            />
+          </div>
+
+          <SheetTitle className="line-clamp-2">
+            {item.targetTitle ?? REPORT_TYPE_LABELS[item.type]}
+          </SheetTitle>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1">
+              <User
+                className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{item.reporterName ?? "Khách (chưa đăng nhập)"}</span>
+            </span>
+            {item.reporterEmail ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[var(--text-secondary)]">
+                <Mail
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span className="break-all">{item.reporterEmail}</span>
+              </span>
+            ) : null}
+            <span className="inline-flex items-center gap-1 text-[var(--text-muted)] tabular-nums">
+              <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{formatVnDateTime(item.createdAt)}</span>
+            </span>
+          </div>
+        </SheetHeader>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className="flex flex-col gap-4">
+            {isCompletedFallback ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] px-3 py-2 text-xs text-[var(--status-success-text)]">
+                <span className="font-medium">
+                  Phiếu báo cáo này đã chuyển khỏi danh sách hiện tại.
+                </span>
+                <div className="flex items-center gap-2">
+                  {hasNextAvailable ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onSelectNextAfterComplete}
+                    >
+                      {t("adminOps.drawerNextItem")}
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onOpenChange(false)}
+                  >
+                    {t("common.close")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {item.targetTitle ? (
+              <div className="flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+                  {item.targetType === "job" ? (
+                    <Briefcase
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  ) : item.targetType === "review" ? (
+                    <MessageSquareText
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--accent-coral)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Building2
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--accent-sky)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {item.targetTitle}
+                  </span>
+                  {(item.targetType === "job" || item.targetType === "review") &&
+                  item.targetOrganizationName ? (
+                    <span className="text-[var(--text-secondary)]">
+                      · {item.targetOrganizationName}
+                    </span>
+                  ) : null}
+                  {item.targetStatus ? (
+                    <Badge
+                      variant={getTargetStatusVariant(item.targetStatus)}
+                      className="text-[11px]"
+                    >
+                      {formatTargetStatusLabel(item.targetType, item.targetStatus)}
+                    </Badge>
+                  ) : null}
+                </div>
+                {item.moderationHref ? (
+                  <Link
+                    href={item.moderationHref}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "h-8 shrink-0 text-xs",
+                    )}
+                  >
+                    <span>Mở trong Kiểm duyệt</span>
+                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
+                ) : null}
+              </div>
+            ) : item.targetType ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                Đối tượng: {formatAuditTargetType(item.targetType)}
+                {item.targetId ? ` ${formatShortUuid(item.targetId)}` : ""}
+              </p>
+            ) : null}
+
+            <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-3.5 text-sm leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
+              {item.descriptionPlain}
+            </div>
+
+            <ReportAiTriagePanel
+              key={item.id}
+              item={item}
+              currentNote={draft.resolutionNotePlain}
+              activeTargetId={targetId}
+              disabled={isBusy}
+              onInsertResolutionNote={(note) => onUpdateDraft({ resolutionNotePlain: note })}
+              onBulkClosed={onBulkClosed}
+            />
+
+            {item.resolvedAt ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                Xử lý bởi{" "}
+                <span className="font-medium text-[var(--text-secondary)]">
+                  {item.resolvedByName ?? item.resolvedByEmail ?? "Admin"}
+                </span>{" "}
+                lúc <span className="tabular-nums">{formatVnDateTime(item.resolvedAt)}</span>
+              </p>
+            ) : null}
+
+            <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+                <div className="flex flex-col gap-1.5 sm:col-span-5">
+                  <Label htmlFor={`report-status-${item.id}`}>Trạng thái xử lý</Label>
+                  <select
+                    id={`report-status-${item.id}`}
+                    value={draft.status}
+                    disabled={isBusy}
+                    onChange={(event) =>
+                      onUpdateDraft({
+                        status: event.target.value as ReportFeedbackStatus,
+                      })
+                    }
+                    className={SELECT_CLASS}
+                  >
+                    {REPORT_FEEDBACK_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {getReportStatusLabel(status)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1.5 sm:col-span-7">
+                  <Label htmlFor={`report-note-${item.id}`}>
+                    {t("adminOps.resolutionNoteLabel")}
+                  </Label>
+                  <Input
+                    id={`report-note-${item.id}`}
+                    value={draft.resolutionNotePlain}
+                    disabled={isBusy}
+                    onChange={(event) =>
+                      onUpdateDraft({
+                        resolutionNotePlain: event.target.value,
+                      })
+                    }
+                    placeholder="Ghi chú hướng xử lý hoặc kết quả xác minh..."
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="button" size="sm" disabled={isBusy} onClick={onSaveReport}>
+                  <span>{t("adminOps.updateReportAction")}</span>
+                </Button>
+              </div>
+
+              {feedback ? (
+                <AdminFeedbackBanner type={feedback.type} message={feedback.message} />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

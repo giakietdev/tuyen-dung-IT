@@ -254,41 +254,43 @@ export function ReportAiTriagePanel({
         </details>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={disabled || isAnalyzing}
-          onClick={() => handleAnalyze(false)}
-          className="border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[#0284C7] hover:border-[#7dd3fc] hover:bg-[#e0f2fe] hover:text-[#0369a1]"
-        >
-          {isAnalyzing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <Bot className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          )}
-          <span>
-            {isAnalyzing ? t("adminAi.reportTriageRunning") : t("adminAi.reportTriageAction")}
-          </span>
-        </Button>
-
-        {triageResult ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             disabled={disabled || isAnalyzing}
-            onClick={() => handleAnalyze(true)}
-            className="text-xs text-[var(--text-secondary)]"
+            onClick={() => handleAnalyze(false)}
+            className="border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[#0284C7] hover:border-[#7dd3fc] hover:bg-[#e0f2fe] hover:text-[#0369a1]"
           >
-            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>Phân tích mới</span>
+            {isAnalyzing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Bot className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>
+              {isAnalyzing ? t("adminAi.reportTriageRunning") : t("adminAi.reportTriageAction")}
+            </span>
           </Button>
-        ) : null}
+
+          {triageResult ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={disabled || isAnalyzing}
+              onClick={() => handleAnalyze(true)}
+              className="text-xs text-[var(--text-secondary)]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Phân tích mới</span>
+            </Button>
+          ) : null}
+        </div>
 
         {canBulkClose ? (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             <select
               aria-label="Trạng thái đóng hàng loạt"
               value={bulkStatus}
@@ -296,7 +298,7 @@ export function ReportAiTriagePanel({
               onChange={(event) =>
                 setBulkStatus(event.target.value as "resolved" | "dismissed")
               }
-              className="h-8 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none"
+              className="h-8 max-w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none"
             >
               <option value="resolved">{t("adminOps.reportStatuses.resolved")}</option>
               <option value="dismissed">{t("adminOps.reportStatuses.dismissed")}</option>
@@ -307,14 +309,14 @@ export function ReportAiTriagePanel({
               variant="outline"
               disabled={disabled || isBulkClosing}
               onClick={handleBulkClose}
-              className="border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[#EA580C] hover:border-[#fdba74] hover:bg-[#ffedd5] hover:text-[#c2410c]"
+              className="max-w-full border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[#EA580C] hover:border-[#fdba74] hover:bg-[#ffedd5] hover:text-[#c2410c]"
             >
               {isBulkClosing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
               ) : (
-                <Layers className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <Layers className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span>
+              <span className="truncate">
                 {t("adminAi.bulkCloseReportsAction", { count: clusterCount })}
               </span>
             </Button>
