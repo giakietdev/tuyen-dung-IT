@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`efd7785` — v2.9-B Admin Users Management, Superadmin RBAC & Zero-Polling Notification Bell, Option `A · A`) · **Production Live:** `main` (`36be5b0`, chuẩn bị cutover `v2.9-B`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.9-B Admin Users, `superadmin` RBAC & Zero-Polling Notification Bell (`Option A · A`, `0` DB migrations) đạt 4/4 CI Gates + Local Preview PASS — sẵn sàng cutover Production lên `https://vnitjobs.me`**
+- **Nhánh đang phát triển:** `v2` (`f8dd88e` — v2.9-B Admin Users Management, Superadmin RBAC & Zero-Polling Notification Bell, Option `A · A`) · **Production Live:** `main` (`50651e8`, **v2.9-B Admin Users, `superadmin` RBAC & Notification Bell LIVE**, deploy `dpl_Aaf3gN9L4er2LNDsvpDCesjUvSy5`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.9-B Admin Users, `superadmin` RBAC & Zero-Polling Notification Bell (`Option A · A`, `0` DB migrations) LIVE tại `https://vnitjobs.me`**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -386,7 +386,7 @@ Thiết kế lại 4 màn hình kiểm duyệt Admin (`/admin/organizations`, `/
 
 ---
 
-## v2.9-B Admin Users Management, `superadmin` RBAC & Zero-Polling Notification Bell (`v2` · Option `A · A` — `0` DB Migration) — `READY FOR CUTOVER`
+## v2.9-B Admin Users Management, `superadmin` RBAC & Zero-Polling Notification Bell (`v2` → `main` LIVE · Option `A · A` — `0` DB Migration) — `DONE (LIVE)`
 
 Triển khai qua `/swarm` 3 Wave không xung đột + bản vá CSS `<select>` bắt qua Local Preview (`5` atomic commits `c5720b6..efd7785` trên nhánh `v2`, `0` DB migrations, giữ nguyên `42/42` RLS & ngân sách `<= 4` truy vấn song song PM-011):
 
@@ -400,10 +400,13 @@ Triển khai qua `/swarm` 3 Wave không xung đột + bản vá CSS `<select>` b
   - `<NotificationBell />` gắn đồng bộ vào 3 shell (`CandidateShell`, `WorkspaceShell`, `AdminLayout` tuần tự sau `getAdminModerationSummary()`): SSR `unreadCount`, lazy fetch khi mở popover, `visibilitychange` throttle `60_000ms`, **0 `setInterval`**, đóng `Escape` & trả focus về nút chuông, responsive Mobile `390px` không tràn ngang.
 - **Fix-the-Class Native `<select>` (`efd7785`):** đổi `block` → `flex items-center` trên 3 hằng số `ADMIN_FILTER_SELECT_CLASS` / `SELECT_CLASS` (`admin-queue-primitives.tsx`, `job-form.tsx`, `company-settings-form.tsx`) sửa triệt để lỗi rớt mũi tên `▼` xuống mép dưới trên Chromium.
 
-### Bằng Chứng Nghiệm Thu Full Release Gate v2.9-B (`v2 @ efd7785`)
+### Bằng Chứng Nghiệm Thu Full Release Gate & Production LIVE v2.9-B (`v2 @ f8dd88e` → `main @ 50651e8`)
 - `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
 - `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
 - `pnpm test:ci` (`vitest run`): **PASS** (**69/69 test files · 521/521 tests**, `0` failed, `0` flakes — gồm 3 suite mới `v29b-admin-users-rbac.test.ts` test race `Promise.all` last-superadmin & thu hồi Redis + chặn re-login `403`, `v29b-notifications-api.test.ts` test IDOR/CSRF/XSS, `v29b-admin-users-and-notifications-ui.test.tsx`)
 - `pnpm build` (`next build`): **PASS** (`3.0s` compile, `12/12` static pages, `0` errors)
 - Bất biến schema: `0` DB migrations (`drizzle/`, `src/db/schema/` không đổi).
 - Local Browser Preview (`http://localhost:3000`, Superadmin 2FA trên Desktop `1440×900` & Mobile `390×844`): **PASS** `/admin`, `/admin/users` (bảng, Drawer chi tiết, nút `<select>` thẳng hàng sau `efd7785`), `/admin/skills`, `/candidate/applications`, `<NotificationBell />` (`0` polling trước khi click, lazy `GET /api/notifications?filter=all` `200`, `Escape` trả focus, Mobile popover `12px..363.2px <= 390px`), `0` console/hydration/HTTP 5xx errors, `0` horizontal overflow.
+- **Production Cutover LIVE (`main @ 50651e8`, `dpl_Aaf3gN9L4er2LNDsvpDCesjUvSy5`, `READY` trong `82s`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**13/13 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/companies`, `/contact` `200`, `/admin`, `/admin/users`, `/admin/skills`, `/candidate` `307` + `X-Robots-Tag: noindex, nofollow`, `GET /api/notifications` `401` + `Cache-Control: private, no-store`, `POST /api/notifications/read-all` (`evil.example` → `403` CSRF, same-origin unauth → `401`, đều `private, no-store`), `POST /api/ai/copilot` `200` (`ok: true`).
+  - Vercel Runtime Logs (`error`/`fatal` trên `dpl_Aaf3gN9L4er2LNDsvpDCesjUvSy5`): **`0` lỗi**.
