@@ -151,6 +151,8 @@ export async function listCandidateApplicationMessages(
     unreadCount,
     ...readOnlyState,
     isReadOnly: readOnlyState.isReadOnly || freeze.isFrozen,
+    readOnlyReason:
+      readOnlyState.readOnlyReason ?? (freeze.isFrozen ? "moderation_frozen" : null),
     isFrozenByModeration: freeze.isFrozen,
     moderationFreezeReasonCode: freeze.reasonCode,
     moderationFreezeMessage: freeze.message,
@@ -228,6 +230,9 @@ export async function listWorkspaceApplicationMessages(
     messages,
     unreadCount,
     ...readOnlyState,
+    isReadOnly: readOnlyState.isReadOnly || freeze.isFrozen,
+    readOnlyReason:
+      readOnlyState.readOnlyReason ?? (freeze.isFrozen ? "moderation_frozen" : null),
     isFrozenByModeration: freeze.isFrozen,
     moderationFreezeReasonCode: freeze.reasonCode,
     moderationFreezeMessage: freeze.message,

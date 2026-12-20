@@ -661,6 +661,7 @@
     "emptyState": "Chưa có tin nhắn nào. Bắt đầu trao đổi minh bạch ngay tại đây.",
     "readOnlyArchivedNotice": "Hồ sơ đã đóng quá 14 ngày. Hội thoại đã chuyển sang chế độ chỉ đọc để lưu trữ.",
     "readOnlyHiringManagerNotice": "Vai trò Hiring Manager chỉ được xem lịch sử trao đổi, không có quyền gửi tin nhắn tới ứng viên.",
+    "readOnlyModerationFrozenNotice": "Hội thoại đang tạm chuyển sang chế độ chỉ đọc do tin tuyển dụng hoặc doanh nghiệp đang được quản trị viên rà soát.",
     "realtimeLiveBadge": "Trực tuyến",
     "realtimePollingBadge": "Tự đồng bộ"
   },

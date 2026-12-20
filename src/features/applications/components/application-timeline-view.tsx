@@ -291,12 +291,16 @@ export function ApplicationTimelineView({
     if (!chatThread) {
       return undefined;
     }
-    if (!isFrozenByModeration || chatThread.isReadOnly) {
+    if (!isFrozenByModeration) {
+      return chatThread;
+    }
+    if (chatThread.isReadOnly && chatThread.readOnlyReason !== null) {
       return chatThread;
     }
     return {
       ...chatThread,
       isReadOnly: true,
+      readOnlyReason: chatThread.readOnlyReason ?? "moderation_frozen",
     };
   }, [chatThread, isFrozenByModeration]);
 

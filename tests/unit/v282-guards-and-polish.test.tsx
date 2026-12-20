@@ -17,8 +17,13 @@ import type {
   AdminAuditLogItem,
   AdminOrganizationListItem,
 } from "@/features/admin/queries";
+import { CandidateChatPanel } from "@/features/applications/components/candidate-chat-panel";
 import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import { extractTrustedClientIp } from "@/lib/request-ip";
+
+vi.mock("@/hooks/use-realtime-channel", () => ({
+  useRealtimeChannel: () => ({ connected: false, mode: "polling" }),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -368,5 +373,28 @@ describe("v2.8.2 P3-01 & P2-04 UI Polish Components", () => {
       "/admin/reviews?status=published&id=ffffffff-ffff-4fff-8fff-ffffffffffff"
     );
     expect(container.querySelector("svg.lucide-message-square-text")).not.toBeNull();
+  });
+
+  it("shows moderation soft-freeze read-only copy instead of 14-day archive copy in CandidateChatPanel", () => {
+    render(
+      <CandidateChatPanel
+        applicationId="11111111-1111-4111-8111-111111111111"
+        organizationName="TechViet Labs"
+        initialThread={{
+          applicationId: "11111111-1111-4111-8111-111111111111",
+          messages: [],
+          unreadCount: 0,
+          isReadOnly: true,
+          readOnlyReason: "moderation_frozen",
+          readOnlyAt: null,
+        }}
+      />
+    );
+
+    const banner = screen.getByTestId("chat-readonly-banner");
+    expect(banner).toHaveTextContent(
+      "Hội thoại đang tạm chuyển sang chế độ chỉ đọc do tin tuyển dụng hoặc doanh nghiệp đang được quản trị viên rà soát."
+    );
+    expect(banner).not.toHaveTextContent("quá 14 ngày");
   });
 });
