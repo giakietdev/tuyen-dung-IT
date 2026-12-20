@@ -6,14 +6,17 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  Bot,
   Briefcase,
   Building2,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   EyeOff,
   FileText,
   Info,
+  Loader2,
   MapPin,
   PauseCircle,
   RotateCcw,
@@ -42,7 +45,10 @@ import {
   rejectJobModerationAction,
   type AdminActionResult,
 } from "@/features/admin/actions";
+import { rescanJobScamAction } from "@/features/admin/ai-moderation-actions";
+import { AdminReasonAssistBar } from "@/features/admin/components/admin-reason-assist-bar";
 import type { AdminJobListItem, AdminJobScamSummary } from "@/features/admin/queries";
+import type { JdLintGrade } from "@/features/ai/jd-assistant";
 import type { JobStatusFilter } from "@/features/admin/schemas";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import type { JobStatus, ScreeningAnswerType } from "@/db/schema";
@@ -143,6 +149,18 @@ function getScamBadgeInfo(assessment: AdminJobScamSummary): {
   }
 }
 
+function getJdQualityBadgeVariant(grade: JdLintGrade): "sky" | "outline" | "warning" {
+  switch (grade) {
+    case "A":
+      return "sky";
+    case "B":
+      return "outline";
+    case "C":
+    case "D":
+      return "warning";
+  }
+}
+
 function buildJobsHref(params: {
   status: NonNullable<JobStatusFilter>;
   query?: string;
@@ -172,6 +190,10 @@ export function JobModerationList({
   const router = useRouter();
   const [searchInput, setSearchInput] = React.useState(query);
   const [busyJobId, setBusyJobId] = React.useState<string | null>(null);
+  const [rescanningJobId, setRescanningJobId] = React.useState<string | null>(null);
+  const [scamOverrideByJobId, setScamOverrideByJobId] = React.useState<
+    Record<string, AdminJobScamSummary>
+  >({});
   const [reasonDraft, setReasonDraft] = React.useState<JobReasonDraft | null>(null);
   const [feedbackByJob, setFeedbackByJob] = React.useState<Record<string, RowFeedback>>({});
   const [previewJob, setPreviewJob] = React.useState<AdminJobListItem | null>(null);
@@ -218,6 +240,39 @@ export function JobModerationList({
 
   function handleOpenReasonForm(jobId: string, mode: JobReasonMode) {
     setReasonDraft({ jobId, mode, value: "", error: null });
+  }
+
+  async function handleRescanJobAi(jobId: string) {
+    setRescanningJobId(jobId);
+    try {
+      const result = await rescanJobScamAction({ jobId });
+      if (!result.ok) {
+        setFeedbackByJob((prev) => ({
+          ...prev,
+          [jobId]: { type: "error", message: result.error },
+        }));
+        return;
+      }
+
+      setScamOverrideByJobId((prev) => ({
+        ...prev,
+        [jobId]: result.data,
+      }));
+      setPreviewJob((prev) =>
+        prev && prev.id === jobId ? { ...prev, scamAssessment: result.data } : prev
+      );
+      setFeedbackByJob((prev) => ({
+        ...prev,
+        [jobId]: {
+          type: "success",
+          message:
+            "Đã quét lại AI an toàn và cập nhật đánh giá rủi ro (không thay đổi trạng thái tin).",
+        },
+      }));
+      router.refresh();
+    } finally {
+      setRescanningJobId(null);
+    }
   }
 
   async function handleConfirmReason() {
@@ -374,9 +429,13 @@ export function JobModerationList({
               salaryMax: job.salaryMax,
               isNegotiable: job.isNegotiable,
             });
-            const scamBadge = job.scamAssessment ? getScamBadgeInfo(job.scamAssessment) : null;
+            const effectiveScamAssessment = scamOverrideByJobId[job.id] ?? job.scamAssessment;
+            const scamBadge = effectiveScamAssessment
+              ? getScamBadgeInfo(effectiveScamAssessment)
+              : null;
             const statusBadge = getJobVisibilityBadge(job);
             const isBusy = busyJobId === job.id;
+            const isRescanning = rescanningJobId === job.id;
             const activeReasonForm = reasonDraft?.jobId === job.id ? reasonDraft : null;
             const feedback = feedbackByJob[job.id];
 
@@ -446,20 +505,54 @@ export function JobModerationList({
                       </div>
 
                       {scamBadge ? (
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <div
+                          className="flex flex-wrap items-center gap-2 pt-0.5"
+                          aria-label="Đánh giá rủi ro lừa đảo"
+                        >
                           <Badge variant={scamBadge.variant}>
                             <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             <span>{scamBadge.label}</span>
                           </Badge>
-                          {job.scamAssessment?.deterministicOverride ? (
+                          {effectiveScamAssessment?.deterministicOverride ? (
                             <Badge variant="danger">
                               <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                               <span>{t("moderation.deterministicOverrideBadge")}</span>
                             </Badge>
                           ) : null}
-                          {job.scamAssessment?.matchedRules.length ? (
+                          {effectiveScamAssessment?.matchedRules.length ? (
                             <span className="text-[11px] text-[var(--status-danger-text)]">
-                              Quy tắc: <span className="font-mono">{job.scamAssessment.matchedRules.join(", ")}</span>
+                              Quy tắc:{" "}
+                              <span className="font-mono">
+                                {effectiveScamAssessment.matchedRules.join(", ")}
+                              </span>
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {job.jdQuality ? (
+                        <div
+                          className="flex flex-wrap items-center gap-2 pt-0.5"
+                          aria-label={t("adminAi.jdQualityReferenceLabel")}
+                        >
+                          <Badge
+                            variant={getJdQualityBadgeVariant(job.jdQuality.grade)}
+                            className="tabular-nums"
+                          >
+                            <ClipboardCheck
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {t("adminAi.jdQualityReferenceLabel")}: Hạng {job.jdQuality.grade} (
+                              {job.jdQuality.qualityScore}/100)
+                            </span>
+                          </Badge>
+                          {job.jdQuality.warnings.length > 0 ? (
+                            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                              {job.jdQuality.warnings.length} góp ý chất lượng JD (tách biệt với rủi
+                              ro lừa đảo)
                             </span>
                           ) : null}
                         </div>
@@ -471,10 +564,39 @@ export function JobModerationList({
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => setPreviewJob(job)}
+                        onClick={() =>
+                          setPreviewJob({
+                            ...job,
+                            scamAssessment: effectiveScamAssessment,
+                          })
+                        }
                       >
                         <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         <span>Xem toàn bộ JD</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isBusy || isRescanning}
+                        onClick={() => handleRescanJobAi(job.id)}
+                        className="border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[#0284C7] hover:border-[#7dd3fc] hover:bg-[#e0f2fe] hover:text-[#0369a1]"
+                      >
+                        {isRescanning ? (
+                          <Loader2
+                            className="h-4 w-4 animate-spin"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Bot className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                        <span>
+                          {isRescanning
+                            ? t("adminAi.rescanJobAiRunning")
+                            : t("adminAi.rescanJobAiAction")}
+                        </span>
                       </Button>
 
                       {job.status === "pending_moderation" || job.status === "rejected_moderation" ? (
@@ -543,7 +665,7 @@ export function JobModerationList({
                     </div>
                   </div>
 
-                  {job.moderationReason || (job.scamAssessment?.reasons.length ?? 0) > 0 ? (
+                  {job.moderationReason || (effectiveScamAssessment?.reasons.length ?? 0) > 0 ? (
                     <div className="flex flex-col gap-1 rounded-lg border border-[var(--status-warning)]/25 bg-[var(--status-warning-soft)] px-3 py-2 text-xs text-[var(--status-warning-text)]">
                       {job.moderationReason ? (
                         <p>
@@ -551,10 +673,10 @@ export function JobModerationList({
                           <span>{job.moderationReason}</span>
                         </p>
                       ) : null}
-                      {job.scamAssessment?.reasons.length ? (
+                      {effectiveScamAssessment?.reasons.length ? (
                         <p>
                           <span className="font-semibold">Phân tích an toàn: </span>
-                          <span>{job.scamAssessment.reasons.join(" · ")}</span>
+                          <span>{effectiveScamAssessment.reasons.join(" · ")}</span>
                         </p>
                       ) : null}
                     </div>
@@ -566,6 +688,19 @@ export function JobModerationList({
                         {t("moderation.reasonLabel")} (
                         {activeReasonForm.mode === "reject" ? "Từ chối tin" : "Tạm ẩn tin"})
                       </Label>
+                      <AdminReasonAssistBar
+                        targetType="job"
+                        targetId={job.id}
+                        decision={activeReasonForm.mode}
+                        disabled={isBusy}
+                        onInsertReason={(text) =>
+                          setReasonDraft({
+                            ...activeReasonForm,
+                            value: text,
+                            error: null,
+                          })
+                        }
+                      />
                       <Input
                         id={`job-reason-${job.id}`}
                         value={activeReasonForm.value}
@@ -729,6 +864,45 @@ export function JobModerationList({
                       </ul>
                     ) : null}
                   </div>
+                ) : null}
+
+                {previewJob.jdQuality ? (
+                  <section className="flex flex-col gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-3.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                        <ClipboardCheck
+                          className="h-4 w-4 shrink-0 text-[#0284C7]"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {t("adminAi.jdQualityReferenceLabel")}: Hạng {previewJob.jdQuality.grade}{" "}
+                          ({previewJob.jdQuality.qualityScore}/100)
+                        </span>
+                      </div>
+                      <Badge variant={getJdQualityBadgeVariant(previewJob.jdQuality.grade)}>
+                        Chỉ tham khảo · Không phải điểm lừa đảo
+                      </Badge>
+                    </div>
+                    {previewJob.jdQuality.warnings.length > 0 ? (
+                      <ul className="list-disc space-y-1.5 pl-4 text-[var(--text-secondary)]">
+                        {previewJob.jdQuality.warnings.map((warning) => (
+                          <li key={warning.code}>
+                            <span className="font-medium text-[var(--text-primary)]">
+                              {warning.message}
+                            </span>{" "}
+                            <span className="text-[var(--text-muted)]">
+                              ({warning.suggestion})
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[var(--text-muted)]">
+                        JD đạt đầy đủ tiêu chuẩn minh bạch thông tin cơ bản.
+                      </p>
+                    )}
+                  </section>
                 ) : null}
 
                 {(previewJob.skills?.length ?? 0) > 0 ? (

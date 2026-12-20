@@ -165,8 +165,25 @@ export const queryAuditLogsSchema = z.object({
 export const listReportsAdminFilterSchema = z.object({
   status: z.enum([...REPORT_FEEDBACK_STATUSES, "all"]).optional(),
   type: z.enum([...REPORT_FEEDBACK_TYPES, "all"]).optional(),
+  targetId: z.uuid("ID mục tiêu không hợp lệ.").optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const bulkUpdateReportsByTargetSchema = z.object({
+  targetType: z
+    .string()
+    .trim()
+    .min(1, "Loại mục tiêu không được để trống.")
+    .max(64, "Loại mục tiêu tối đa 64 ký tự."),
+  targetId: z.uuid("ID mục tiêu không hợp lệ."),
+  status: z.enum(["resolved", "dismissed"]),
+  resolutionNotePlain: z
+    .string()
+    .trim()
+    .max(2000, "Ghi chú xử lý tối đa 2.000 ký tự.")
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
 });
 
 export const updateReportStatusSchema = z.object({
@@ -202,5 +219,6 @@ export type MergeSkillsInput = z.input<typeof mergeSkillsSchema>;
 export type UpdateOrganizationQuotaInput = z.input<typeof updateOrganizationQuotaSchema>;
 export type QueryAuditLogsInput = z.input<typeof queryAuditLogsSchema>;
 export type ListReportsAdminFilterInput = z.input<typeof listReportsAdminFilterSchema>;
+export type BulkUpdateReportsByTargetInput = z.input<typeof bulkUpdateReportsByTargetSchema>;
 export type UpdateReportStatusInput = z.input<typeof updateReportStatusSchema>;
 export type SubmitContactFeedbackInput = z.input<typeof submitContactFeedbackSchema>;

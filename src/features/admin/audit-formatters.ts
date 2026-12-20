@@ -10,6 +10,11 @@ const AUDIT_ACTION_MAP: Record<string, AuditActionDisplay> = {
   "admin.job.restored": { label: "Khôi phục tin tuyển dụng", variant: "success" },
   "admin.job.hidden": { label: "Tạm ẩn tin tuyển dụng", variant: "warning" },
   "admin.job.rejected": { label: "Từ chối tin tuyển dụng", variant: "danger" },
+  "admin.job.ai_rescanned": { label: "Quét lại AI an toàn tin tuyển dụng", variant: "sky" },
+  "admin.job.restore_routed_moderation": {
+    label: "Chuyển tin khôi phục sang chờ duyệt",
+    variant: "warning",
+  },
   "admin.organization.approved": { label: "Phê duyệt doanh nghiệp", variant: "success" },
   "admin.organization.unbanned": { label: "Mở khóa doanh nghiệp", variant: "success" },
   "admin.organization.rejected": { label: "Từ chối doanh nghiệp", variant: "danger" },
@@ -18,6 +23,7 @@ const AUDIT_ACTION_MAP: Record<string, AuditActionDisplay> = {
   "admin.review.rejected": { label: "Từ chối đánh giá công ty", variant: "danger" },
   "admin.review.hidden": { label: "Tạm ẩn đánh giá công ty", variant: "warning" },
   "admin.review.restored": { label: "Khôi phục đánh giá công ty", variant: "success" },
+  "admin.review.ai_rescanned": { label: "Quét lại AI văn bản đánh giá", variant: "sky" },
   "review.employer_replied": { label: "Doanh nghiệp phản hồi đánh giá", variant: "sky" },
   "organization.quota_updated": { label: "Điều chỉnh hạn mức doanh nghiệp", variant: "warning" },
   "organization.update_profile": { label: "Cập nhật hồ sơ doanh nghiệp", variant: "warning" },
@@ -41,6 +47,10 @@ const AUDIT_ACTION_MAP: Record<string, AuditActionDisplay> = {
   "skill.merged": { label: "Gộp kỹ năng", variant: "warning" },
   "skill.deleted": { label: "Xóa kỹ năng", variant: "danger" },
   "report.status_updated": { label: "Cập nhật trạng thái báo cáo", variant: "warning" },
+  "report.bulk_status_updated": {
+    label: "Đóng hàng loạt báo cáo cùng mục tiêu",
+    variant: "warning",
+  },
   "user.account_deleted": { label: "Xóa tài khoản người dùng", variant: "danger" },
   ats_applicants_csv_exported: { label: "Xuất danh sách ứng viên (CSV)", variant: "sky" },
 };

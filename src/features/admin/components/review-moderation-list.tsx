@@ -15,7 +15,9 @@ import {
   EyeOff,
   Flag,
   Info,
+  Loader2,
   MessageSquareText,
+  RefreshCw,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
@@ -30,7 +32,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ReviewProofTier, ReviewStatus, ReviewTrack } from "@/db/schema";
-import { moderateReviewAction } from "@/features/admin/reviews-actions";
+import { AdminReasonAssistBar } from "@/features/admin/components/admin-reason-assist-bar";
+import {
+  moderateReviewAction,
+  rescanReviewAiAction,
+} from "@/features/admin/reviews-actions";
 import type {
   AdminReviewDecision,
   AdminReviewStatusFilter,
@@ -96,6 +102,7 @@ const RISK_FLAG_FILTERS: ReadonlyArray<{
   { value: "trigram_duplicate", label: "Trùng lặp nội dung" },
   { value: "burst_quarantine", label: "Đột biến bất thường" },
   { value: "legal_allegation", label: "Cáo buộc pháp lý" },
+  { value: "prompt_injection_suspected", label: "Nghi vấn Prompt Injection" },
 ];
 
 const RISK_FLAG_LABELS: Record<string, string> = {
@@ -111,6 +118,7 @@ const RISK_FLAG_LABELS: Record<string, string> = {
   doxxing_pii: "Nguy cơ lộ thông tin cá nhân",
   coordinated_spam: "Nghi vấn spam có tổ chức",
   gemini_pending_moderation: "AI đề nghị kiểm duyệt thủ công",
+  prompt_injection_suspected: "Nghi vấn thao túng AI (Prompt Injection)",
 };
 
 const MODERATION_CATEGORY_LABELS: Record<string, string> = {
@@ -252,10 +260,47 @@ export function ReviewModerationList({
 }: ReviewModerationListProps) {
   const router = useRouter();
   const [busyReviewId, setBusyReviewId] = React.useState<string | null>(null);
+  const [rescanningReviewId, setRescanningReviewId] = React.useState<string | null>(null);
+  const [rescanOverrides, setRescanOverrides] = React.useState<
+    Record<string, { riskFlags: string[]; moderationSummaryJson: Record<string, unknown> }>
+  >({});
   const [draft, setDraft] = React.useState<ActionDraft | null>(null);
   const [feedbackByReview, setFeedbackByReview] = React.useState<Record<string, RowFeedback>>({});
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  async function handleRescanAi(reviewId: string) {
+    setRescanningReviewId(reviewId);
+    try {
+      const result = await rescanReviewAiAction({ reviewId });
+      if (!result.ok) {
+        setFeedbackByReview((prev) => ({
+          ...prev,
+          [reviewId]: { type: "error", message: result.error },
+        }));
+        return;
+      }
+
+      setRescanOverrides((prev) => ({
+        ...prev,
+        [reviewId]: {
+          riskFlags: result.riskFlags,
+          moderationSummaryJson: result.moderationSummaryJson,
+        },
+      }));
+      setFeedbackByReview((prev) => ({
+        ...prev,
+        [reviewId]: {
+          type: "success",
+          message:
+            "Đã cập nhật phân tích AI văn bản. Toàn bộ cờ IP/burst/trigram và trạng thái xuất bản vẫn được giữ nguyên.",
+        },
+      }));
+      router.refresh();
+    } finally {
+      setRescanningReviewId(null);
+    }
+  }
 
   function openActionForm(reviewId: string, decision: AdminReviewDecision) {
     setDraft({
@@ -425,10 +470,22 @@ export function ReviewModerationList({
           {items.map((item) => {
             const statusInfo = STATUS_BADGES[item.status];
             const tierInfo = PROOF_TIER_BADGES[item.proofTier];
-            const modSummary = parseModerationSummary(item.moderationSummaryJson);
+            const rescanOverride = rescanOverrides[item.id];
+            const effectiveRiskFlags = rescanOverride?.riskFlags ?? item.riskFlags;
+            const modSummary = parseModerationSummary(
+              rescanOverride?.moderationSummaryJson ?? item.moderationSummaryJson
+            );
             const activeDraft = draft?.reviewId === item.id ? draft : null;
-            const isBusy = busyReviewId === item.id;
+            const isRescanning = rescanningReviewId === item.id;
+            const isBusy = busyReviewId === item.id || isRescanning;
             const feedback = feedbackByReview[item.id];
+            const canRescanAi =
+              item.status === "pending_moderation" ||
+              item.status === "published" ||
+              item.status === "hidden";
+            const hasAiUnavailableQuarantine = effectiveRiskFlags.includes(
+              "ai_unavailable_quarantine"
+            );
 
             const isTargeted = Boolean(targetId && item.id === targetId);
 
@@ -498,7 +555,9 @@ export function ReviewModerationList({
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {item.openReportsCount > 0 ? (
-                        <Link href="/admin/reports?status=open">
+                        <Link
+                          href={`/admin/reports?status=open&type=review_violation&targetId=${item.id}`}
+                        >
                           <Badge variant="danger" className="gap-1 tabular-nums">
                             <Flag className="h-3 w-3" aria-hidden="true" />
                             <span>{item.openReportsCount} báo cáo mở</span>
@@ -514,13 +573,13 @@ export function ReviewModerationList({
                     </div>
                   </div>
 
-                  {item.riskFlags.length > 0 ? (
+                  {effectiveRiskFlags.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-coral-text)]">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Cờ rủi ro:</span>
                       </span>
-                      {item.riskFlags.map((flag) => (
+                      {effectiveRiskFlags.map((flag) => (
                         <Badge key={flag} variant="warning" className="text-xs">
                           {formatRiskFlagLabel(flag)}
                         </Badge>
@@ -667,6 +726,41 @@ export function ReviewModerationList({
                     </span>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {canRescanAi ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={hasAiUnavailableQuarantine ? "default" : "outline"}
+                          disabled={isBusy}
+                          onClick={() => void handleRescanAi(item.id)}
+                          title="Quét lại AI văn bản (bảo toàn cờ IP/burst/trigram và trạng thái xuất bản)"
+                          className={
+                            hasAiUnavailableQuarantine
+                              ? "bg-[#0284C7] text-white hover:bg-[#0369a1]"
+                              : "border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[#0284C7] hover:border-[#7dd3fc] hover:bg-[#e0f2fe] hover:text-[#0369a1]"
+                          }
+                        >
+                          {isRescanning ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <RefreshCw
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>
+                            {isRescanning
+                              ? t("adminAi.rescanReviewAiRunning")
+                              : t("adminAi.rescanReviewAiAction")}
+                          </span>
+                        </Button>
+                      ) : null}
+
                       {item.status === "pending_moderation" ? (
                         <>
                           <Button
@@ -720,11 +814,36 @@ export function ReviewModerationList({
                     </div>
                   </div>
 
+                  {canRescanAi ? (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Lưu ý quét lại AI: chỉ phân tích lại văn bản bài đánh giá đơn lẻ — bảo toàn
+                      100% cờ IP/burst/trigram và không tự thay đổi trạng thái xuất bản.
+                    </p>
+                  ) : null}
+
                   {activeDraft ? (
                     <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)]/70 p-4">
                       <p className="text-sm font-semibold text-[var(--text-primary)]">
                         {DECISION_LABELS[activeDraft.decision].title}
                       </p>
+
+                      <AdminReasonAssistBar
+                        targetType="review"
+                        targetId={item.id}
+                        decision={activeDraft.decision}
+                        disabled={isBusy}
+                        onInsertReason={(text) =>
+                          setDraft((current) =>
+                            current && current.reviewId === item.id
+                              ? {
+                                  ...current,
+                                  reason: text,
+                                  error: null,
+                                }
+                              : current
+                          )
+                        }
+                      />
 
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor={`review-reason-${item.id}`}>

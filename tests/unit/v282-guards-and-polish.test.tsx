@@ -44,6 +44,7 @@ vi.mock("@/features/admin/actions", () => ({
 vi.mock("@/features/admin/ops-actions", () => ({
   updateOrganizationQuotaAction: vi.fn(),
   updateReportStatusAction: vi.fn(),
+  bulkUpdateReportsByTargetAction: vi.fn(),
 }));
 
 afterEach(() => {

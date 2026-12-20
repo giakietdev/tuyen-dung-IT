@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Flag } from "lucide-react";
+import { z } from "zod";
 import {
   ReportsTriageList,
   type ReportStatusFilter,
@@ -16,6 +17,7 @@ import {
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 export const metadata: Metadata = {
   title: `${t("adminOps.navReports")} | ${t("nav.admin")}`,
@@ -28,7 +30,7 @@ export const metadata: Metadata = {
 export default async function AdminReportsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ status?: string; type?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; type?: string; targetId?: string; page?: string }>;
 }>) {
   try {
     await requirePlatformAdmin({ allowRedirect: true });
@@ -43,9 +45,15 @@ export default async function AdminReportsPage({
   }
 
   const rawParams = await searchParams;
+  const parsedTargetId = rawParams.targetId
+    ? z.uuid().safeParse(rawParams.targetId.trim())
+    : null;
+  const activeTargetId = parsedTargetId?.success ? parsedTargetId.data : undefined;
+
   const parsed = listReportsAdminFilterSchema.safeParse({
     status: rawParams.status ?? "open",
     type: rawParams.type ?? "all",
+    targetId: activeTargetId,
     page: rawParams.page ?? 1,
     pageSize: 25,
   });
@@ -60,6 +68,7 @@ export default async function AdminReportsPage({
     listReportsForAdmin({
       status: activeStatus,
       type: activeType,
+      targetId: activeTargetId,
       page,
       pageSize: 25,
     }),
@@ -86,6 +95,7 @@ export default async function AdminReportsPage({
         items={reportsResult.items}
         activeStatus={activeStatus}
         activeType={activeType}
+        targetId={activeTargetId ?? null}
         openCount={openCount}
         total={reportsResult.total}
         page={reportsResult.page}

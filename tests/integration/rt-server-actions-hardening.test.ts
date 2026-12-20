@@ -379,7 +379,27 @@ describe("Red Team Remediation — Server Actions Hardening (P1-01 & P1-06)", ()
     if (allowedRes.ok) {
       createdReportIds.push(allowedRes.reportId);
     }
-    expect(checkRateLimitSpy).toHaveBeenCalledWith("api", "report-job:guest:198.51.100.88");
+    expect(checkRateLimitSpy).toHaveBeenCalledWith("job_report", "report-job:guest:198.51.100.88");
+
+    // Duplicate open report for the same job + reporterEmail MUST be rejected (Hardening #3)
+    const duplicateRes = (await (reportJobAction as UntypedServerAction)({
+      jobId: job.id,
+      type: "scam_job",
+      description: "Gửi lại báo cáo trùng lặp trong khi báo cáo trước vẫn đang mở.",
+      reporterEmail: `REPORTER-${TEST_RUN_ID}@EXAMPLE.COM`,
+    })) as { ok: boolean; error?: string };
+    expect(duplicateRes.ok).toBe(false);
+
+    // Non-job report types MUST be rejected by JOB_REPORT_TYPES enum lock (Hardening #3)
+    for (const forbiddenType of ["review_violation", "wrong_company_location", "abuse_message"]) {
+      const invalidTypeRes = (await (reportJobAction as UntypedServerAction)({
+        jobId: job.id,
+        type: forbiddenType,
+        description: "Thử tiêm phân loại báo cáo không thuộc JOB_REPORT_TYPES.",
+        reporterEmail: `enum-lock-${forbiddenType}-${TEST_RUN_ID}@example.com`,
+      })) as { ok: boolean; error?: string };
+      expect(invalidTypeRes.ok).toBe(false);
+    }
 
     // When rate limiter denies, spoofed skipRateLimit/clientKey args MUST NOT bypass it
     checkRateLimitSpy.mockResolvedValueOnce({

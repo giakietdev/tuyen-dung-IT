@@ -15,6 +15,7 @@ import {
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 export const metadata: Metadata = {
   title: `Duyệt Đánh giá Công ty | ${t("nav.admin")}`,
@@ -44,9 +45,13 @@ export default async function AdminReviewsPage({
   }
 
   const rawParams = await searchParams;
+  const rawId = rawParams.id?.trim() || "";
+  const targetId = UUID_REGEX.test(rawId) ? rawId : null;
+
   const parsedFilter = listReviewsAdminFilterSchema.safeParse({
     status: rawParams.status,
     flag: rawParams.flag,
+    targetId: targetId ?? undefined,
     page: rawParams.page,
     pageSize: 25,
   });
@@ -56,36 +61,22 @@ export default async function AdminReviewsPage({
     : {
         status: "pending_moderation" as const,
         flag: undefined,
+        targetId: targetId ?? undefined,
         page: 1,
         pageSize: 25,
       };
 
-  const rawId = rawParams.id?.trim() || "";
-  const targetId = UUID_REGEX.test(rawId) ? rawId : null;
-
   const [reviewsResult, summary] = await Promise.all([
-    listReviewsForAdmin(activeFilter),
+    listReviewsForAdmin({
+      ...activeFilter,
+      targetId: targetId ?? undefined,
+    }),
     getAdminModerationSummary(),
   ]);
 
-  let displayedItems = reviewsResult.items;
-  let displayedTotal = reviewsResult.total;
-  let displayedPage = reviewsResult.page;
-
-  if (targetId) {
-    let matched = reviewsResult.items.find((item) => item.id === targetId);
-    if (!matched) {
-      const allFallback = await listReviewsForAdmin({
-        status: "all",
-        page: 1,
-        pageSize: 100,
-      });
-      matched = allFallback.items.find((item) => item.id === targetId);
-    }
-    displayedItems = matched ? [matched] : [];
-    displayedTotal = displayedItems.length;
-    displayedPage = 1;
-  }
+  const displayedItems = reviewsResult.items;
+  const displayedTotal = reviewsResult.total;
+  const displayedPage = reviewsResult.page;
 
   return (
     <div className="flex flex-col gap-6">

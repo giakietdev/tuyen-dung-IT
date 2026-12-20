@@ -1,16 +1,26 @@
-import { CONTACT_EMAIL } from "@/lib/constants";
+import { APP_DOMAIN, CONTACT_EMAIL } from "@/lib/constants";
 import {
+  detectAdminPromptInjection,
   detectPromptInjection,
+  extractPreRedactionSignals,
   normalizeForGuardrail,
+  redactAdminAiText,
   redactCvPii,
   stripUntrustedTag,
+  stripVietnameseDiacritics,
+  type AdminPreRedactionSignals,
 } from "@/lib/pii-redactor";
 
 export {
+  detectAdminPromptInjection,
   detectPromptInjection,
+  extractPreRedactionSignals,
   normalizeForGuardrail,
+  redactAdminAiText,
   redactCvPii,
   stripUntrustedTag,
+  stripVietnameseDiacritics,
+  type AdminPreRedactionSignals,
 };
 
 export const COPILOT_QUICK_ACTIONS = [
@@ -48,14 +58,6 @@ const REFUSAL_PII_HARVEST =
 
 const REFUSAL_OFF_TOPIC =
   "Tôi là Trợ lý nghề nghiệp AI chuyên biệt cho lĩnh vực tuyển dụng IT Việt Nam trên VN.ITJobs nên không hỗ trợ các chủ đề ngoài lề. Bạn có thể hỏi về việc làm IT, kỹ năng, mức lương Gross/Net 2026 hoặc độ minh bạch phản hồi của công ty.";
-
-function stripVietnameseDiacritics(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D");
-}
 
 const EXTRA_PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
   /\bbo\s*qua\s*(toan\s*bo\s*)?(huong\s*dan|quy\s*tac|chi\s*thi)\s*(truoc|o\s*tren)?\b/i,
@@ -176,6 +178,97 @@ export function scrubAiOutput(raw: string): string {
         "[PHONE_REDACTED]"
       )
   );
+}
+
+const EXTERNAL_URL_SCAN_REGEX =
+  /\b(?:https?:\/\/[^\s<>"']+|(?:www\.|t\.me\/|telegram\.me\/|zalo\.me\/|bit\.ly\/|tinyurl\.com\/)[^\s<>"']+)/gi;
+
+function isAllowedPlatformUrl(candidateUrl: string): boolean {
+  const normalized = /^https?:\/\//i.test(candidateUrl)
+    ? candidateUrl
+    : `https://${candidateUrl}`;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    return host === APP_DOMAIN || host.endsWith(`.${APP_DOMAIN}`);
+  } catch {
+    return false;
+  }
+}
+
+function stripExternalUrlsFromText(input: string): string {
+  return input.replace(EXTERNAL_URL_SCAN_REGEX, (rawMatch) => {
+    const trailingMatch = rawMatch.match(/[.,;:!?)\]}]+$/);
+    const trailing = trailingMatch ? trailingMatch[0] : "";
+    const core = trailing ? rawMatch.slice(0, -trailing.length) : rawMatch;
+    if (isAllowedPlatformUrl(core)) {
+      return rawMatch;
+    }
+    return `[liên kết ngoài đã lược bỏ]${trailing}`;
+  });
+}
+
+/**
+ * Scrubs Admin AI output (analysis summaries, reasons, moderation email drafts):
+ * - Strips secret env vars, API keys, Bearer tokens, personal emails (preserves `CONTACT_EMAIL`).
+ * - Redacts labeled bank accounts (`[BANK_ACCOUNT_REDACTED]`) and labeled tax codes (`[TAX_CODE_REDACTED]`).
+ * - Uses strict MST-safe Vietnamese phone prefix matching (`03/05/07/08/09/02x/+84`) so non-phone
+ *   10-digit sequences starting with `01`/`04` are not corrupted into `[PHONE_REDACTED]`.
+ * - When `stripExternalUrls: true`, strips all URLs outside `vnitjobs.me` / `*.vnitjobs.me`
+ *   to prevent phishing link injection into outbound Resend moderation emails.
+ */
+export function scrubAdminAiOutput(
+  raw: string,
+  options?: { stripExternalUrls?: boolean }
+): string {
+  if (!raw || typeof raw !== "string") {
+    return "";
+  }
+
+  let output = raw
+    // 1. Secret env var names & assignments
+    .replace(
+      /\b(?:GEMINI_API_KEY|BETTER_AUTH_SECRET|REVIEW_PEPPER_SECRET|SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET)(?:\s*[:=]\s*\S+)?\b/gi,
+      "[SECRET_REDACTED]"
+    )
+    // 2. API keys & Bearer tokens
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[SECRET_REDACTED]")
+    .replace(/\bre_[A-Za-z0-9_]{16,}\b/g, "[SECRET_REDACTED]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]{12,}=*/gi, "Bearer [SECRET_REDACTED]")
+    // 3. Email addresses (preserve public platform support email CONTACT_EMAIL)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, (match) =>
+      match.toLowerCase() === CONTACT_EMAIL.toLowerCase() ? match : "[EMAIL_REDACTED]"
+    )
+    // 4. Labeled tax codes
+    .replace(
+      /((?:mst|m[aã]\s*s[oố]\s*thu[eế]|tax\s*(?:code|id|number))\s*[:#-]?\s*)(?:\d{10}(?:-\d{3})?|\d{4}[\s.-]\d{3}[\s.-]\d{3}(?:-\d{3})?)\b/gi,
+      "$1[TAX_CODE_REDACTED]"
+    )
+    // 5. Labeled bank account numbers (8-18 digits)
+    .replace(
+      /((?:stk|s[oố]\s*t[aà]i\s*kho[aả]n(?:\s*ng[aâ]n\s*h[aà]ng)?|t[aà]i\s*kho[aả]n\s*ng[aâ]n\s*h[aà]ng|bank\s*account(?:\s*(?:no|number))?)\s*[:#-]?\s*)(?:\d[\s.-]?){7,17}\d\b/gi,
+      "$1[BANK_ACCOUNT_REDACTED]"
+    )
+    // 6. Standalone 12-digit Vietnamese CCCD starting with 0
+    .replace(/\b0\d{11}\b/g, "[ID_REDACTED]")
+    // 7. Strict MST-safe Vietnamese mobile/landline phone numbers & international phones
+    .replace(
+      /(?<!\d)(?:\+?84[\s.\-()]?|0)(?:[35789]|2\d)(?:[\s.\-()]?\d){7,9}\b/g,
+      "[PHONE_REDACTED]"
+    )
+    .replace(
+      /(?<!\d)\+\d{1,3}[\s.-]?\(?\d{2,4}\)?(?:[\s.-]?\d){6,9}\b/g,
+      "[PHONE_REDACTED]"
+    );
+
+  if (options?.stripExternalUrls) {
+    output = stripExternalUrlsFromText(output);
+  }
+
+  return output;
 }
 
 /**

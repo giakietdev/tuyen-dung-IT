@@ -85,6 +85,7 @@ vi.mock("@/features/admin/ops-actions", () => ({
   mergeSkillsAction: (...args: unknown[]) => mockMergeSkills(...args),
   updateOrganizationQuotaAction: vi.fn(),
   updateReportStatusAction: vi.fn(),
+  bulkUpdateReportsByTargetAction: vi.fn(),
 }));
 
 afterEach(() => {
