@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`424cfca` — v2.9-UI Admin Compact Queue Tables & Side Drawers, Option A) · **Production Live:** `main` (`36be5b0`, **v2.9-UI Admin Compact Queue & Side Drawers LIVE**, deploy `dpl_FbeDzefXQpoYe12Q3huZzH5VforY`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.9-UI Admin Compact Queue & Side Drawers (`Option A`) LIVE tại `https://vnitjobs.me` (`0` DB migrations, sẵn sàng cho `v2.9-B`: `/admin/users` + `superadmin` RBAC + Notification Bell)**
+- **Nhánh đang phát triển:** `v2` (`efd7785` — v2.9-B Admin Users Management, Superadmin RBAC & Zero-Polling Notification Bell, Option `A · A`) · **Production Live:** `main` (`36be5b0`, chuẩn bị cutover `v2.9-B`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.9-B Admin Users, `superadmin` RBAC & Zero-Polling Notification Bell (`Option A · A`, `0` DB migrations) đạt 4/4 CI Gates + Local Preview PASS — sẵn sàng cutover Production lên `https://vnitjobs.me`**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -383,3 +383,27 @@ Thiết kế lại 4 màn hình kiểm duyệt Admin (`/admin/organizations`, `/
 - **Production Cutover LIVE (`main @ 36be5b0`, `dpl_FbeDzefXQpoYe12Q3huZzH5VforY`, `READY` trong `86s`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
   - Live Smoke `https://vnitjobs.me` (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/companies`, `/contact` `200`, 5 route `/admin{,/organizations,/jobs,/reviews,/reports}` `307` → `/auth/sign-in` + `X-Robots-Tag: noindex, nofollow`, `POST /api/ai/copilot` `200` (`4.45s`, `ok: true`, `in_domain`, trả việc làm React thật).
   - Vercel Runtime Logs (`error`/`fatal` trên `dpl_FbeDzefXQpoYe12Q3huZzH5VforY`): **`0` lỗi**.
+
+---
+
+## v2.9-B Admin Users Management, `superadmin` RBAC & Zero-Polling Notification Bell (`v2` · Option `A · A` — `0` DB Migration) — `READY FOR CUTOVER`
+
+Triển khai qua `/swarm` 3 Wave không xung đột + bản vá CSS `<select>` bắt qua Local Preview (`5` atomic commits `c5720b6..efd7785` trên nhánh `v2`, `0` DB migrations, giữ nguyên `42/42` RLS & ngân sách `<= 4` truy vấn song song PM-011):
+
+- **Nền tảng Bảo mật Phiên & Phân quyền `superadmin` (`c5720b6`, `302f70c`):**
+  - `src/features/auth/guards.ts`: thêm `requireSuperAdmin()` (bắt buộc `platformRole === "superadmin"` + `twoFactorEnabled === true`).
+  - `src/lib/auth.ts`: thêm `clearUserSessionRevocationStamp()` và `databaseHooks.session.create.before` chặn đăng nhập mới trên cả Email/Password, OTP, 2FA và Google OAuth với tài khoản `bannedAt !== null || deletedAt !== null` (`403 ACCOUNT_SUSPENDED` / `ACCOUNT_INACTIVE`) trước khi tạo phiên Redis.
+  - `/admin/users`: bảng quản lý người dùng gọn 5 cột (Desktop) / thẻ (Mobile) + `UserDetailDrawer` (`layout="fixed-chrome"`), khóa chống tự thao tác (`400`), khóa `admin` không được khóa/đổi quyền `admin`/`superadmin` (`403`), bảo vệ **Last Active Superadmin** (`409`) bằng khóa đơn `ORDER BY id ASC FOR UPDATE` (tuần tự PM-011), thu hồi phiên tức thì (`await revokeUserSecondarySessions`), gửi email thông báo & ghi `audit_logs`.
+  - `/admin/skills`: khóa 2 thao tác SEO phá hủy (`deleteSkillAction`, `mergeSkillsAction`) chỉ dành cho `superadmin`, vẫn mở tạo/sửa kỹ năng cho `admin` thường.
+- **Zero-Polling Notification Bell (`971c8c4` — Option `Q1 = A`):**
+  - API `GET /api/notifications`, `POST /api/notifications/[id]/read`, `POST /api/notifications/read-all`: `requireSession()`, rate-limit `notifications_api`, khóa IDOR `WHERE id = $1 AND user_id = $2`, CSRF `isOriginAllowed` cho mutation, `Cache-Control: private, no-store`, keyset pagination & `sanitizeNotificationActionUrl` chống open-redirect/XSS.
+  - `<NotificationBell />` gắn đồng bộ vào 3 shell (`CandidateShell`, `WorkspaceShell`, `AdminLayout` tuần tự sau `getAdminModerationSummary()`): SSR `unreadCount`, lazy fetch khi mở popover, `visibilitychange` throttle `60_000ms`, **0 `setInterval`**, đóng `Escape` & trả focus về nút chuông, responsive Mobile `390px` không tràn ngang.
+- **Fix-the-Class Native `<select>` (`efd7785`):** đổi `block` → `flex items-center` trên 3 hằng số `ADMIN_FILTER_SELECT_CLASS` / `SELECT_CLASS` (`admin-queue-primitives.tsx`, `job-form.tsx`, `company-settings-form.tsx`) sửa triệt để lỗi rớt mũi tên `▼` xuống mép dưới trên Chromium.
+
+### Bằng Chứng Nghiệm Thu Full Release Gate v2.9-B (`v2 @ efd7785`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
+- `pnpm test:ci` (`vitest run`): **PASS** (**69/69 test files · 521/521 tests**, `0` failed, `0` flakes — gồm 3 suite mới `v29b-admin-users-rbac.test.ts` test race `Promise.all` last-superadmin & thu hồi Redis + chặn re-login `403`, `v29b-notifications-api.test.ts` test IDOR/CSRF/XSS, `v29b-admin-users-and-notifications-ui.test.tsx`)
+- `pnpm build` (`next build`): **PASS** (`3.0s` compile, `12/12` static pages, `0` errors)
+- Bất biến schema: `0` DB migrations (`drizzle/`, `src/db/schema/` không đổi).
+- Local Browser Preview (`http://localhost:3000`, Superadmin 2FA trên Desktop `1440×900` & Mobile `390×844`): **PASS** `/admin`, `/admin/users` (bảng, Drawer chi tiết, nút `<select>` thẳng hàng sau `efd7785`), `/admin/skills`, `/candidate/applications`, `<NotificationBell />` (`0` polling trước khi click, lazy `GET /api/notifications?filter=all` `200`, `Escape` trả focus, Mobile popover `12px..363.2px <= 390px`), `0` console/hydration/HTTP 5xx errors, `0` horizontal overflow.
