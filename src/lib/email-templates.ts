@@ -933,3 +933,286 @@ export function renderAccountDeletedEmail(params: {
     text,
   };
 }
+
+function resolveAbsoluteEmailActionUrl(rawUrl: string): string {
+  const cleanUrl = sanitizeEmailUrl(rawUrl);
+  if (cleanUrl.startsWith("/")) {
+    return `https://${APP_DOMAIN}${cleanUrl}`;
+  }
+  return cleanUrl;
+}
+
+export type OrgModerationEmailDecision = "approved" | "rejected" | "suspended" | "unbanned";
+
+export interface RenderOrgModerationEmailParams {
+  recipientName?: string | null;
+  orgName: string;
+  decision: OrgModerationEmailDecision;
+  /**
+   * Public-facing reason (`rejected` / `suspended`) or safe status summary (`unbanned`).
+   * Intentionally ignored for `"approved"` so internal Admin notes never leak to employers.
+   */
+  reasonOrSummary?: string | null;
+  actionUrl: string;
+  reactivatedCount?: number;
+}
+
+export function renderOrgModerationEmail(params: RenderOrgModerationEmailParams): RenderedEmail {
+  const safeOrgName = escapeHtml(params.orgName);
+  const greetingName = params.recipientName?.trim() || null;
+  const greetingHtml = greetingName ? `Xin chào <strong>${escapeHtml(greetingName)}</strong>, ` : "";
+  const greetingText = greetingName ? `Xin chào ${greetingName},\n` : "";
+  const cleanUrl = resolveAbsoluteEmailActionUrl(params.actionUrl);
+  const safeActionUrl = escapeHtml(cleanUrl);
+  const reactivatedCount =
+    typeof params.reactivatedCount === "number" && params.reactivatedCount > 0
+      ? Math.floor(params.reactivatedCount)
+      : 0;
+
+  // Never include internal Admin note on "approved".
+  const trimmedReasonOrSummary =
+    params.decision === "approved" ? null : params.reasonOrSummary?.trim() || null;
+
+  let subject: string;
+  let heading: string;
+  let headingColor: string;
+  let introHtml: string;
+  let introText: string;
+  let detailHtml = "";
+  let detailTextLines: string[] = [];
+  let ctaLabel: string;
+  let ctaBg: string;
+
+  switch (params.decision) {
+    case "approved": {
+      subject = `[VN.ITJobs] Doanh nghiệp ${params.orgName} đã được phê duyệt xác thực`;
+      heading = "Hồ sơ doanh nghiệp đã được phê duyệt";
+      headingColor = "#059669";
+      introHtml = `${greetingHtml}hồ sơ doanh nghiệp <strong>${safeOrgName}</strong> trên <strong>VN.ITJobs</strong> đã được quản trị viên phê duyệt xác thực.`;
+      introText = `${greetingText}Hồ sơ doanh nghiệp ${params.orgName} trên VN.ITJobs đã được quản trị viên phê duyệt xác thực.`;
+      if (reactivatedCount > 0) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:13px;line-height:1.6;color:#065f46;">
+          Đã tự động khôi phục hiển thị <strong>${reactivatedCount} tin tuyển dụng</strong> đủ điều kiện theo hạn mức hiện tại.
+        </div>`;
+        detailTextLines = [
+          `Đã tự động khôi phục hiển thị ${reactivatedCount} tin tuyển dụng đủ điều kiện theo hạn mức hiện tại.`,
+        ];
+      }
+      ctaLabel = "Mở Workspace doanh nghiệp";
+      ctaBg = "#059669";
+      break;
+    }
+    case "rejected": {
+      subject = `[VN.ITJobs] Hồ sơ doanh nghiệp ${params.orgName} cần bổ sung thông tin`;
+      heading = "Yêu cầu xác thực doanh nghiệp chưa được phê duyệt";
+      headingColor = "#dc2626";
+      introHtml = `${greetingHtml}hồ sơ xác thực doanh nghiệp <strong>${safeOrgName}</strong> trên <strong>VN.ITJobs</strong> tạm thời chưa được phê duyệt. Bạn vui lòng rà soát thông tin theo góp ý bên dưới và gửi xét duyệt lại.`;
+      introText = `${greetingText}Hồ sơ xác thực doanh nghiệp ${params.orgName} tạm thời chưa được phê duyệt. Vui lòng rà soát thông tin và gửi xét duyệt lại.`;
+      if (trimmedReasonOrSummary) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
+          <strong>Lý do từ chối:</strong><br />${escapeMultilinePlainText(trimmedReasonOrSummary)}
+        </div>`;
+        detailTextLines = [`Lý do từ chối: ${trimmedReasonOrSummary}`];
+      }
+      ctaLabel = "Cập nhật hồ sơ doanh nghiệp";
+      ctaBg = "#1d4ed8";
+      break;
+    }
+    case "suspended": {
+      subject = `[VN.ITJobs] Workspace ${params.orgName} đã bị tạm khóa`;
+      heading = "Workspace doanh nghiệp đã bị tạm khóa";
+      headingColor = "#dc2626";
+      introHtml = `${greetingHtml}workspace doanh nghiệp <strong>${safeOrgName}</strong> trên <strong>VN.ITJobs</strong> hiện đã bị quản trị viên tạm khóa. Toàn bộ tin tuyển dụng đang hiển thị đã được tạm dừng và các tương tác đơn ứng tuyển liên quan đang tạm đóng băng cho tới khi có quyết định mở khóa.`;
+      introText = `${greetingText}Workspace doanh nghiệp ${params.orgName} hiện đã bị quản trị viên tạm khóa. Toàn bộ tin tuyển dụng đang hiển thị đã được tạm dừng và các tương tác đơn ứng tuyển liên quan đang tạm đóng băng.`;
+      if (trimmedReasonOrSummary) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
+          <strong>Lý do tạm khóa:</strong><br />${escapeMultilinePlainText(trimmedReasonOrSummary)}
+        </div>`;
+        detailTextLines = [`Lý do tạm khóa: ${trimmedReasonOrSummary}`];
+      }
+      ctaLabel = "Xem trạng thái Workspace";
+      ctaBg = "#1d4ed8";
+      break;
+    }
+    case "unbanned": {
+      subject = `[VN.ITJobs] Workspace ${params.orgName} đã được mở khóa`;
+      heading = "Workspace doanh nghiệp đã được mở khóa";
+      headingColor = "#059669";
+      introHtml = `${greetingHtml}workspace doanh nghiệp <strong>${safeOrgName}</strong> trên <strong>VN.ITJobs</strong> đã được quản trị viên mở khóa.`;
+      introText = `${greetingText}Workspace doanh nghiệp ${params.orgName} trên VN.ITJobs đã được quản trị viên mở khóa.`;
+      const summaryPartsHtml: string[] = [];
+      if (trimmedReasonOrSummary) {
+        summaryPartsHtml.push(`<div>${escapeMultilinePlainText(trimmedReasonOrSummary)}</div>`);
+        detailTextLines.push(trimmedReasonOrSummary);
+      }
+      if (reactivatedCount > 0) {
+        summaryPartsHtml.push(
+          `<div style="margin-top:${trimmedReasonOrSummary ? "6px" : "0"};">Đã khôi phục hiển thị <strong>${reactivatedCount} tin tuyển dụng</strong> đủ điều kiện theo hạn mức hiện tại.</div>`
+        );
+        detailTextLines.push(
+          `Đã khôi phục hiển thị ${reactivatedCount} tin tuyển dụng đủ điều kiện theo hạn mức hiện tại.`
+        );
+      }
+      if (summaryPartsHtml.length > 0) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:13px;line-height:1.6;color:#065f46;">
+          ${summaryPartsHtml.join("")}
+        </div>`;
+      }
+      ctaLabel = "Mở Workspace doanh nghiệp";
+      ctaBg = "#059669";
+      break;
+    }
+  }
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:${headingColor};">${heading}</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      ${introHtml}
+    </p>
+    ${detailHtml}
+    <p style="margin:20px 0;">
+      <a href="${safeActionUrl}" style="display:inline-block;padding:12px 20px;background-color:${ctaBg};color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        ${ctaLabel}
+      </a>
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">
+      Hoặc mở liên kết: ${safeActionUrl}
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    introText,
+    ...detailTextLines,
+    `${ctaLabel}: ${cleanUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export type JobModerationEmailDecision = "approved" | "rejected" | "hidden" | "restored";
+
+export interface RenderJobModerationEmailParams {
+  recipientName?: string | null;
+  orgName: string;
+  jobTitle: string;
+  decision: JobModerationEmailDecision;
+  /**
+   * Public-facing reason for `"rejected"` or `"hidden"`.
+   * Intentionally ignored for `"approved"` and `"restored"` so internal Admin notes never leak.
+   */
+  reason?: string | null;
+  actionUrl: string;
+}
+
+export function renderJobModerationEmail(params: RenderJobModerationEmailParams): RenderedEmail {
+  const safeOrgName = escapeHtml(params.orgName);
+  const safeJobTitle = escapeHtml(params.jobTitle);
+  const greetingName = params.recipientName?.trim() || null;
+  const greetingHtml = greetingName ? `Xin chào <strong>${escapeHtml(greetingName)}</strong>, ` : "";
+  const greetingText = greetingName ? `Xin chào ${greetingName},\n` : "";
+  const cleanUrl = resolveAbsoluteEmailActionUrl(params.actionUrl);
+  const safeActionUrl = escapeHtml(cleanUrl);
+
+  // Never include internal Admin note on "approved" or "restored".
+  const trimmedReason =
+    params.decision === "approved" || params.decision === "restored"
+      ? null
+      : params.reason?.trim() || null;
+
+  let subject: string;
+  let heading: string;
+  let headingColor: string;
+  let introHtml: string;
+  let introText: string;
+  let detailHtml = "";
+  let detailTextLines: string[] = [];
+  let ctaLabel: string;
+  let ctaBg: string;
+
+  switch (params.decision) {
+    case "approved": {
+      subject = `[VN.ITJobs] Tin tuyển dụng đã được duyệt: ${params.jobTitle}`;
+      heading = "Tin tuyển dụng đã được phê duyệt";
+      headingColor = "#059669";
+      introHtml = `${greetingHtml}tin tuyển dụng <strong>${safeJobTitle}</strong> của <strong>${safeOrgName}</strong> đã vượt qua kiểm duyệt và đang hiển thị công khai trên <strong>VN.ITJobs</strong>.`;
+      introText = `${greetingText}Tin tuyển dụng "${params.jobTitle}" của ${params.orgName} đã vượt qua kiểm duyệt và đang hiển thị công khai trên VN.ITJobs.`;
+      ctaLabel = "Xem tin trong Workspace";
+      ctaBg = "#059669";
+      break;
+    }
+    case "rejected": {
+      subject = `[VN.ITJobs] Tin tuyển dụng chưa đạt kiểm duyệt: ${params.jobTitle}`;
+      heading = "Tin tuyển dụng bị từ chối kiểm duyệt";
+      headingColor = "#dc2626";
+      introHtml = `${greetingHtml}tin tuyển dụng <strong>${safeJobTitle}</strong> của <strong>${safeOrgName}</strong> chưa đạt tiêu chuẩn kiểm duyệt trên <strong>VN.ITJobs</strong>. Bạn có thể chỉnh sửa nội dung theo lý do bên dưới và gửi duyệt lại.`;
+      introText = `${greetingText}Tin tuyển dụng "${params.jobTitle}" của ${params.orgName} chưa đạt tiêu chuẩn kiểm duyệt. Bạn có thể chỉnh sửa nội dung và gửi duyệt lại.`;
+      if (trimmedReason) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
+          <strong>Lý do từ chối:</strong><br />${escapeMultilinePlainText(trimmedReason)}
+        </div>`;
+        detailTextLines = [`Lý do từ chối: ${trimmedReason}`];
+      }
+      ctaLabel = "Chỉnh sửa & gửi duyệt lại";
+      ctaBg = "#1d4ed8";
+      break;
+    }
+    case "hidden": {
+      subject = `[VN.ITJobs] Tin tuyển dụng đã bị tạm ẩn: ${params.jobTitle}`;
+      heading = "Tin tuyển dụng đã bị quản trị viên tạm ẩn";
+      headingColor = "#d97706";
+      introHtml = `${greetingHtml}tin tuyển dụng <strong>${safeJobTitle}</strong> của <strong>${safeOrgName}</strong> đã bị quản trị viên tạm ẩn khỏi danh sách công khai và tạm đóng băng các thao tác tương tác của ứng viên. Bạn có thể chỉnh sửa nội dung để khắc phục và bấm <strong>Gửi kiểm duyệt lại</strong>.`;
+      introText = `${greetingText}Tin tuyển dụng "${params.jobTitle}" của ${params.orgName} đã bị quản trị viên tạm ẩn. Bạn có thể chỉnh sửa nội dung và bấm "Gửi kiểm duyệt lại".`;
+      if (trimmedReason) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;line-height:1.6;color:#92400e;">
+          <strong>Lý do tạm ẩn:</strong><br />${escapeMultilinePlainText(trimmedReason)}
+        </div>`;
+        detailTextLines = [`Lý do tạm ẩn: ${trimmedReason}`];
+      }
+      ctaLabel = "Kiểm tra & khắc phục tin";
+      ctaBg = "#1d4ed8";
+      break;
+    }
+    case "restored": {
+      subject = `[VN.ITJobs] Tin tuyển dụng đã được khôi phục: ${params.jobTitle}`;
+      heading = "Tin tuyển dụng đã hiển thị trở lại";
+      headingColor = "#059669";
+      introHtml = `${greetingHtml}tin tuyển dụng <strong>${safeJobTitle}</strong> của <strong>${safeOrgName}</strong> đã được quản trị viên khôi phục và hiển thị công khai trở lại trên <strong>VN.ITJobs</strong>.`;
+      introText = `${greetingText}Tin tuyển dụng "${params.jobTitle}" của ${params.orgName} đã được quản trị viên khôi phục và hiển thị công khai trở lại trên VN.ITJobs.`;
+      ctaLabel = "Quản lý tin tuyển dụng";
+      ctaBg = "#059669";
+      break;
+    }
+  }
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:${headingColor};">${heading}</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      ${introHtml}
+    </p>
+    ${detailHtml}
+    <p style="margin:20px 0;">
+      <a href="${safeActionUrl}" style="display:inline-block;padding:12px 20px;background-color:${ctaBg};color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        ${ctaLabel}
+      </a>
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">
+      Hoặc mở liên kết: ${safeActionUrl}
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    introText,
+    ...detailTextLines,
+    `${ctaLabel}: ${cleanUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
