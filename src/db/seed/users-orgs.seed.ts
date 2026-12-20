@@ -383,7 +383,8 @@ export async function encryptSeedTwoFactorPayload(secretKey: string): Promise<{
   const [encryptedSecret, encryptedBackupCodes] = await Promise.all([
     symmetricEncrypt({
       key: secretKey,
-      data: SEED_ADMIN_TOTP_SECRET,
+      // Better Auth 1.7.30+ requires `base32:` prefix for RFC 6238 Base32 TOTP secrets.
+      data: `base32:${SEED_ADMIN_TOTP_SECRET}`,
     }),
     symmetricEncrypt({
       key: secretKey,
