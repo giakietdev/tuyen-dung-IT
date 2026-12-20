@@ -54,6 +54,7 @@ export interface AdminModerationSummary {
   pausedJobsCount: number;
   totalJobsCount: number;
   totalUsersCount: number;
+  bannedUsersCount: number;
   openReportsCount: number;
   pendingReviewsCount: number;
 }
@@ -241,7 +242,7 @@ function parseScamAssessment(
 async function fetchAdminModerationSummary(now: Date): Promise<AdminModerationSummary> {
   // Collapse 11 count(*) round-trips into 4 concurrent queries (within max: 5 prod pool)
   // using PostgreSQL COUNT(*) FILTER (WHERE ...) + scalar subquery while preserving exact activeJobWhere(now) SSOT.
-  const [[orgStats], [jobStats], [totalUsers], [reportAndReviewStats]] = await Promise.all([
+  const [[orgStats], [jobStats], [userStats], [reportAndReviewStats]] = await Promise.all([
     db
       .select({
         pendingOrgsCount: sql<number>`count(*) filter (where ${eq(organizations.verificationStatus, "pending")})::int`,
@@ -273,7 +274,13 @@ async function fetchAdminModerationSummary(now: Date): Promise<AdminModerationSu
       .from(jobs)
       .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
       .where(isNull(jobs.deletedAt)),
-    db.select({ total: count() }).from(users).where(isNull(users.deletedAt)),
+    db
+      .select({
+        totalUsersCount: sql<number>`count(*)::int`,
+        bannedUsersCount: sql<number>`count(*) filter (where ${isNotNull(users.bannedAt)})::int`,
+      })
+      .from(users)
+      .where(isNull(users.deletedAt)),
     db
       .select({
         openReportsCount: sql<number>`count(*)::int`,
@@ -295,7 +302,8 @@ async function fetchAdminModerationSummary(now: Date): Promise<AdminModerationSu
     activeJobsCount: jobStats?.activeJobsCount ?? 0,
     pausedJobsCount: jobStats?.pausedJobsCount ?? 0,
     totalJobsCount: jobStats?.totalJobsCount ?? 0,
-    totalUsersCount: totalUsers?.total ?? 0,
+    totalUsersCount: userStats?.totalUsersCount ?? 0,
+    bannedUsersCount: userStats?.bannedUsersCount ?? 0,
     openReportsCount: reportAndReviewStats?.openReportsCount ?? 0,
     pendingReviewsCount: reportAndReviewStats?.pendingReviewsCount ?? 0,
   };

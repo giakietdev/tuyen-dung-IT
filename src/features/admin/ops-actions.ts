@@ -7,6 +7,7 @@ import {
   UnauthorizedError,
   requirePlatformAdmin,
   requireSession,
+  requireSuperAdmin,
 } from "@/features/auth/guards";
 import type {
   BulkUpdateReportsByTargetInput,
@@ -135,7 +136,7 @@ export async function deleteSkillAction(
 ): Promise<AdminOpsResult<{ deletedSkillId: string }>> {
   try {
     const reqHeaders = await resolveRequestHeaders();
-    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const session = await requireSuperAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
     const result = await deleteSkill({
@@ -163,7 +164,7 @@ export async function mergeSkillsAction(
 ): Promise<AdminOpsResult<{ targetSkill: AdminSkillItem; stats: MergeSkillsStats }>> {
   try {
     const reqHeaders = await resolveRequestHeaders();
-    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const session = await requireSuperAdmin({ headers: reqHeaders });
     const meta = extractRequestConsentMeta(reqHeaders);
 
     const result = await mergeSkills({

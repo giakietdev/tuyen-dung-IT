@@ -16,6 +16,7 @@ import {
   NavAuditLogsCraftIcon,
   NavJobModerationCraftIcon,
   NavOrgModerationCraftIcon,
+  NavUsersCraftIcon,
 } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -205,6 +206,15 @@ export default async function AdminDashboardPage() {
               <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>Duyệt Đánh giá</span>
               <span className="tabular-nums">({summary.pendingReviewsCount})</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+            <Link
+              href="/admin/users"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <NavUsersCraftIcon className="h-4 w-4" />
+              <span>{t("adminOps.navUsers")}</span>
+              <span className="tabular-nums">({summary.totalUsersCount})</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
