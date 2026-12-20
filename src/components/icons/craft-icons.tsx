@@ -955,6 +955,30 @@ export function NavAuditLogsCraftIcon({ className }: CraftIconProps) {
   );
 }
 
+/** Admin: Quản lý người dùng (Duotone Ink-Sticker Sky/Emerald dual user accounts). */
+export function NavUsersCraftIcon({ className }: CraftIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false" className={cn("h-[18px] w-[18px] shrink-0", className)}>
+      <circle cx="9.5" cy="8.2" r="3.4" fill="#BAE6FD" stroke="#18181B" strokeWidth="1.75" />
+      <path
+        d="M3.4 19.2C4 15.8 6.4 14.1 9.5 14.1C12.6 14.1 15 15.8 15.6 19.2"
+        fill="#E0F2FE"
+        stroke="#18181B"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="16.8" cy="9.4" r="2.5" fill="#A7F3D0" stroke="#18181B" strokeWidth="1.65" />
+      <path
+        d="M15.8 14.6C18.1 14.9 19.9 16.3 20.6 19.2"
+        stroke="#059669"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /* ========================================================================== */
 /* 6. Authenticated Dashboard KPI Spot Stickers (viewBox 0 0 36 36)           */
 /* ========================================================================== */

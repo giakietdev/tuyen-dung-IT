@@ -1,11 +1,14 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { jwt } from "better-auth/plugins/jwt";
 import { organization } from "better-auth/plugins/organization";
 import { twoFactor } from "better-auth/plugins/two-factor";
+import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { users } from "@/db/schema";
 import { ac, orgRoles } from "@/features/auth/permissions";
 import { renderOrgInviteEmail, renderOtpEmail } from "@/lib/email-templates";
 import { getServerEnv } from "@/lib/env";
@@ -118,6 +121,14 @@ export async function revokeUserSecondarySessions(userId: string): Promise<numbe
   return tokens.length;
 }
 
+/**
+ * Removes the `revoked-sessions-before-${userId}` stamp from secondaryStorage
+ * when a previously suspended account is unbanned so immediate sign-in is unaffected by clock skew.
+ */
+export async function clearUserSessionRevocationStamp(userId: string): Promise<void> {
+  await authSecondaryStorage.delete(`revoked-sessions-before-${userId}`);
+}
+
 const OTP_PURPOSE_LABELS: Record<string, string> = {
   "sign-in": "Đăng nhập tài khoản VN.ITJobs",
   "email-verification": "Xác thực địa chỉ email",
@@ -211,6 +222,36 @@ export const auth = betterAuth({
     cookieCache: {
       enabled: true,
       maxAge: 5 * 60,
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          const [dbUser] = await db
+            .select({ bannedAt: users.bannedAt, deletedAt: users.deletedAt })
+            .from(users)
+            .where(eq(users.id, session.userId))
+            .limit(1);
+
+          if (!dbUser || dbUser.deletedAt !== null) {
+            throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_INACTIVE",
+              message: "Tài khoản không còn hoạt động trên hệ thống.",
+            });
+          }
+
+          if (dbUser.bannedAt !== null) {
+            throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_SUSPENDED",
+              message:
+                "Tài khoản của bạn đã bị tạm khóa. Vui lòng kiểm tra email hoặc liên hệ bộ phận hỗ trợ.",
+            });
+          }
+
+          return { data: session };
+        },
+      },
     },
   },
   secondaryStorage: authSecondaryStorage,

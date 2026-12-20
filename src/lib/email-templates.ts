@@ -1,3 +1,4 @@
+import type { PlatformRole } from "@/db/schema";
 import { APP_DOMAIN, JOB_ALERT_CONFIRM_TTL_HOURS } from "@/lib/constants";
 
 export interface RenderedEmail {
@@ -1184,6 +1185,142 @@ export function renderJobModerationEmail(params: RenderJobModerationEmailParams)
       introText = `${greetingText}Tin tuyển dụng "${params.jobTitle}" của ${params.orgName} đã được quản trị viên khôi phục và hiển thị công khai trở lại trên VN.ITJobs.`;
       ctaLabel = "Quản lý tin tuyển dụng";
       ctaBg = "#059669";
+      break;
+    }
+  }
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:${headingColor};">${heading}</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      ${introHtml}
+    </p>
+    ${detailHtml}
+    <p style="margin:20px 0;">
+      <a href="${safeActionUrl}" style="display:inline-block;padding:12px 20px;background-color:${ctaBg};color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        ${ctaLabel}
+      </a>
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">
+      Hoặc mở liên kết: ${safeActionUrl}
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    introText,
+    ...detailTextLines,
+    `${ctaLabel}: ${cleanUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export type UserModerationEmailDecision = "banned" | "unbanned" | "role_updated";
+
+export interface RenderUserModerationEmailParams {
+  recipientName?: string | null;
+  decision: UserModerationEmailDecision;
+  reasonPlain?: string | null;
+  newRole?: PlatformRole;
+  actionUrl: string;
+}
+
+const PLATFORM_ROLE_LABELS: Record<PlatformRole, string> = {
+  user: "Người dùng (User)",
+  admin: "Quản trị viên (Admin)",
+  superadmin: "Quản trị cấp cao (Superadmin)",
+};
+
+export function renderUserModerationEmail(
+  params: RenderUserModerationEmailParams
+): RenderedEmail {
+  const greetingName = params.recipientName?.trim() || null;
+  const greetingHtml = greetingName ? `Xin chào <strong>${escapeHtml(greetingName)}</strong>, ` : "";
+  const greetingText = greetingName ? `Xin chào ${greetingName},\n` : "";
+  const cleanUrl = resolveAbsoluteEmailActionUrl(params.actionUrl);
+  const safeActionUrl = escapeHtml(cleanUrl);
+  const trimmedReason = params.reasonPlain?.trim() || null;
+
+  let subject: string;
+  let heading: string;
+  let headingColor: string;
+  let introHtml: string;
+  let introText: string;
+  let detailHtml = "";
+  let detailTextLines: string[] = [];
+  let ctaLabel: string;
+  let ctaBg: string;
+
+  switch (params.decision) {
+    case "banned": {
+      subject = "[VN.ITJobs] Tài khoản của bạn đã bị tạm khóa";
+      heading = "Tài khoản của bạn đã bị tạm khóa";
+      headingColor = "#dc2626";
+      introHtml = `${greetingHtml}tài khoản của bạn trên <strong>VN.ITJobs</strong> hiện đã bị quản trị viên tạm khóa. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và bạn sẽ không thể đăng nhập cho tới khi tài khoản được mở khóa.`;
+      introText = `${greetingText}Tài khoản của bạn trên VN.ITJobs hiện đã bị quản trị viên tạm khóa. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và bạn sẽ không thể đăng nhập cho tới khi tài khoản được mở khóa.`;
+      if (trimmedReason) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
+          <strong>Lý do tạm khóa:</strong><br />${escapeMultilinePlainText(trimmedReason)}
+        </div>`;
+        detailTextLines = [`Lý do tạm khóa: ${trimmedReason}`];
+      }
+      ctaLabel = "Liên hệ bộ phận hỗ trợ";
+      ctaBg = "#1d4ed8";
+      break;
+    }
+    case "unbanned": {
+      subject = "[VN.ITJobs] Tài khoản của bạn đã được mở khóa";
+      heading = "Tài khoản của bạn đã được mở khóa";
+      headingColor = "#059669";
+      introHtml = `${greetingHtml}tài khoản của bạn trên <strong>VN.ITJobs</strong> đã được quản trị viên mở khóa. Bạn có thể đăng nhập lại và tiếp tục sử dụng hệ thống bình thường.`;
+      introText = `${greetingText}Tài khoản của bạn trên VN.ITJobs đã được quản trị viên mở khóa. Bạn có thể đăng nhập lại và tiếp tục sử dụng hệ thống bình thường.`;
+      if (trimmedReason) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:13px;line-height:1.6;color:#065f46;">
+          <strong>Ghi chú từ quản trị viên:</strong><br />${escapeMultilinePlainText(trimmedReason)}
+        </div>`;
+        detailTextLines = [`Ghi chú từ quản trị viên: ${trimmedReason}`];
+      }
+      ctaLabel = "Đăng nhập VN.ITJobs";
+      ctaBg = "#059669";
+      break;
+    }
+    case "role_updated": {
+      const resolvedRole: PlatformRole = params.newRole ?? "user";
+      const roleLabel = PLATFORM_ROLE_LABELS[resolvedRole];
+      const safeRoleLabel = escapeHtml(roleLabel);
+      const isPrivilegedRole = resolvedRole === "admin" || resolvedRole === "superadmin";
+
+      subject = "[VN.ITJobs] Vai trò hệ thống tài khoản của bạn đã được cập nhật";
+      heading = "Cập nhật vai trò hệ thống";
+      headingColor = "#d97706";
+      introHtml = `${greetingHtml}vai trò hệ thống tài khoản của bạn trên <strong>VN.ITJobs</strong> đã được Quản trị cấp cao cập nhật thành <strong>${safeRoleLabel}</strong>.`;
+      introText = `${greetingText}Vai trò hệ thống tài khoản của bạn trên VN.ITJobs đã được Quản trị cấp cao cập nhật thành ${roleLabel}.`;
+
+      const detailPartsHtml: string[] = [];
+      if (isPrivilegedRole) {
+        detailPartsHtml.push(
+          `<div><strong>Lưu ý bảo mật:</strong> Để truy cập khu vực Quản trị hệ thống (/admin), tài khoản của bạn bắt buộc phải kích hoạt xác thực hai lớp (2FA).</div>`
+        );
+        detailTextLines.push(
+          "Lưu ý bảo mật: Để truy cập khu vực Quản trị hệ thống (/admin), tài khoản của bạn bắt buộc phải kích hoạt xác thực hai lớp (2FA)."
+        );
+      }
+      if (trimmedReason) {
+        detailPartsHtml.push(
+          `<div style="margin-top:${isPrivilegedRole ? "8px" : "0"};"><strong>Lý do cập nhật:</strong><br />${escapeMultilinePlainText(trimmedReason)}</div>`
+        );
+        detailTextLines.push(`Lý do cập nhật: ${trimmedReason}`);
+      }
+      if (detailPartsHtml.length > 0) {
+        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;line-height:1.6;color:#92400e;">
+          ${detailPartsHtml.join("")}
+        </div>`;
+      }
+      ctaLabel = isPrivilegedRole ? "Kiểm tra bảo mật & 2FA" : "Truy cập VN.ITJobs";
+      ctaBg = "#1d4ed8";
       break;
     }
   }

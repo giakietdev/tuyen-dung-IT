@@ -36,6 +36,9 @@ const CODE_TO_VI: Readonly<Record<string, string>> = {
   FAILED_TO_CREATE_USER: "Không thể tạo tài khoản lúc này. Vui lòng thử lại.",
   FAILED_TO_CREATE_SESSION:
     "Không thể khởi tạo phiên đăng nhập lúc này. Vui lòng thử lại.",
+  ACCOUNT_SUSPENDED:
+    "Tài khoản của bạn đã bị tạm khóa. Vui lòng kiểm tra email hoặc liên hệ bộ phận hỗ trợ.",
+  ACCOUNT_INACTIVE: "Tài khoản không còn hoạt động trên hệ thống.",
 };
 
 const MESSAGE_PATTERNS: readonly (readonly [RegExp, string])[] = [
@@ -78,6 +81,14 @@ const MESSAGE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [
     /provider not found|social.*not.*configured/i,
     "Đăng nhập bằng Google hiện chưa được kích hoạt trên hệ thống.",
+  ],
+  [
+    /account.*suspended|account.*banned/i,
+    "Tài khoản của bạn đã bị tạm khóa. Vui lòng kiểm tra email hoặc liên hệ bộ phận hỗ trợ.",
+  ],
+  [
+    /account.*inactive|no longer active/i,
+    "Tài khoản không còn hoạt động trên hệ thống.",
   ],
 ];
 
