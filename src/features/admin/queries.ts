@@ -40,6 +40,9 @@ import {
   type WorkingForm,
 } from "@/db/schema";
 import { sanitizeRichHtml } from "@/lib/sanitize-html";
+import type { OrgKybTier0Summary } from "@/features/admin/ai-types";
+import { computeOrgKybTier0ForBatch } from "@/features/admin/kyb-signals";
+import { lintJdQuality, type JdLintResult } from "@/features/ai/jd-assistant";
 
 export interface AdminModerationSummary {
   pendingOrgsCount: number;
@@ -61,6 +64,8 @@ export interface AdminOrganizationListItem {
   slug: string;
   logoUrl?: string | null;
   websiteUrl: string | null;
+  googleMapsUrl?: string | null;
+  previousNames?: string[];
   citySlug: string | null;
   address?: string | null;
   taxCode: string | null;
@@ -83,6 +88,7 @@ export interface AdminOrganizationListItem {
     name: string;
     email: string;
   } | null;
+  kybTier0?: OrgKybTier0Summary;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -148,6 +154,7 @@ export interface AdminJobListItem {
     bannedAt: Date | null;
   };
   scamAssessment: AdminJobScamSummary | null;
+  jdQuality?: JdLintResult;
 }
 
 export interface AdminAuditLogItem {
@@ -352,6 +359,8 @@ export async function listOrganizationsForAdminPaginated(
         slug: organizations.slug,
         logoUrl: organizations.logoUrl,
         websiteUrl: organizations.websiteUrl,
+        googleMapsUrl: organizations.googleMapsUrl,
+        previousNames: organizations.previousNames,
         citySlug: organizations.citySlug,
         address: organizations.address,
         taxCode: organizations.taxCode,
@@ -409,8 +418,11 @@ export async function listOrganizationsForAdminPaginated(
     db
       .select({
         organizationId: members.organizationId,
+        userId: users.id,
         name: users.name,
         email: users.email,
+        createdAt: users.createdAt,
+        emailVerified: users.emailVerified,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
@@ -420,21 +432,57 @@ export async function listOrganizationsForAdminPaginated(
 
   const jobCountByOrg = new Map(jobCounts.map((row) => [row.organizationId, row.total]));
   const memberCountByOrg = new Map(memberCounts.map((row) => [row.organizationId, row.total]));
-  const ownerByOrg = new Map<string, { name: string; email: string }>();
+  const ownerByOrg = new Map<
+    string,
+    { id: string; name: string; email: string; createdAt: Date; emailVerified: boolean }
+  >();
   for (const owner of ownerRows) {
     if (!ownerByOrg.has(owner.organizationId)) {
-      ownerByOrg.set(owner.organizationId, { name: owner.name, email: owner.email });
+      ownerByOrg.set(owner.organizationId, {
+        id: owner.userId,
+        name: owner.name,
+        email: owner.email,
+        createdAt: owner.createdAt,
+        emailVerified: owner.emailVerified,
+      });
     }
   }
 
+  const kybTier0ByOrg = await computeOrgKybTier0ForBatch(
+    rows.map((row) => {
+      const owner = ownerByOrg.get(row.id);
+      return {
+        id: row.id,
+        name: row.name,
+        websiteUrl: row.websiteUrl,
+        taxCode: row.taxCode,
+        verifiedEmailDomains: row.verifiedEmailDomains,
+        previousNames: row.previousNames,
+        verificationStatus: row.verificationStatus,
+        owner: owner
+          ? {
+              id: owner.id,
+              email: owner.email,
+              createdAt: owner.createdAt,
+              emailVerified: owner.emailVerified,
+            }
+          : null,
+      };
+    })
+  );
+
   return {
-    items: rows.map((row) => ({
-      ...row,
-      descriptionHtml: row.descriptionHtml ? sanitizeRichHtml(row.descriptionHtml) : null,
-      jobsCount: jobCountByOrg.get(row.id) ?? 0,
-      membersCount: memberCountByOrg.get(row.id) ?? 0,
-      owner: ownerByOrg.get(row.id) ?? null,
-    })),
+    items: rows.map((row) => {
+      const owner = ownerByOrg.get(row.id);
+      return {
+        ...row,
+        descriptionHtml: row.descriptionHtml ? sanitizeRichHtml(row.descriptionHtml) : null,
+        jobsCount: jobCountByOrg.get(row.id) ?? 0,
+        membersCount: memberCountByOrg.get(row.id) ?? 0,
+        owner: owner ? { name: owner.name, email: owner.email } : null,
+        kybTier0: kybTier0ByOrg.get(row.id),
+      };
+    }),
     total,
     page: safePage,
     pageSize: safePageSize,
@@ -627,42 +675,69 @@ export async function listJobsForAdminPaginated(
   }
 
   return {
-    items: rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      slug: row.slug,
-      status: row.status,
-      level: row.level,
-      workingForm: row.workingForm,
-      citySlug: row.citySlug,
-      salaryCurrency: row.salaryCurrency,
-      salaryType: row.salaryType,
-      salaryMin: row.salaryMin,
-      salaryMax: row.salaryMax,
-      isNegotiable: row.isNegotiable,
-      headcount: row.headcount,
-      hiredCount: row.hiredCount,
-      pausedByEmployer: row.pausedByEmployer,
-      moderationReason: row.moderationReason,
-      descriptionHtml: sanitizeRichHtml(row.descriptionHtml),
-      benefits: row.benefits,
-      skills: skillsByJobId.get(row.id) ?? [],
-      screeningQuestions: questionsByJobId.get(row.id) ?? [],
-      publishedAt: row.publishedAt,
-      firstPublishedAt: row.firstPublishedAt,
-      deadlineAt: row.deadlineAt,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      organization: {
-        id: row.organizationId,
-        name: row.organizationName,
-        slug: row.organizationSlug,
-        verificationStatus: row.organizationVerificationStatus,
-        verifiedEmailDomains: row.organizationVerifiedEmailDomains,
-        bannedAt: row.organizationBannedAt,
-      },
-      scamAssessment: latestScamByJobId.get(row.id) ?? null,
-    })),
+    items: rows.map((row) => {
+      const sanitizedDescriptionHtml = sanitizeRichHtml(row.descriptionHtml);
+      const jobSkillsList = skillsByJobId.get(row.id) ?? [];
+      const mustHaveSkillIds = jobSkillsList
+        .filter((skill) => skill.requirementType === "must_have")
+        .map((skill) => skill.id);
+      const niceToHaveSkillIds = jobSkillsList
+        .filter((skill) => skill.requirementType === "nice_to_have")
+        .map((skill) => skill.id);
+      const jdQuality = lintJdQuality({
+        title: row.title,
+        level: row.level,
+        workingForm: row.workingForm,
+        citySlug: row.citySlug,
+        descriptionHtml: sanitizedDescriptionHtml,
+        salaryCurrency: row.salaryCurrency,
+        salaryType: row.salaryType,
+        salaryMin: row.salaryMin,
+        salaryMax: row.salaryMax,
+        isNegotiable: row.isNegotiable,
+        mustHaveSkillIds,
+        niceToHaveSkillIds,
+        benefits: row.benefits,
+      });
+
+      return {
+        id: row.id,
+        title: row.title,
+        slug: row.slug,
+        status: row.status,
+        level: row.level,
+        workingForm: row.workingForm,
+        citySlug: row.citySlug,
+        salaryCurrency: row.salaryCurrency,
+        salaryType: row.salaryType,
+        salaryMin: row.salaryMin,
+        salaryMax: row.salaryMax,
+        isNegotiable: row.isNegotiable,
+        headcount: row.headcount,
+        hiredCount: row.hiredCount,
+        pausedByEmployer: row.pausedByEmployer,
+        moderationReason: row.moderationReason,
+        descriptionHtml: sanitizedDescriptionHtml,
+        benefits: row.benefits,
+        skills: jobSkillsList,
+        screeningQuestions: questionsByJobId.get(row.id) ?? [],
+        publishedAt: row.publishedAt,
+        firstPublishedAt: row.firstPublishedAt,
+        deadlineAt: row.deadlineAt,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        organization: {
+          id: row.organizationId,
+          name: row.organizationName,
+          slug: row.organizationSlug,
+          verificationStatus: row.organizationVerificationStatus,
+          verifiedEmailDomains: row.organizationVerifiedEmailDomains,
+          bannedAt: row.organizationBannedAt,
+        },
+        scamAssessment: latestScamByJobId.get(row.id) ?? null,
+        jdQuality,
+      };
+    }),
     total,
     page: safePage,
     pageSize: safePageSize,
