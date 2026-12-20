@@ -5,6 +5,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { auditLogs, organizations } from "@/db/schema";
 import { AuthGuardError, requireOrgMember } from "@/features/auth/guards";
+import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { MAX_COMPANY_LOGO_SIZE_BYTES } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { sniffCompanyLogoImage } from "@/lib/image-sniff";
@@ -88,6 +89,7 @@ export async function POST(
     const ctx = await requireOrgMember(orgSlug, ORG_ADMIN_ROLES, {
       headers: request.headers,
     });
+    const consentMeta = extractRequestConsentMeta(request.headers);
 
     const rateLimit = await checkRateLimit(
       "org_logo_upload",
@@ -180,6 +182,8 @@ export async function POST(
             bytes: buffer.length,
             storageMode: uploaded.mode,
           },
+          ipHash: consentMeta.ipHash,
+          userAgent: consentMeta.userAgent,
         });
 
         return { previousLogoUrl: existing.logoUrl };
@@ -237,6 +241,7 @@ export async function DELETE(
     const ctx = await requireOrgMember(orgSlug, ORG_ADMIN_ROLES, {
       headers: request.headers,
     });
+    const consentMeta = extractRequestConsentMeta(request.headers);
 
     const now = new Date();
     const removed = await db.transaction(async (tx) => {
@@ -262,6 +267,8 @@ export async function DELETE(
         targetType: "organization",
         targetId: existing.id,
         metadataJson: { hadLogo: Boolean(existing.logoUrl) },
+        ipHash: consentMeta.ipHash,
+        userAgent: consentMeta.userAgent,
       });
 
       return { previousLogoUrl: existing.logoUrl };

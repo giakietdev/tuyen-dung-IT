@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { db } from "@/db";
 import {
   auditLogs,
@@ -32,6 +33,7 @@ import {
   type RevokeOrgInvitationInput,
   type UpdateOrgMemberRoleInput,
 } from "@/features/workspace/schemas";
+import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { renderOrgInviteEmail } from "@/lib/email-templates";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -48,6 +50,14 @@ const ROLE_EMAIL_LABELS: Record<string, string> = {
 
 function hashInviteToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
+}
+
+async function resolveRequestHeaders(): Promise<Headers | undefined> {
+  try {
+    return await headers();
+  } catch {
+    return undefined;
+  }
 }
 
 function getPgErrorCode(error: unknown): string | undefined {
@@ -397,8 +407,12 @@ export async function updateOrgMemberRoleAction(
     }
 
     const { orgSlug, memberId, role: nextRole } = parsed.data;
+    const reqHeaders = await resolveRequestHeaders();
+    const consentMeta = extractRequestConsentMeta(reqHeaders);
     // URL-scoped RBAC: only owner or company_admin may manage team roles
-    const ctx = await requireOrgMember(orgSlug, ["owner", "company_admin"]);
+    const ctx = await requireOrgMember(orgSlug, ["owner", "company_admin"], {
+      headers: reqHeaders,
+    });
 
     if (ctx.member.role === "company_admin" && nextRole === "owner") {
       return {
@@ -477,6 +491,8 @@ export async function updateOrgMemberRoleAction(
           previousRole: target.role,
           nextRole,
         },
+        ipHash: consentMeta.ipHash,
+        userAgent: consentMeta.userAgent,
       });
 
       return { ok: true as const, memberId: target.id, role: nextRole };
@@ -515,8 +531,12 @@ export async function removeOrgMemberAction(
     }
 
     const { orgSlug, memberId } = parsed.data;
+    const reqHeaders = await resolveRequestHeaders();
+    const consentMeta = extractRequestConsentMeta(reqHeaders);
     // URL-scoped RBAC: only owner or company_admin may remove members
-    const ctx = await requireOrgMember(orgSlug, ["owner", "company_admin"]);
+    const ctx = await requireOrgMember(orgSlug, ["owner", "company_admin"], {
+      headers: reqHeaders,
+    });
 
     const outcome = await db.transaction(async (tx) => {
       const [target] = await tx
@@ -602,6 +622,8 @@ export async function removeOrgMemberAction(
           removedRole: target.role,
           memberCreatedAt: target.createdAt.toISOString(),
         },
+        ipHash: consentMeta.ipHash,
+        userAgent: consentMeta.userAgent,
       });
 
       return { ok: true as const, memberId: target.id };

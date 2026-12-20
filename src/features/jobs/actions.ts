@@ -12,6 +12,7 @@ import {
 import { reportJobSchema, type ReportJobInput } from "@/features/jobs/schemas";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { extractTrustedClientIp } from "@/lib/request-ip";
 
 export type ReportJobResult =
   | { ok: true; reportId: string }
@@ -23,28 +24,6 @@ async function resolveRequestHeaders(): Promise<Headers | undefined> {
   } catch {
     return undefined;
   }
-}
-
-function extractClientIp(reqHeaders?: Headers): string | undefined {
-  if (!reqHeaders) {
-    return undefined;
-  }
-  const vercelForwarded = reqHeaders.get("x-vercel-forwarded-for");
-  if (vercelForwarded) {
-    const firstIp = vercelForwarded.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
-    }
-  }
-  const forwardedFor = reqHeaders.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
-    }
-  }
-  const realIp = reqHeaders.get("x-real-ip")?.trim();
-  return realIp || undefined;
 }
 
 /**
@@ -77,7 +56,7 @@ export async function reportJobAction(input: ReportJobInput): Promise<ReportJobR
       }
     }
 
-    const clientIp = extractClientIp(reqHeaders);
+    const clientIp = extractTrustedClientIp(reqHeaders);
     const rateLimitKey = reporterUserId
       ? `report-job:user:${reporterUserId}`
       : `report-job:guest:${clientIp ?? "anonymous"}`;
