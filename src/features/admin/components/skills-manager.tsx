@@ -1,20 +1,24 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   GitMerge,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Tag,
   Trash2,
 } from "lucide-react";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -39,8 +43,12 @@ import { cn } from "@/lib/utils";
 
 export interface SkillsManagerProps {
   skills: AdminSkillItem[];
+  allSkillsForMerge?: AdminSkillItem[];
   initialQuery?: string;
   initialCategory?: SkillCategory | "all";
+  total?: number;
+  page?: number;
+  pageSize?: number;
 }
 
 interface SkillFormState {
@@ -98,12 +106,36 @@ function parseAliasesInput(raw: string): string[] {
     .filter((item) => item.length > 0);
 }
 
+function buildSkillsHref(params: {
+  query?: string;
+  category?: SkillCategory | "all";
+  page?: number;
+}): string {
+  const qs = new URLSearchParams();
+  if (params.query?.trim()) {
+    qs.set("q", params.query.trim());
+  }
+  if (params.category && params.category !== "all") {
+    qs.set("category", params.category);
+  }
+  if (params.page && params.page > 1) {
+    qs.set("page", String(params.page));
+  }
+  const str = qs.toString();
+  return str ? `/admin/skills?${str}` : "/admin/skills";
+}
+
 export function SkillsManager({
   skills,
+  allSkillsForMerge,
   initialQuery = "",
   initialCategory = "all",
+  total,
+  page = 1,
+  pageSize = 30,
 }: SkillsManagerProps) {
   const router = useRouter();
+  const isServerPaginated = total !== undefined;
   const [searchQuery, setSearchQuery] = React.useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = React.useState<SkillCategory | "all">(
     initialCategory
@@ -114,7 +146,14 @@ export function SkillsManager({
   const [mergeDialog, setMergeDialog] = React.useState<MergeFormState | null>(null);
   const [deleteConfirmSkill, setDeleteConfirmSkill] = React.useState<AdminSkillItem | null>(null);
 
+  const mergePool = allSkillsForMerge ?? skills;
+  const effectiveTotal = total ?? skills.length;
+  const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize));
+
   const filteredSkills = React.useMemo(() => {
+    if (isServerPaginated) {
+      return skills;
+    }
     const normalizedQuery = searchQuery.trim().toLowerCase();
     return skills.filter((skill) => {
       if (categoryFilter !== "all" && skill.category !== categoryFilter) {
@@ -130,7 +169,31 @@ export function SkillsManager({
       );
       return inName || inSlug || inAliases;
     });
-  }, [skills, searchQuery, categoryFilter]);
+  }, [isServerPaginated, skills, searchQuery, categoryFilter]);
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isServerPaginated) {
+      router.push(
+        buildSkillsHref({ query: searchQuery, category: categoryFilter, page: 1 })
+      );
+    }
+  }
+
+  function handleCategoryChange(nextCategory: SkillCategory | "all") {
+    setCategoryFilter(nextCategory);
+    if (isServerPaginated) {
+      router.push(buildSkillsHref({ query: searchQuery, category: nextCategory, page: 1 }));
+    }
+  }
+
+  function handleResetFilters() {
+    setSearchQuery("");
+    setCategoryFilter("all");
+    if (isServerPaginated) {
+      router.push("/admin/skills");
+    }
+  }
 
   function openCreateDialog() {
     setSkillDialog({
@@ -160,7 +223,7 @@ export function SkillsManager({
   }
 
   function openMergeDialog(preselectedSourceId?: string) {
-    const sourceId = preselectedSourceId ?? skills[0]?.id ?? "";
+    const sourceId = preselectedSourceId ?? mergePool[0]?.id ?? "";
     setMergeDialog({
       sourceSkillId: sourceId,
       targetSkillId: "",
@@ -296,16 +359,19 @@ export function SkillsManager({
   }
 
   const selectedSourceSkill = mergeDialog
-    ? skills.find((item) => item.id === mergeDialog.sourceSkillId) ?? null
+    ? mergePool.find((item) => item.id === mergeDialog.sourceSkillId) ?? null
     : null;
   const selectedTargetSkill = mergeDialog
-    ? skills.find((item) => item.id === mergeDialog.targetSkillId) ?? null
+    ? mergePool.find((item) => item.id === mergeDialog.targetSkillId) ?? null
     : null;
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center"
+        >
           <div className="relative flex-1 sm:max-w-sm">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -317,7 +383,7 @@ export function SkillsManager({
               aria-label="Tìm kiếm kỹ năng"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Tìm theo tên, slug hoặc alias..."
+              placeholder={t("adminOps.searchSkillsPlaceholder")}
               className="pl-9"
             />
           </div>
@@ -327,7 +393,7 @@ export function SkillsManager({
               aria-label="Lọc theo nhóm kỹ năng"
               value={categoryFilter}
               onChange={(event) =>
-                setCategoryFilter(event.target.value as SkillCategory | "all")
+                handleCategoryChange(event.target.value as SkillCategory | "all")
               }
               className={SELECT_CLASS}
             >
@@ -339,14 +405,28 @@ export function SkillsManager({
               ))}
             </select>
           </div>
-        </div>
+
+          {isServerPaginated ? (
+            <div className="flex items-center gap-2">
+              <Button type="submit" size="sm" variant="outline">
+                <span>Lọc</span>
+              </Button>
+              {initialQuery || initialCategory !== "all" ? (
+                <Button type="button" size="sm" variant="ghost" onClick={handleResetFilters}>
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Đặt lại</span>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </form>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={skills.length < 2}
+            disabled={mergePool.length < 2}
             onClick={() => openMergeDialog()}
           >
             <GitMerge className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -381,7 +461,9 @@ export function SkillsManager({
 
       <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
         <span className="tabular-nums">
-          Hiển thị {filteredSkills.length} / {skills.length} kỹ năng
+          {isServerPaginated
+            ? t("adminOps.paginationSummary", { page, totalPages, total: effectiveTotal })
+            : `Hiển thị ${filteredSkills.length} / ${skills.length} kỹ năng`}
         </span>
       </div>
 
@@ -458,7 +540,7 @@ export function SkillsManager({
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={skills.length < 2}
+                      disabled={mergePool.length < 2}
                       onClick={() => openMergeDialog(skill.id)}
                     >
                       <GitMerge className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -492,6 +574,49 @@ export function SkillsManager({
           })}
         </div>
       )}
+
+      {isServerPaginated && totalPages > 1 ? (
+        <nav
+          aria-label="Phân trang danh mục kỹ năng"
+          className="flex items-center justify-between gap-2"
+        >
+          <Link
+            href={buildSkillsHref({
+              query: initialQuery,
+              category: initialCategory,
+              page: Math.max(1, page - 1),
+            })}
+            aria-disabled={page <= 1}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page <= 1 ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("adminOps.paginationPrev")}</span>
+          </Link>
+
+          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+            {t("adminOps.paginationSummary", { page, totalPages, total: effectiveTotal })}
+          </span>
+
+          <Link
+            href={buildSkillsHref({
+              query: initialQuery,
+              category: initialCategory,
+              page: Math.min(totalPages, page + 1),
+            })}
+            aria-disabled={page >= totalPages}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page >= totalPages ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <span>{t("adminOps.paginationNext")}</span>
+            <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </nav>
+      ) : null}
 
       <Dialog
         open={skillDialog !== null}
@@ -685,7 +810,7 @@ export function SkillsManager({
                     }}
                     className={SELECT_CLASS}
                   >
-                    {skills.map((skill) => (
+                    {mergePool.map((skill) => (
                       <option key={skill.id} value={skill.id}>
                         {skill.name} ({skill.canonicalSlug}) — {skill.jobReferencesCount} tin
                       </option>
@@ -708,7 +833,7 @@ export function SkillsManager({
                     className={SELECT_CLASS}
                   >
                     <option value="">-- Chọn kỹ năng đích cần giữ lại --</option>
-                    {skills
+                    {mergePool
                       .filter((skill) => skill.id !== mergeDialog.sourceSkillId)
                       .map((skill) => (
                         <option key={skill.id} value={skill.id}>

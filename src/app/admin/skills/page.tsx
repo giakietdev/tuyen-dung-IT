@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { Tag } from "lucide-react";
 import { SkillsManager } from "@/features/admin/components/skills-manager";
 import { listSkillsAdminFilterSchema } from "@/features/admin/ops-schemas";
-import { listSkillsForAdmin } from "@/features/admin/ops-service";
+import {
+  listSkillsForAdmin,
+  listSkillsForAdminPaginated,
+} from "@/features/admin/ops-service";
 import {
   ForbiddenError,
   requirePlatformAdmin,
@@ -24,7 +27,7 @@ export const metadata: Metadata = {
 export default async function AdminSkillsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; page?: string }>;
 }>) {
   try {
     await requirePlatformAdmin({ allowRedirect: true });
@@ -42,19 +45,30 @@ export default async function AdminSkillsPage({
   const parsed = listSkillsAdminFilterSchema.safeParse({
     query: rawParams.q,
     category: rawParams.category,
-    limit: 300,
+    page: rawParams.page,
+    pageSize: 30,
   });
 
-  const skills = await listSkillsForAdmin({ limit: 300 });
   const initialQuery = parsed.success ? parsed.data.query ?? "" : "";
   const initialCategory = parsed.success ? parsed.data.category ?? "all" : "all";
+  const page = parsed.success ? parsed.data.page : 1;
+
+  const [skillsResult, allSkillsForMerge] = await Promise.all([
+    listSkillsForAdminPaginated({
+      query: initialQuery || undefined,
+      category: initialCategory,
+      page,
+      pageSize: 30,
+    }),
+    listSkillsForAdmin({ limit: 500 }),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <Tag
-            className="h-6 w-6 text-[var(--accent-sky)]"
+            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-sky)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -66,9 +80,13 @@ export default async function AdminSkillsPage({
       </div>
 
       <SkillsManager
-        skills={skills}
+        skills={skillsResult.items}
+        allSkillsForMerge={allSkillsForMerge}
         initialQuery={initialQuery}
         initialCategory={initialCategory}
+        total={skillsResult.total}
+        page={skillsResult.page}
+        pageSize={skillsResult.pageSize}
       />
     </div>
   );

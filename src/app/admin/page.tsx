@@ -170,7 +170,7 @@ export default async function AdminDashboardPage() {
                 <span>Xác thực 2FA</span>
               </Badge>
             </div>
-            <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
+            <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
               Trung tâm Quản trị Hệ thống
             </h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -295,18 +295,32 @@ export default async function AdminDashboardPage() {
                           </Badge>
                         </td>
                         <td className="px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
-                          <div className="font-medium">
-                            {log.organizationName ?? targetLabel}
-                          </div>
-                          {shortId ? (
+                          {log.organizationName ? (
+                            <>
+                              <div className="font-medium">{log.organizationName}</div>
+                              {shortId ? (
+                                <div
+                                  title={log.targetId ?? undefined}
+                                  className="text-[11px] text-[var(--text-muted)]"
+                                >
+                                  {targetLabel}{" "}
+                                  <span className="font-mono">{shortId}</span>
+                                </div>
+                              ) : null}
+                            </>
+                          ) : (
                             <div
                               title={log.targetId ?? undefined}
-                              className="text-[11px] text-[var(--text-muted)]"
+                              className="font-medium text-[var(--text-primary)]"
                             >
-                              {targetLabel}{" "}
-                              <span className="font-mono">{shortId}</span>
+                              {targetLabel}
+                              {shortId ? (
+                                <span className="ml-1.5 font-mono text-[11px] font-normal text-[var(--text-muted)]">
+                                  {shortId}
+                                </span>
+                              ) : null}
                             </div>
-                          ) : null}
+                          )}
                         </td>
                         <td className="px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
                           <div className="font-medium text-[var(--text-primary)]">

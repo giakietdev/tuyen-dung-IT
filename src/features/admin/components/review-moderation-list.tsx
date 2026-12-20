@@ -25,7 +25,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,12 +38,14 @@ import type {
 import type { AdminCompanyReviewItem } from "@/features/reviews/types";
 import { REVIEW_STRIKE_COOLDOWN_DAYS, REVIEW_STRIKE_LOCK_THRESHOLD } from "@/lib/constants";
 import { formatVnDate, formatVnDateTime } from "@/lib/datetime";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ReviewModerationListProps {
   items: AdminCompanyReviewItem[];
   activeStatus: AdminReviewStatusFilter;
   activeFlag: string | null;
+  targetId?: string | null;
   pendingCount: number;
   total: number;
   page: number;
@@ -242,6 +244,7 @@ export function ReviewModerationList({
   items,
   activeStatus,
   activeFlag,
+  targetId = null,
   pendingCount,
   total,
   page,
@@ -384,6 +387,23 @@ export function ReviewModerationList({
         </div>
       </div>
 
+      {targetId ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fed7aa] bg-[var(--accent-coral-soft)]/70 px-4 py-2.5 text-sm text-[var(--accent-coral-text)]"
+        >
+          <span className="font-medium">
+            {t("adminOps.filteredByTargetIdNotice", { id: targetId.slice(0, 8) })}
+          </span>
+          <Link
+            href={buildReviewsHref({ status: activeStatus, flag: activeFlag })}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {t("adminOps.clearTargetFilterAction")}
+          </Link>
+        </div>
+      ) : null}
+
       {items.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
@@ -410,10 +430,15 @@ export function ReviewModerationList({
             const isBusy = busyReviewId === item.id;
             const feedback = feedbackByReview[item.id];
 
+            const isTargeted = Boolean(targetId && item.id === targetId);
+
             return (
               <Card
                 key={item.id}
-                className="transition-colors duration-150 hover:border-[var(--border-strong)]"
+                className={cn(
+                  "transition-colors duration-150 hover:border-[var(--border-strong)]",
+                  isTargeted ? "border-[var(--accent-coral)] ring-2 ring-[var(--accent-coral)]/25" : undefined
+                )}
               >
                 <CardContent className="flex flex-col gap-4 p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">

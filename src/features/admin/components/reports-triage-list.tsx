@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Flag,
   Mail,
+  MessageSquareText,
   User,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   REPORT_FEEDBACK_STATUSES,
+  REPORT_FEEDBACK_TYPES,
   type ReportFeedbackStatus,
   type ReportFeedbackType,
 } from "@/db/schema";
@@ -34,10 +36,12 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type ReportStatusFilter = ReportFeedbackStatus | "all";
+export type ReportTypeFilter = ReportFeedbackType | "all";
 
 export interface ReportsTriageListProps {
   items: AdminReportFeedbackItem[];
   activeStatus: ReportStatusFilter;
+  activeType?: ReportTypeFilter;
   openCount: number;
   total: number;
   page: number;
@@ -171,9 +175,16 @@ function getStatusLabel(status: ReportFeedbackStatus): string {
   }
 }
 
-function buildReportsHref(status: ReportStatusFilter, page: number): string {
+function buildReportsHref(
+  status: ReportStatusFilter,
+  type: ReportTypeFilter,
+  page: number
+): string {
   const params = new URLSearchParams();
   params.set("status", status);
+  if (type && type !== "all") {
+    params.set("type", type);
+  }
   if (page > 1) {
     params.set("page", String(page));
   }
@@ -183,6 +194,7 @@ function buildReportsHref(status: ReportStatusFilter, page: number): string {
 export function ReportsTriageList({
   items,
   activeStatus,
+  activeType = "all",
   openCount,
   total,
   page,
@@ -247,34 +259,55 @@ export function ReportsTriageList({
 
   return (
     <div className="flex flex-col gap-5">
-      <nav
-        aria-label="Lọc trạng thái báo cáo và góp ý"
-        className="flex flex-wrap items-center gap-2 border-b border-[var(--border-default)] pb-3"
-      >
-        {REPORT_FILTER_TABS.map((tab) => {
-          const isActive = activeStatus === tab.value;
-          return (
-            <Link
-              key={tab.value}
-              href={`/admin/reports?status=${tab.value}`}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
-                isActive
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
-                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              )}
-            >
-              <span>{tab.label}</span>
-              {tab.value === "open" ? (
-                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
-                  {openCount}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="flex flex-col gap-3 border-b border-[var(--border-default)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <nav
+          aria-label="Lọc trạng thái báo cáo và góp ý"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {REPORT_FILTER_TABS.map((tab) => {
+            const isActive = activeStatus === tab.value;
+            return (
+              <Link
+                key={tab.value}
+                href={buildReportsHref(tab.value, activeType, 1)}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+                  isActive
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
+                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <span>{tab.label}</span>
+                {tab.value === "open" ? (
+                  <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
+                    {openCount}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="w-full sm:w-64">
+          <select
+            aria-label={t("adminOps.filterTypeLabel")}
+            value={activeType}
+            onChange={(event) => {
+              const nextType = event.target.value as ReportTypeFilter;
+              router.push(buildReportsHref(activeStatus, nextType, 1));
+            }}
+            className={SELECT_CLASS}
+          >
+            <option value="all">{t("adminOps.filterTypeAll")}</option>
+            {REPORT_FEEDBACK_TYPES.map((reportType) => (
+              <option key={reportType} value={reportType}>
+                {REPORT_TYPE_LABELS[reportType]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {items.length === 0 ? (
         <Card>
@@ -333,6 +366,12 @@ export function ReportsTriageList({
                         {item.targetType === "job" ? (
                           <Briefcase
                             className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ) : item.targetType === "review" ? (
+                          <MessageSquareText
+                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent-coral)]"
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
@@ -485,7 +524,7 @@ export function ReportsTriageList({
           className="flex items-center justify-between gap-2"
         >
           <Link
-            href={buildReportsHref(activeStatus, Math.max(1, page - 1))}
+            href={buildReportsHref(activeStatus, activeType, Math.max(1, page - 1))}
             aria-disabled={page <= 1}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
@@ -501,7 +540,7 @@ export function ReportsTriageList({
           </span>
 
           <Link
-            href={buildReportsHref(activeStatus, Math.min(totalPages, page + 1))}
+            href={buildReportsHref(activeStatus, activeType, Math.min(totalPages, page + 1))}
             aria-disabled={page >= totalPages}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),

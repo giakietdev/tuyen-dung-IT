@@ -4,6 +4,7 @@ import { Flag } from "lucide-react";
 import {
   ReportsTriageList,
   type ReportStatusFilter,
+  type ReportTypeFilter,
 } from "@/features/admin/components/reports-triage-list";
 import { listReportsAdminFilterSchema } from "@/features/admin/ops-schemas";
 import { getOpenReportsCount, listReportsForAdmin } from "@/features/admin/ops-service";
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
 export default async function AdminReportsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ status?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; type?: string; page?: string }>;
 }>) {
   try {
     await requirePlatformAdmin({ allowRedirect: true });
@@ -44,17 +45,21 @@ export default async function AdminReportsPage({
   const rawParams = await searchParams;
   const parsed = listReportsAdminFilterSchema.safeParse({
     status: rawParams.status ?? "open",
+    type: rawParams.type ?? "all",
     page: rawParams.page ?? 1,
     pageSize: 25,
   });
 
   const activeStatus: ReportStatusFilter =
     parsed.success && parsed.data.status ? parsed.data.status : "open";
+  const activeType: ReportTypeFilter =
+    parsed.success && parsed.data.type ? parsed.data.type : "all";
   const page = parsed.success ? parsed.data.page : 1;
 
   const [reportsResult, openCount] = await Promise.all([
     listReportsForAdmin({
       status: activeStatus,
+      type: activeType,
       page,
       pageSize: 25,
     }),
@@ -64,9 +69,9 @@ export default async function AdminReportsPage({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <Flag
-            className="h-6 w-6 text-[var(--accent-coral)]"
+            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-coral)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -80,6 +85,7 @@ export default async function AdminReportsPage({
       <ReportsTriageList
         items={reportsResult.items}
         activeStatus={activeStatus}
+        activeType={activeType}
         openCount={openCount}
         total={reportsResult.total}
         page={reportsResult.page}

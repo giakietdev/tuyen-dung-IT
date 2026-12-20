@@ -8,6 +8,8 @@ import {
   Ban,
   Building2,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   FileText,
   Globe,
@@ -15,6 +17,7 @@ import {
   Info,
   MapPin,
   RotateCcw,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
   User,
@@ -23,7 +26,7 @@ import {
 } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,6 +60,11 @@ export interface OrgModerationListProps {
   organizations: AdminOrganizationListItem[];
   activeStatus: NonNullable<OrgStatusFilter>;
   pendingCount: number;
+  query?: string;
+  targetId?: string | null;
+  total?: number;
+  page?: number;
+  pageSize?: number;
 }
 
 type ReasonMode = "reject" | "suspend";
@@ -126,17 +134,82 @@ function getOrgStatusBadge(status: OrgVerificationStatus): {
   }
 }
 
+function normalizeLocationCompare(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/\btp\.?\s*/g, "")
+    .replace(/\s+/g, " ");
+}
+
+function formatOrgAddressWithCity(
+  address: string | null | undefined,
+  citySlug: string | null | undefined
+): string {
+  const trimmedAddress = address?.trim() || "";
+  const cityLabel = citySlug ? formatCityLabel(citySlug) : "";
+
+  if (trimmedAddress && cityLabel) {
+    const normalizedAddress = normalizeLocationCompare(trimmedAddress);
+    const normalizedCity = normalizeLocationCompare(cityLabel);
+    if (normalizedCity && normalizedAddress.includes(normalizedCity)) {
+      return trimmedAddress;
+    }
+    return `${trimmedAddress}, ${cityLabel}`;
+  }
+
+  return trimmedAddress || cityLabel || "Chưa cập nhật";
+}
+
+function buildOrganizationsHref(params: {
+  status: NonNullable<OrgStatusFilter>;
+  query?: string;
+  page?: number;
+}): string {
+  const qs = new URLSearchParams();
+  qs.set("status", params.status);
+  if (params.query?.trim()) {
+    qs.set("q", params.query.trim());
+  }
+  if (params.page && params.page > 1) {
+    qs.set("page", String(params.page));
+  }
+  return `/admin/organizations?${qs.toString()}`;
+}
+
 export function OrgModerationList({
   organizations,
   activeStatus,
   pendingCount,
+  query = "",
+  targetId = null,
+  total,
+  page = 1,
+  pageSize = 20,
 }: OrgModerationListProps) {
   const router = useRouter();
+  const [searchInput, setSearchInput] = React.useState(query);
   const [busyOrgId, setBusyOrgId] = React.useState<string | null>(null);
   const [reasonDraft, setReasonDraft] = React.useState<ReasonDraft | null>(null);
   const [quotaDraft, setQuotaDraft] = React.useState<QuotaDraft | null>(null);
   const [feedbackByOrg, setFeedbackByOrg] = React.useState<Record<string, RowFeedback>>({});
   const [previewOrg, setPreviewOrg] = React.useState<AdminOrganizationListItem | null>(null);
+
+  const effectiveTotal = total ?? organizations.length;
+  const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize));
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    router.push(buildOrganizationsHref({ status: activeStatus, query: searchInput, page: 1 }));
+  }
+
+  function handleResetSearch() {
+    setSearchInput("");
+    router.push(buildOrganizationsHref({ status: activeStatus, page: 1 }));
+  }
 
   async function executeAction(
     orgId: string,
@@ -286,34 +359,87 @@ export function OrgModerationList({
         <p>{t("moderation.reactivationSafetyNote")}</p>
       </div>
 
-      <nav
-        aria-label="Lọc trạng thái doanh nghiệp"
-        className="flex flex-wrap items-center gap-2 border-b border-[var(--border-default)] pb-3"
-      >
-        {ORG_FILTER_TABS.map((tab) => {
-          const isActive = activeStatus === tab.value;
-          return (
-            <Link
-              key={tab.value}
-              href={`/admin/organizations?status=${tab.value}`}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
-                isActive
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
-                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              )}
-            >
-              <span>{tab.label}</span>
-              {tab.value === "pending" ? (
-                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
-                  {pendingCount}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="flex flex-col gap-3 border-b border-[var(--border-default)] pb-3">
+        <nav
+          aria-label="Lọc trạng thái doanh nghiệp"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {ORG_FILTER_TABS.map((tab) => {
+            const isActive = activeStatus === tab.value;
+            return (
+              <Link
+                key={tab.value}
+                href={buildOrganizationsHref({ status: tab.value, query })}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+                  isActive
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
+                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <span>{tab.label}</span>
+                {tab.value === "pending" ? (
+                  <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
+                    {pendingCount}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-md">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label={t("adminOps.searchOrgsPlaceholder")}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder={t("adminOps.searchOrgsPlaceholder")}
+              className="pl-9"
+            />
+          </div>
+          <Button type="submit" size="sm">
+            <span>Tìm kiếm</span>
+          </Button>
+          {query ? (
+            <Button type="button" size="sm" variant="ghost" onClick={handleResetSearch}>
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Đặt lại</span>
+            </Button>
+          ) : null}
+          <span className="ml-auto text-xs text-[var(--text-muted)] tabular-nums">
+            {t("adminOps.paginationSummary", {
+              page,
+              totalPages,
+              total: effectiveTotal,
+            })}
+          </span>
+        </form>
+      </div>
+
+      {targetId ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fed7aa] bg-[var(--accent-coral-soft)]/70 px-4 py-2.5 text-sm text-[var(--accent-coral-text)]"
+        >
+          <span className="font-medium">
+            {t("adminOps.filteredByTargetIdNotice", { id: targetId.slice(0, 8) })}
+          </span>
+          <Link
+            href={buildOrganizationsHref({ status: activeStatus, query })}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {t("adminOps.clearTargetFilterAction")}
+          </Link>
+        </div>
+      ) : null}
 
       {organizations.length === 0 ? (
         <Card>
@@ -343,8 +469,16 @@ export function OrgModerationList({
             const activeQuotaForm = quotaDraft?.orgId === org.id ? quotaDraft : null;
             const feedback = feedbackByOrg[org.id];
 
+            const isTargeted = Boolean(targetId && org.id === targetId);
+
             return (
-              <Card key={org.id} className="transition-colors duration-150 hover:border-[var(--border-strong)]">
+              <Card
+                key={org.id}
+                className={cn(
+                  "transition-colors duration-150 hover:border-[var(--border-strong)]",
+                  isTargeted ? "border-[var(--accent-coral)] ring-2 ring-[var(--accent-coral)]/25" : undefined
+                )}
+              >
                 <CardContent className="flex flex-col gap-4 p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div className="flex items-start gap-3">
@@ -758,6 +892,45 @@ export function OrgModerationList({
         </div>
       )}
 
+      {totalPages > 1 ? (
+        <nav
+          aria-label="Phân trang doanh nghiệp"
+          className="flex items-center justify-between gap-2"
+        >
+          <Link
+            href={buildOrganizationsHref({ status: activeStatus, query, page: Math.max(1, page - 1) })}
+            aria-disabled={page <= 1}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page <= 1 ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("adminOps.paginationPrev")}</span>
+          </Link>
+
+          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+            {t("adminOps.paginationSummary", { page, totalPages, total: effectiveTotal })}
+          </span>
+
+          <Link
+            href={buildOrganizationsHref({
+              status: activeStatus,
+              query,
+              page: Math.min(totalPages, page + 1),
+            })}
+            aria-disabled={page >= totalPages}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page >= totalPages ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <span>{t("adminOps.paginationNext")}</span>
+            <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </nav>
+      ) : null}
+
       <Sheet
         open={previewOrg !== null}
         onOpenChange={(open) => {
@@ -817,12 +990,7 @@ export function OrgModerationList({
                   <div>
                     <dt className="text-[var(--text-muted)]">Địa chỉ văn phòng</dt>
                     <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                      {[
-                        previewOrg.address,
-                        previewOrg.citySlug ? formatCityLabel(previewOrg.citySlug) : null,
-                      ]
-                        .filter(Boolean)
-                        .join(", ") || "Chưa cập nhật"}
+                      {formatOrgAddressWithCity(previewOrg.address, previewOrg.citySlug)}
                     </dd>
                   </div>
                   <div>

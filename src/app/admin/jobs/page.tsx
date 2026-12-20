@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Briefcase } from "lucide-react";
 import { JobModerationList } from "@/features/admin/components/job-moderation-list";
-import { getAdminModerationSummary, listJobsForAdmin } from "@/features/admin/queries";
+import {
+  getAdminModerationSummary,
+  listJobsForAdminPaginated,
+} from "@/features/admin/queries";
 import { jobStatusFilterSchema } from "@/features/admin/schemas";
 import {
   ForbiddenError,
@@ -21,10 +24,12 @@ export const metadata: Metadata = {
   },
 };
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default async function AdminJobsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; id?: string; page?: string }>;
 }>) {
   try {
     await requirePlatformAdmin({ allowRedirect: true });
@@ -42,18 +47,29 @@ export default async function AdminJobsPage({
   const parsedStatus = jobStatusFilterSchema.safeParse(rawParams.status);
   const activeStatus =
     parsedStatus.success && parsedStatus.data ? parsedStatus.data : "pending_moderation";
+  const query = rawParams.q?.trim() || "";
+  const rawId = rawParams.id?.trim() || "";
+  const targetId = UUID_REGEX.test(rawId) ? rawId : null;
+  const parsedPage = Number(rawParams.page);
+  const safePage = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
-  const [jobs, summary] = await Promise.all([
-    listJobsForAdmin(activeStatus, 100),
+  const [jobsResult, summary] = await Promise.all([
+    listJobsForAdminPaginated({
+      status: activeStatus,
+      query: query || undefined,
+      targetId: targetId ?? undefined,
+      page: safePage,
+      pageSize: 20,
+    }),
     getAdminModerationSummary(),
   ]);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <Briefcase
-            className="h-6 w-6 text-[var(--accent-primary)]"
+            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-primary)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -65,9 +81,14 @@ export default async function AdminJobsPage({
       </div>
 
       <JobModerationList
-        jobs={jobs}
+        jobs={jobsResult.items}
         activeStatus={activeStatus}
         pendingCount={summary.pendingJobsCount}
+        query={query}
+        targetId={targetId}
+        total={jobsResult.total}
+        page={jobsResult.page}
+        pageSize={jobsResult.pageSize}
       />
     </div>
   );
