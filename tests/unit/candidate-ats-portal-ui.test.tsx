@@ -221,9 +221,13 @@ describe("CandidateInterviewPicker", () => {
       screen.getByRole("link", { name: /https:\/\/meet\.google\.com\/vnit-tech-round1/i }),
     ).toBeInTheDocument();
 
-    // Open reschedule dialog and submit
-    fireEvent.click(screen.getByRole("button", { name: /Đề nghị đổi lịch/i }));
-    fireEvent.change(screen.getByLabelText(/Lý do & khung giờ mong muốn/i), {
+    // Open reschedule dialog once the transition settles and button is enabled
+    const rescheduleBtn = screen.getByRole("button", { name: /Đề nghị đổi lịch/i });
+    await waitFor(() => {
+      expect(rescheduleBtn).not.toBeDisabled();
+    });
+    fireEvent.click(rescheduleBtn);
+    fireEvent.change(await screen.findByLabelText(/Lý do & khung giờ mong muốn/i), {
       target: { value: "Xin dời sang chiều thứ 6 giúp mình." },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Xác nhận$/i }));
