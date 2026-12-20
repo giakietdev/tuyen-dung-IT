@@ -13,6 +13,7 @@ import {
   type ReportFeedbackType,
 } from "@/db/schema";
 import {
+  ADMIN_FILTER_SELECT_CLASS,
   AdminCompactRiskPills,
   AdminQueueFilterBar,
   AdminQueuePagination,
@@ -70,9 +71,6 @@ const TABLE_HEADERS: ReadonlyArray<AdminQueueTableHeader> = [
   { key: "status", label: "Trạng thái" },
   { key: "actions", label: "Thao tác", align: "right" },
 ];
-
-const FILTER_SELECT_CLASS =
-  "flex h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 sm:w-56";
 
 function buildReportsHref(
   status: ReportStatusFilter,
@@ -341,7 +339,7 @@ export function ReportsTriageList({
               const nextType = event.target.value as ReportTypeFilter;
               router.push(buildReportsHref(activeStatus, nextType, 1, targetId));
             }}
-            className={FILTER_SELECT_CLASS}
+            className={ADMIN_FILTER_SELECT_CLASS}
           >
             <option value="all">{t("adminOps.filterTypeAll")}</option>
             {REPORT_FEEDBACK_TYPES.map((reportType) => (

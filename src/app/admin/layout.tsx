@@ -16,6 +16,8 @@ import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { getAdminModerationSummary } from "@/features/admin/queries";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { getUnreadNotificationsCount } from "@/features/notifications/service";
 import {
   ForbiddenError,
   requirePlatformAdmin,
@@ -69,6 +71,8 @@ export default async function AdminLayout({
   }
 
   const summary = await getAdminModerationSummary();
+  // Run sequentially after getAdminModerationSummary() to preserve PM-011 (<= 4 concurrent queries)
+  const unreadNotificationsCount = await getUnreadNotificationsCount(session.user.id);
   const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
 
   const roleDisplayLabel =
@@ -106,6 +110,7 @@ export default async function AdminLayout({
             <Badge variant="sky" className="hidden font-medium sm:inline-flex">
               {roleDisplayLabel}
             </Badge>
+            <NotificationBell initialUnreadCount={unreadNotificationsCount} />
             <SignOutButton compact />
           </div>
         </div>

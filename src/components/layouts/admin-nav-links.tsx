@@ -9,6 +9,7 @@ import {
   NavOrgModerationCraftIcon,
   NavReportsCraftIcon,
   NavSkillsCraftIcon,
+  NavUsersCraftIcon,
 } from "@/components/icons/craft-icons";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,14 @@ export function AdminNavLinks({
       tone: "coral" as const,
       exact: false,
       count: pendingJobsCount,
+    },
+    {
+      href: "/admin/users",
+      label: t("adminOps.navUsers"),
+      icon: NavUsersCraftIcon,
+      tone: "sky" as const,
+      exact: false,
+      count: null,
     },
     {
       href: "/admin/skills",

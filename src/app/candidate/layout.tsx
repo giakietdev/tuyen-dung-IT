@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { ForbiddenError, requireSession, UnauthorizedError } from "@/features/auth/guards";
+import { getUnreadNotificationsCount } from "@/features/notifications/service";
 import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const metadata: Metadata = {
@@ -34,7 +35,11 @@ export default async function CandidateLayout({
     throw error;
   }
 
-  const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
+  const [reqHeaders, initialUnreadNotificationsCount] = await Promise.all([
+    headers(),
+    getUnreadNotificationsCount(session.user.id),
+  ]);
+  const initialWelcomeOpen = reqHeaders.get(WELCOME_HEADER_NAME) === "1";
 
   return (
     <CandidateShell
@@ -43,6 +48,7 @@ export default async function CandidateLayout({
         email: session.user.email,
       }}
       initialWelcomeOpen={initialWelcomeOpen}
+      initialUnreadNotificationsCount={initialUnreadNotificationsCount}
     >
       {children}
     </CandidateShell>

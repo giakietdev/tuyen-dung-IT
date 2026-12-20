@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  ADMIN_FILTER_SELECT_CLASS,
   AdminCompactRiskPills,
   AdminFeedbackBanner,
   AdminQueueFilterBar,
@@ -429,7 +430,7 @@ export function ReviewModerationList({
                 }),
               );
             }}
-            className="h-9 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+            className={ADMIN_FILTER_SELECT_CLASS}
           >
             {RISK_FLAG_FILTERS.map((flagFilter) => (
               <option key={flagFilter.value} value={flagFilter.value}>

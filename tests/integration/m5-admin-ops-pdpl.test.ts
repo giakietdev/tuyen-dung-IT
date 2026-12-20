@@ -283,16 +283,21 @@ describe("M5 Admin Ops — RBAC, Skill Taxonomy CRUD, Atomic Merge, Org Quota, R
     }
   });
 
-  it("supports Skill CRUD, blocks deleting referenced skills, and executes Atomic Skill Merge cleanly", async () => {
+  it("supports Skill CRUD for admin, restricts delete/merge to superadmin (+2FA), and executes Atomic Skill Merge cleanly", async () => {
     const admin = await signUpUser("admin-skills");
+    const superadmin = await signUpUser("superadmin-skills");
     await db
       .update(users)
       .set({ platformRole: "admin", twoFactorEnabled: true })
       .where(eq(users.id, admin.user.id));
+    await db
+      .update(users)
+      .set({ platformRole: "superadmin", twoFactorEnabled: true })
+      .where(eq(users.id, superadmin.user.id));
 
     hoisted.currentHeaders = admin.headers;
 
-    // Create source, target, and deletable skills
+    // Regular admin (+2FA) can create & update skills
     const sourceCreate = await createSkillAction({
       name: `ReactJS ${TEST_RUN_ID}`,
       canonicalSlug: `reactjs-${TEST_RUN_ID}`,
@@ -326,13 +331,34 @@ describe("M5 Admin Ops — RBAC, Skill Taxonomy CRUD, Atomic Merge, Org Quota, R
     if (!unusedCreate.ok) throw new Error(unusedCreate.error);
     createdSkillIds.push(unusedCreate.skill.id);
 
-    // Update unused skill then delete it
+    // Regular admin (+2FA) succeeds on updateSkillAction
     const updatedUnused = await updateSkillAction({
       skillId: unusedCreate.skill.id,
       name: `Unused Skill Renamed ${TEST_RUN_ID}`,
       aliases: ["legacy-unused"],
     });
     expect(updatedUnused.ok).toBe(true);
+
+    // Regular admin (+2FA) MUST receive 403 FORBIDDEN on deleteSkillAction & mergeSkillsAction (v2.9-B Q2=A)
+    const adminBlockedDelete = await deleteSkillAction({ skillId: unusedCreate.skill.id });
+    expect(adminBlockedDelete.ok).toBe(false);
+    if (!adminBlockedDelete.ok) {
+      expect(adminBlockedDelete.code).toBe("FORBIDDEN");
+      expect(adminBlockedDelete.statusCode).toBe(403);
+    }
+
+    const adminBlockedMerge = await mergeSkillsAction({
+      sourceSkillId: sourceCreate.skill.id,
+      targetSkillId: targetCreate.skill.id,
+    });
+    expect(adminBlockedMerge.ok).toBe(false);
+    if (!adminBlockedMerge.ok) {
+      expect(adminBlockedMerge.code).toBe("FORBIDDEN");
+      expect(adminBlockedMerge.statusCode).toBe(403);
+    }
+
+    // Superadmin (+2FA) succeeds on deleteSkillAction & mergeSkillsAction
+    hoisted.currentHeaders = superadmin.headers;
 
     const deletedUnused = await deleteSkillAction({ skillId: unusedCreate.skill.id });
     expect(deletedUnused.ok).toBe(true);
@@ -365,7 +391,7 @@ describe("M5 Admin Ops — RBAC, Skill Taxonomy CRUD, Atomic Merge, Org Quota, R
 
     // Self-merge MUST be rejected (400)
     const selfMerge = await mergeSkills({
-      actorUserId: admin.user.id,
+      actorUserId: superadmin.user.id,
       sourceSkillId: targetCreate.skill.id,
       targetSkillId: targetCreate.skill.id,
     });
@@ -375,7 +401,7 @@ describe("M5 Admin Ops — RBAC, Skill Taxonomy CRUD, Atomic Merge, Org Quota, R
       expect(selfMerge.statusCode).toBe(400);
     }
 
-    // Execute atomic merge
+    // Execute atomic merge as superadmin
     const mergeRes = await mergeSkillsAction({
       sourceSkillId: sourceCreate.skill.id,
       targetSkillId: targetCreate.skill.id,
@@ -436,11 +462,11 @@ describe("M5 Admin Ops — RBAC, Skill Taxonomy CRUD, Atomic Merge, Org Quota, R
     const searchByAlias = await listSkillsForAdmin({ query: `reactjs-${TEST_RUN_ID}` });
     expect(searchByAlias.some((item) => item.id === targetCreate.skill.id)).toBe(true);
 
-    // Verify audit log recorded skill.merged
+    // Verify audit log recorded skill.merged under superadmin actor
     const mergeAudit = await queryAuditLogs({
       action: "skill.merged",
       targetType: "skill",
-      actorQuery: admin.user.email,
+      actorQuery: superadmin.user.email,
     });
     expect(mergeAudit.total).toBeGreaterThanOrEqual(1);
     const entry = mergeAudit.items.find((item) => item.targetId === targetCreate.skill.id);

@@ -29,8 +29,9 @@ export default async function AdminSkillsPage({
 }: Readonly<{
   searchParams: Promise<{ q?: string; category?: string; page?: string }>;
 }>) {
+  let session;
   try {
-    await requirePlatformAdmin({ allowRedirect: true });
+    session = await requirePlatformAdmin({ allowRedirect: true });
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       redirect("/auth/sign-in?next=%2Fadmin%2Fskills");
@@ -40,6 +41,8 @@ export default async function AdminSkillsPage({
     }
     throw error;
   }
+
+  const canManageDestructiveSkills = session.user.platformRole === "superadmin";
 
   const rawParams = await searchParams;
   const parsed = listSkillsAdminFilterSchema.safeParse({
@@ -87,6 +90,7 @@ export default async function AdminSkillsPage({
         total={skillsResult.total}
         page={skillsResult.page}
         pageSize={skillsResult.pageSize}
+        canManageDestructiveSkills={canManageDestructiveSkills}
       />
     </div>
   );

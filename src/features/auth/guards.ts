@@ -188,6 +188,20 @@ export async function requirePlatformAdmin(
 }
 
 /**
+ * Enforces Platform Super Administrator access: inherits requirePlatformAdmin (including 2FA)
+ * and additionally requires platformRole === "superadmin".
+ */
+export async function requireSuperAdmin(
+  options?: PlatformAdminGuardOptions
+): Promise<VerifiedSession> {
+  const verified = await requirePlatformAdmin(options);
+  if (verified.user.platformRole !== "superadmin") {
+    throw new ForbiddenError("Super administrator access required");
+  }
+  return verified;
+}
+
+/**
  * URL-scoped multi-tenant guard.
  * Authorizes (userId, orgSlug) directly against organizations JOIN members.
  * NEVER reads session.activeOrganizationId to prevent cross-tab tenant leakage.

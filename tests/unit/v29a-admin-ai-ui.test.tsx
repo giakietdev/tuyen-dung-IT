@@ -695,6 +695,9 @@ describe("v2.9-A Static UI Design Floor (Zero Sparkles, Zero Emoji Icons)", () =
     "src/features/admin/components/job-detail-drawer.tsx",
     "src/features/admin/components/review-moderation-list.tsx",
     "src/features/admin/components/review-detail-drawer.tsx",
+    "src/features/admin/components/user-management-list.tsx",
+    "src/features/admin/components/user-detail-drawer.tsx",
+    "src/features/notifications/components/notification-bell.tsx",
   ];
 
   it("contains zero <Sparkles references and zero emoji icons across all v2.9-A admin components", () => {

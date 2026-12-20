@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GitMerge,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
@@ -49,6 +50,7 @@ export interface SkillsManagerProps {
   total?: number;
   page?: number;
   pageSize?: number;
+  canManageDestructiveSkills?: boolean;
 }
 
 interface SkillFormState {
@@ -133,6 +135,7 @@ export function SkillsManager({
   total,
   page = 1,
   pageSize = 30,
+  canManageDestructiveSkills = true,
 }: SkillsManagerProps) {
   const router = useRouter();
   const isServerPaginated = total !== undefined;
@@ -223,6 +226,9 @@ export function SkillsManager({
   }
 
   function openMergeDialog(preselectedSourceId?: string) {
+    if (!canManageDestructiveSkills) {
+      return;
+    }
     const sourceId = preselectedSourceId ?? mergePool[0]?.id ?? "";
     setMergeDialog({
       sourceSkillId: sourceId,
@@ -289,7 +295,7 @@ export function SkillsManager({
   }
 
   async function handleConfirmDeleteSkill() {
-    if (!deleteConfirmSkill) {
+    if (!canManageDestructiveSkills || !deleteConfirmSkill) {
       return;
     }
     const skill = deleteConfirmSkill;
@@ -315,7 +321,7 @@ export function SkillsManager({
 
   async function handleConfirmMerge(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mergeDialog) {
+    if (!canManageDestructiveSkills || !mergeDialog) {
       return;
     }
 
@@ -426,7 +432,12 @@ export function SkillsManager({
             type="button"
             variant="outline"
             size="sm"
-            disabled={mergePool.length < 2}
+            disabled={!canManageDestructiveSkills || mergePool.length < 2}
+            title={
+              !canManageDestructiveSkills
+                ? t("adminOps.superadminOnlySkillDestructive")
+                : undefined
+            }
             onClick={() => openMergeDialog()}
           >
             <GitMerge className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -439,6 +450,16 @@ export function SkillsManager({
           </Button>
         </div>
       </div>
+
+      {!canManageDestructiveSkills ? (
+        <div
+          role="note"
+          className="flex items-start gap-2 rounded-xl border border-[#bae6fd] bg-[var(--accent-sky-soft)]/70 px-4 py-2.5 text-xs font-medium text-[var(--accent-sky-text)]"
+        >
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("adminOps.superadminOnlySkillDestructive")}</span>
+        </div>
+      ) : null}
 
       {feedback ? (
         <div
@@ -540,7 +561,12 @@ export function SkillsManager({
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={mergePool.length < 2}
+                      disabled={!canManageDestructiveSkills || mergePool.length < 2}
+                      title={
+                        !canManageDestructiveSkills
+                          ? t("adminOps.superadminOnlySkillDestructive")
+                          : undefined
+                      }
                       onClick={() => openMergeDialog(skill.id)}
                     >
                       <GitMerge className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -551,15 +577,21 @@ export function SkillsManager({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      disabled={!canDelete || isDeleting}
+                      disabled={!canManageDestructiveSkills || !canDelete || isDeleting}
                       title={
-                        canDelete
-                          ? "Xóa kỹ năng chưa được dùng"
-                          : "Kỹ năng đang gắn với tin tuyển dụng — hãy dùng Gộp kỹ năng"
+                        !canManageDestructiveSkills
+                          ? t("adminOps.superadminOnlySkillDestructive")
+                          : canDelete
+                            ? "Xóa kỹ năng chưa được dùng"
+                            : "Kỹ năng đang gắn với tin tuyển dụng — hãy dùng Gộp kỹ năng"
                       }
-                      onClick={() => setDeleteConfirmSkill(skill)}
+                      onClick={() => {
+                        if (canManageDestructiveSkills) {
+                          setDeleteConfirmSkill(skill);
+                        }
+                      }}
                       className={
-                        canDelete
+                        canManageDestructiveSkills && canDelete
                           ? "text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)]"
                           : undefined
                       }

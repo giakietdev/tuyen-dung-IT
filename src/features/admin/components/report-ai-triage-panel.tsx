@@ -298,7 +298,7 @@ export function ReportAiTriagePanel({
               onChange={(event) =>
                 setBulkStatus(event.target.value as "resolved" | "dismissed")
               }
-              className="h-8 max-w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none"
+              className="block h-8 max-w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-xs leading-normal text-[var(--text-primary)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none"
             >
               <option value="resolved">{t("adminOps.reportStatuses.resolved")}</option>
               <option value="dismissed">{t("adminOps.reportStatuses.dismissed")}</option>
