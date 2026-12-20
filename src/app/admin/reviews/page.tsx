@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MessageSquareText } from "lucide-react";
+import { AdminInfoToggletip } from "@/features/admin/components/admin-queue-primitives";
 import { ReviewModerationList } from "@/features/admin/components/review-moderation-list";
 import { getAdminModerationSummary } from "@/features/admin/queries";
 import {
@@ -79,20 +80,20 @@ export default async function AdminReviewsPage({
   const displayedPage = reviewsResult.page;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="flex items-center gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <MessageSquareText
-            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-coral)]"
+            className="h-6 w-6 shrink-0 text-[var(--accent-coral)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
           <span>Kiểm duyệt Đánh giá Công ty</span>
         </h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          Rà soát các đánh giá ẩn danh bị gắn cờ rủi ro, xử lý báo cáo vi phạm và áp dụng strike
-          chống lạm dụng qua Blind Vault.
-        </p>
+        <AdminInfoToggletip
+          triggerLabel={t("adminOps.reviewBlindVaultTrigger")}
+          content="Hàng đợi kiểm duyệt ẩn danh tuyệt đối (Blind Vault): quản trị viên không thể xem danh tính tác giả. Khi phê duyệt, bài sẽ được đưa vào lô xuất bản 02:00 UTC (tối thiểu sau 2 ngày) và tự động xóa token escrow."
+        />
       </div>
 
       <ReviewModerationList

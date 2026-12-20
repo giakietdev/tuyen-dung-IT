@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AdminReasonAssistBar } from "@/features/admin/components/admin-reason-assist-bar";
 import { JobModerationList } from "@/features/admin/components/job-moderation-list";
 import { OrgModerationList } from "@/features/admin/components/org-moderation-list";
@@ -205,18 +205,28 @@ describe("v2.9-A ReportsTriageList (Cluster, HR Reporter, Preview, AI Triage, Bu
       />
     );
 
-    // Tier-0 badges & target preview <details>
-    expect(screen.getByText("3 báo cáo mở cùng mục tiêu")).toBeInTheDocument();
+    // Compact table row displays cluster & HR signals; open Side Drawer for full Tier-0 & AI Triage
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách báo cáo và góp ý",
+    });
+    expect(within(tableRegion).getByText("3 báo cáo")).toBeInTheDocument();
+    expect(within(tableRegion).getByText("HR nội bộ")).toBeInTheDocument();
+
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Xử lý" }));
+    const dialog = screen.getByRole("dialog");
+
+    // Tier-0 badges & target preview <details> inside Side Drawer
+    expect(within(dialog).getByText("3 báo cáo mở cùng mục tiêu")).toBeInTheDocument();
     expect(
-      screen.getByText("Người báo cáo là HR / thành viên công ty bị đánh giá")
+      within(dialog).getByText("Người báo cáo là HR / thành viên công ty bị đánh giá")
     ).toBeInTheDocument();
-    expect(screen.getByText("Xem nhanh nội dung mục tiêu")).toBeInTheDocument();
+    expect(within(dialog).getByText("Xem nhanh nội dung mục tiêu")).toBeInTheDocument();
     expect(
-      screen.getByText(/Ưu điểm: Đồng nghiệp thân thiện/i)
+      within(dialog).getByText(/Ưu điểm: Đồng nghiệp thân thiện/i)
     ).toBeInTheDocument();
 
     // AI Triage panel
-    fireEvent.click(screen.getByRole("button", { name: /Phân tích AI đối chiếu/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Phân tích AI đối chiếu/i }));
     await waitFor(() => {
       expect(mockAnalyzeReportTriage).toHaveBeenCalledWith({
         reportId: clusteredReviewReport.id,
@@ -225,12 +235,12 @@ describe("v2.9-A ReportsTriageList (Cluster, HR Reporter, Preview, AI Triage, Bu
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Cảnh báo xung đột lợi ích")).toBeInTheDocument();
+      expect(within(dialog).getByText("Cảnh báo xung đột lợi ích")).toBeInTheDocument();
     });
 
     // Human-in-the-loop insert fills the note input, does NOT auto-submit status update
-    fireEvent.click(screen.getByRole("button", { name: /Chèn ghi chú xử lý/i }));
-    const noteInput = screen.getByLabelText("Ghi chú xử lý") as HTMLInputElement;
+    fireEvent.click(within(dialog).getByRole("button", { name: /Chèn ghi chú xử lý/i }));
+    const noteInput = within(dialog).getByLabelText("Ghi chú xử lý") as HTMLInputElement;
     expect(noteInput.value).toBe(
       "Đã rà soát nội dung bài đánh giá: chưa ghi nhận vi phạm tiêu chuẩn cộng đồng."
     );
@@ -238,7 +248,7 @@ describe("v2.9-A ReportsTriageList (Cluster, HR Reporter, Preview, AI Triage, Bu
 
     // Bulk Close button
     fireEvent.click(
-      screen.getByRole("button", { name: /Đóng tất cả \(3\) báo cáo cùng mục tiêu/i })
+      within(dialog).getByRole("button", { name: /Đóng tất cả \(3\) báo cáo cùng mục tiêu/i })
     );
     await waitFor(() => {
       expect(mockBulkUpdateReports).toHaveBeenCalledWith({
@@ -342,10 +352,21 @@ describe("v2.9-A OrgModerationList (Shell Farm Badge & KYB AI Panel)", () => {
       <OrgModerationList organizations={[suspiciousOrg]} activeStatus="pending" pendingCount={1} />
     );
 
-    expect(screen.getByText("Shell Farm: liên kết 1 org bị khóa/từ chối")).toBeInTheDocument();
-    expect(screen.getByText("Trùng MST với 1 org bị khóa/từ chối")).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    expect(
+      within(tableRegion).getByText("Shell Farm: liên kết 1 org bị khóa/từ chối")
+    ).toBeInTheDocument();
+    expect(
+      within(tableRegion).getByText("Trùng MST với 1 org bị khóa/từ chối")
+    ).toBeInTheDocument();
+    expect(within(tableRegion).queryByRole("button", { name: "Phê duyệt" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Phân tích KYB AI/i }));
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Xem & xử lý" }));
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: /Phân tích KYB AI/i }));
     await waitFor(() => {
       expect(mockAnalyzeOrgKyb).toHaveBeenCalledWith({
         organizationId: suspiciousOrg.id,
@@ -354,9 +375,9 @@ describe("v2.9-A OrgModerationList (Shell Farm Badge & KYB AI Panel)", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Rủi ro KYB: Nghiêm trọng")).toBeInTheDocument();
-      expect(screen.getByText("FPT Software")).toBeInTheDocument();
-      expect(screen.getByText(/độ tương đồng 82%/i)).toBeInTheDocument();
+      expect(within(dialog).getByText("Rủi ro KYB: Nghiêm trọng")).toBeInTheDocument();
+      expect(within(dialog).getByText("FPT Software")).toBeInTheDocument();
+      expect(within(dialog).getByText(/độ tương đồng 82%/i)).toBeInTheDocument();
     });
     expect(mockRejectOrg).not.toHaveBeenCalled();
     expect(mockSuspendOrg).not.toHaveBeenCalled();
@@ -444,21 +465,36 @@ describe("v2.9-A JobModerationList (Separate JD Quality Label & Safe AI Re-Scan)
       />
     );
 
-    const scamGroup = screen.getByLabelText("Đánh giá rủi ro lừa đảo");
-    const jdQualityGroup = screen.getByLabelText("Chất lượng JD (tham khảo)");
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách tin tuyển dụng cần kiểm duyệt",
+    });
+    const rowScamGroup = within(tableRegion).getByLabelText("Đánh giá rủi ro lừa đảo");
+    const rowJdQualityGroup = within(tableRegion).getByLabelText("Chất lượng JD (tham khảo)");
+    expect(rowScamGroup).toBeInTheDocument();
+    expect(rowJdQualityGroup).toBeInTheDocument();
+    expect(rowScamGroup).not.toBe(rowJdQualityGroup);
+    expect(rowJdQualityGroup).toHaveTextContent("JD: Hạng B (78)");
+
+    // Risk-gated (medium risk): open Side Drawer to inspect full JD quality & run safe AI re-scan
+    expect(within(tableRegion).queryByRole("button", { name: "Phê duyệt" })).not.toBeInTheDocument();
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Xem & xử lý" }));
+    const dialog = screen.getByRole("dialog");
+
+    const scamGroup = within(dialog).getByLabelText("Đánh giá rủi ro lừa đảo");
+    const jdQualityGroup = within(dialog).getByLabelText("Chất lượng JD (tham khảo)");
     expect(scamGroup).toBeInTheDocument();
     expect(jdQualityGroup).toBeInTheDocument();
     expect(scamGroup).not.toBe(jdQualityGroup);
     expect(jdQualityGroup).toHaveTextContent("Chất lượng JD (tham khảo): Hạng B (78/100)");
 
-    fireEvent.click(screen.getByRole("button", { name: /Quét lại AI an toàn/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Quét lại AI an toàn/i }));
     await waitFor(() => {
       expect(mockRescanJobScam).toHaveBeenCalledWith({ jobId: sampleJob.id });
     });
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Đã quét lại AI an toàn và cập nhật đánh giá rủi ro/i)
+        within(dialog).getByText(/Đã quét lại AI an toàn và cập nhật đánh giá rủi ro/i)
       ).toBeInTheDocument();
     });
     expect(mockApproveJob).not.toHaveBeenCalled();
@@ -540,44 +576,125 @@ describe("v2.9-A ReviewModerationList (Deep-Link Reports, Safe AI Re-Scan, Manua
       />
     );
 
-    // 1. Open reports link carries exact review_violation + targetId filters
-    const openReportsLink = screen.getByRole("link", { name: /2 báo cáo mở/i });
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách đánh giá công ty cần kiểm duyệt",
+    });
+
+    // 1. Open reports link carries exact review_violation + targetId filters; flagged review blocks quick approve
+    const openReportsLink = within(tableRegion).getByRole("link", { name: /2 báo cáo mở/i });
     expect(openReportsLink).toHaveAttribute(
       "href",
       `/admin/reports?status=open&type=review_violation&targetId=${quarantinedReview.id}`
     );
+    expect(within(tableRegion).queryByRole("button", { name: "Phê duyệt" })).not.toBeInTheDocument();
+
+    // Open Side Drawer for full review details, AI re-scan, and Reject strike check
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Xem & xử lý" }));
+    const dialog = screen.getByRole("dialog");
 
     // 2. Safe AI text re-scan updates flags monotonically without changing status
-    fireEvent.click(screen.getByRole("button", { name: /Quét lại AI văn bản/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Quét lại AI văn bản/i }));
     await waitFor(() => {
       expect(mockRescanReviewAi).toHaveBeenCalledWith({ reviewId: quarantinedReview.id });
     });
     await waitFor(() => {
-      expect(screen.getByText(/Đã cập nhật phân tích AI văn bản/i)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Đã cập nhật phân tích AI văn bản/i)).toBeInTheDocument();
     });
-    expect(screen.queryByText("Cách ly do AI tạm gián đoạn")).not.toBeInTheDocument();
-    expect(screen.getByText("Đột biến bất thường (Burst)")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Cách ly do AI tạm gián đoạn")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("Đột biến bất thường (Burst)")).toBeInTheDocument();
     expect(mockModerateReview).not.toHaveBeenCalled();
 
     // 3. Opening Reject form + inserting preset reason ALWAYS keeps issueStrike unchecked by default
-    fireEvent.click(screen.getByRole("button", { name: /^Từ chối$/i }));
-    const strikeCheckbox = screen.getByRole("checkbox") as HTMLInputElement;
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Từ chối$/i }));
+    const strikeCheckbox = within(dialog).getByRole("checkbox") as HTMLInputElement;
     expect(strikeCheckbox.checked).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Tiết lộ thông tin cá nhân" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tiết lộ thông tin cá nhân" }));
     expect(strikeCheckbox.checked).toBe(false);
+  });
+
+  it("enforces Option A Risk-Gate on ReviewModerationList: 1-click approve for clean review, blocks flagged/reported review", async () => {
+    const cleanReview: AdminCompanyReviewItem = {
+      ...quarantinedReview,
+      id: "88888888-8888-4888-8888-888888888888",
+      titlePlain: "Quy trình phỏng vấn minh bạch và tôn trọng ứng viên",
+      riskFlags: [],
+      openReportsCount: 0,
+      hasAbuseEscrowToken: false,
+    };
+    const reportedOnlyReview: AdminCompanyReviewItem = {
+      ...cleanReview,
+      id: "77777777-7777-4777-8777-777777777777",
+      titlePlain: "Bài đánh giá đang có báo cáo mở",
+      riskFlags: [],
+      openReportsCount: 1,
+    };
+
+    mockModerateReview.mockResolvedValue({
+      ok: true,
+      reviewId: cleanReview.id,
+      status: "published",
+      strikeApplied: false,
+    });
+
+    render(
+      <ReviewModerationList
+        items={[cleanReview, quarantinedReview, reportedOnlyReview]}
+        activeStatus="pending_moderation"
+        activeFlag={null}
+        pendingCount={3}
+        total={3}
+        page={1}
+        pageSize={25}
+      />
+    );
+
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách đánh giá công ty cần kiểm duyệt",
+    });
+    const cleanRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${cleanReview.id}"]`
+    ) as HTMLElement;
+    const flaggedRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${quarantinedReview.id}"]`
+    ) as HTMLElement;
+    const reportedRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${reportedOnlyReview.id}"]`
+    ) as HTMLElement;
+
+    // Flagged and reported reviews MUST NOT render Phê duyệt outside row
+    expect(within(flaggedRow).queryByRole("button", { name: "Phê duyệt" })).not.toBeInTheDocument();
+    expect(within(flaggedRow).getByRole("button", { name: "Xem & xử lý" })).toBeInTheDocument();
+    expect(within(reportedRow).queryByRole("button", { name: "Phê duyệt" })).not.toBeInTheDocument();
+    expect(within(reportedRow).getByRole("button", { name: "Xem & xử lý" })).toBeInTheDocument();
+
+    // Clean review renders 1-click Phê duyệt calling moderateReviewAction with default audit reason & issueStrike: false
+    fireEvent.click(within(cleanRow).getByRole("button", { name: "Phê duyệt" }));
+    await waitFor(() => {
+      expect(mockModerateReview).toHaveBeenCalledWith({
+        reviewId: cleanReview.id,
+        decision: "approve",
+        reason: "Phê duyệt nhanh: nội dung đạt chuẩn, không ghi nhận cờ rủi ro.",
+        issueStrike: false,
+      });
+    });
   });
 });
 
 describe("v2.9-A Static UI Design Floor (Zero Sparkles, Zero Emoji Icons)", () => {
   const V29A_COMPONENT_FILES = [
+    "src/features/admin/components/admin-queue-primitives.tsx",
     "src/features/admin/components/admin-reason-assist-bar.tsx",
     "src/features/admin/components/report-ai-triage-panel.tsx",
     "src/features/admin/components/org-kyb-panel.tsx",
     "src/features/admin/components/reports-triage-list.tsx",
+    "src/features/admin/components/report-detail-drawer.tsx",
     "src/features/admin/components/org-moderation-list.tsx",
+    "src/features/admin/components/org-detail-drawer.tsx",
     "src/features/admin/components/job-moderation-list.tsx",
+    "src/features/admin/components/job-detail-drawer.tsx",
     "src/features/admin/components/review-moderation-list.tsx",
+    "src/features/admin/components/review-detail-drawer.tsx",
   ];
 
   it("contains zero <Sparkles references and zero emoji icons across all v2.9-A admin components", () => {

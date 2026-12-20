@@ -287,7 +287,10 @@ describe("v2.8.2 P3-01 & P2-04 UI Polish Components", () => {
       <OrgModerationList organizations={[hanoiOrg]} activeStatus="pending" pendingCount={1} />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Xem hồ sơ doanh nghiệp/i }));
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Chi tiết" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("18 Duy Tân, Cầu Giấy, Hà Nội")).toBeInTheDocument();
     expect(within(dialog).queryByText(/Hà Nội,\s*Hà Nội/i)).not.toBeInTheDocument();
@@ -367,12 +370,21 @@ describe("v2.8.2 P3-01 & P2-04 UI Polish Components", () => {
       />
     );
 
-    expect(screen.getByText("Môi trường áp lực nhưng học hỏi nhiều")).toBeInTheDocument();
-    const modLink = screen.getByRole("link", { name: /Mở trong Kiểm duyệt/i });
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách báo cáo và góp ý",
+    });
+    expect(
+      within(tableRegion).getByText("Môi trường áp lực nhưng học hỏi nhiều")
+    ).toBeInTheDocument();
+    const modLink = within(tableRegion).getByRole("link", { name: /Mở trong Kiểm duyệt/i });
     expect(modLink).toHaveAttribute(
       "href",
       "/admin/reviews?status=published&id=ffffffff-ffff-4fff-8fff-ffffffffffff"
     );
+
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Xử lý" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("svg.lucide-message-square-text")).not.toBeNull();
     expect(container.querySelector("svg.lucide-message-square-text")).not.toBeNull();
   });
 

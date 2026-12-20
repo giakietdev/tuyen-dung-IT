@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
+import { AdminInfoToggletip } from "@/features/admin/components/admin-queue-primitives";
 import { OrgModerationList } from "@/features/admin/components/org-moderation-list";
 import { JobModerationList } from "@/features/admin/components/job-moderation-list";
 import type { AdminJobListItem, AdminOrganizationListItem } from "@/features/admin/queries";
+import { t } from "@/lib/i18n";
 
 const mockRefresh = vi.fn();
 
@@ -171,6 +173,84 @@ const SAMPLE_EMPLOYER_PAUSED_JOB: AdminJobListItem = {
   },
 };
 
+const SAMPLE_SHELL_FARM_ORG: AdminOrganizationListItem = {
+  ...SAMPLE_PENDING_ORG,
+  id: "66666666-6666-4666-8666-666666666666",
+  name: "Shell Farm Holding Co",
+  slug: "shell-farm-holding",
+  websiteUrl: "https://shell-farm.example",
+  taxCode: "0109998888",
+  verifiedEmailDomains: [],
+  kybTier0: {
+    deterministicFloor: "critical",
+    taxCodeStatus: "duplicate_banned_org",
+    ownerEmailDomainType: "free_webmail",
+    ownerAccountAgeDays: 1,
+    ownerEmailVerified: true,
+    hasVerifiedDomain: false,
+    hasDisposableOrWebmailVerifiedDomain: false,
+    websiteApexDomain: "shell-farm.example",
+    verifiedApexDomains: [],
+    websiteDomainMismatch: false,
+    shellFarmLinkedOrgCount: 2,
+    shellFarmLinkedBannedOrgCount: 1,
+    duplicateTaxCodeOrgCount: 1,
+    duplicateTaxCodeBannedOrgCount: 1,
+    rejectedOrHiddenJobsCount: 0,
+    openReportsCount: 0,
+    previousNamesCount: 0,
+    impersonationMatches: [],
+    flags: [
+      {
+        code: "linked_to_suspended_org",
+        label: "Shell Farm: liên kết 1 org bị khóa/từ chối",
+        severity: "critical",
+      },
+    ],
+  },
+};
+
+const SAMPLE_CLEAN_PENDING_JOB: AdminJobListItem = {
+  id: "77777777-7777-4777-8777-777777777777",
+  title: "Senior Frontend Engineer (Next.js)",
+  slug: "senior-frontend-engineer-nextjs",
+  status: "pending_moderation",
+  level: "senior",
+  workingForm: "hybrid",
+  citySlug: "ha-noi",
+  salaryCurrency: "VND",
+  salaryType: "gross",
+  salaryMin: 40_000_000,
+  salaryMax: 55_000_000,
+  isNegotiable: false,
+  headcount: 2,
+  hiredCount: 0,
+  pausedByEmployer: false,
+  moderationReason: null,
+  publishedAt: null,
+  firstPublishedAt: null,
+  deadlineAt: new Date("2026-08-15T00:00:00.000Z"),
+  createdAt: new Date("2026-06-11T09:00:00.000Z"),
+  updatedAt: new Date("2026-06-11T09:30:00.000Z"),
+  organization: {
+    id: SAMPLE_PENDING_ORG.id,
+    name: "TechViet Labs",
+    slug: "techviet-labs",
+    verificationStatus: "verified",
+    verifiedEmailDomains: ["techviet.vn"],
+    bannedAt: null,
+  },
+  scamAssessment: {
+    riskLevel: "low",
+    decision: "allow",
+    deterministicOverride: false,
+    matchedRules: [],
+    reasons: [],
+    modelName: "gemini-3.5-flash-lite",
+    createdAt: new Date("2026-06-11T09:30:00.000Z"),
+  },
+};
+
 const SAMPLE_ADMIN_HIDDEN_JOB: AdminJobListItem = {
   ...SAMPLE_EMPLOYER_PAUSED_JOB,
   id: "55555555-5555-4555-8555-555555555555",
@@ -180,8 +260,37 @@ const SAMPLE_ADMIN_HIDDEN_JOB: AdminJobListItem = {
   moderationReason: "Tạm ẩn để xác minh thông tin doanh nghiệp",
 };
 
+describe("AdminInfoToggletip", () => {
+  it("reveals reactivationSafetyNote on click and closes on Escape", () => {
+    render(
+      <AdminInfoToggletip
+        triggerLabel={t("adminOps.orgUnlockRuleTrigger")}
+        content={t("moderation.reactivationSafetyNote")}
+      />
+    );
+
+    const trigger = screen.getByRole("button", { name: "Quy tắc mở khóa" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByText(/không tự kích hoạt lại tin đã bị HR chủ động tạm dừng/i)
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText(/không tự kích hoạt lại tin đã bị HR chủ động tạm dừng/i)
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByText(/không tự kích hoạt lại tin đã bị HR chủ động tạm dừng/i)
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("OrgModerationList", () => {
-  it("renders status badges, verified email domains, taxCode, websiteUrl, and reactivation safety notice", () => {
+  it("renders compact row metadata and reveals websiteUrl, banReason, and reactivation safety notice in Side Drawer", () => {
     render(
       <OrgModerationList
         organizations={[SAMPLE_PENDING_ORG, SAMPLE_SUSPENDED_ORG]}
@@ -190,28 +299,89 @@ describe("OrgModerationList", () => {
       />
     );
 
-    expect(screen.getByText("Hanoi AI Labs")).toBeInTheDocument();
-    expect(screen.getByText("@hanoiai.vn")).toBeInTheDocument();
-    expect(screen.getByText("0109876543")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /hanoiai\.vn/i })).toHaveAttribute(
-      "href",
-      "https://hanoiai.vn/"
-    );
-    expect(screen.getByText("Đang chờ Admin duyệt")).toBeInTheDocument();
-    expect(screen.getByText("Đang tạm khóa")).toBeInTheDocument();
-    expect(screen.getByText(/Thu phí ứng viên trái quy định/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/không tự kích hoạt lại tin đã bị HR chủ động tạm dừng/i)
-    ).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    const pendingRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_PENDING_ORG.id}"]`
+    ) as HTMLElement;
+    const suspendedRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_SUSPENDED_ORG.id}"]`
+    ) as HTMLElement;
+
+    expect(within(pendingRow).getByText("Hanoi AI Labs")).toBeInTheDocument();
+    expect(within(pendingRow).getByText("@hanoiai.vn")).toBeInTheDocument();
+    expect(within(pendingRow).getByText(/0109876543/)).toBeInTheDocument();
+    expect(within(pendingRow).getByText("Đang chờ Admin duyệt")).toBeInTheDocument();
+
+    expect(within(suspendedRow).getByText("Scam Corp")).toBeInTheDocument();
+    expect(within(suspendedRow).getByText("Đang tạm khóa")).toBeInTheDocument();
 
     // Filter tabs
     expect(screen.getByRole("link", { name: /Chờ duyệt/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đã xác thực/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Tạm khóa/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Tất cả/i })).toBeInTheDocument();
+
+    // Open Side Drawer for pending org -> website link visible
+    fireEvent.click(within(pendingRow).getByRole("button", { name: "Chi tiết" }));
+    const pendingDialog = screen.getByRole("dialog");
+    expect(within(pendingDialog).getByRole("link", { name: /hanoiai\.vn/i })).toHaveAttribute(
+      "href",
+      "https://hanoiai.vn/"
+    );
+
+    // Close and open Side Drawer for suspended org -> banReason + reactivationSafetyNote visible
+    fireEvent.click(within(pendingDialog).getAllByRole("button", { name: "Đóng" })[0]!);
+    fireEvent.click(within(suspendedRow).getByRole("button", { name: "Xem & xử lý" }));
+    const suspendedDialog = screen.getByRole("dialog");
+    expect(within(suspendedDialog).getByText(/Thu phí ứng viên trái quy định/)).toBeInTheDocument();
+    expect(
+      within(suspendedDialog).getByText(/không tự kích hoạt lại tin đã bị HR chủ động tạm dừng/i)
+    ).toBeInTheDocument();
   });
 
-  it("enforces required reason validation (>= 3 chars) on Reject and Suspend before invoking actions", async () => {
+  it("enforces Option A Risk-Gate: allows 1-click approve for clean org, blocks outside approve for Shell Farm org until Side Drawer opens", async () => {
+    mockApproveOrg.mockResolvedValue({ ok: true });
+
+    render(
+      <OrgModerationList
+        organizations={[SAMPLE_PENDING_ORG, SAMPLE_SHELL_FARM_ORG]}
+        activeStatus="pending"
+        pendingCount={2}
+      />
+    );
+
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    const cleanRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_PENDING_ORG.id}"]`
+    ) as HTMLElement;
+    const shellFarmRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_SHELL_FARM_ORG.id}"]`
+    ) as HTMLElement;
+
+    // Clean pending org has 1-click Phê duyệt button outside row
+    expect(within(cleanRow).getByRole("button", { name: "Phê duyệt" })).toBeInTheDocument();
+
+    // Shell Farm / critical KYB org MUST NOT render Phê duyệt outside row
+    expect(within(shellFarmRow).queryByRole("button", { name: "Phê duyệt" })).not.toBeInTheDocument();
+    expect(within(shellFarmRow).getByText("Shell Farm: liên kết 1 org bị khóa/từ chối")).toBeInTheDocument();
+
+    // Must open Side Drawer via "Xem & xử lý" to inspect and approve
+    fireEvent.click(within(shellFarmRow).getByRole("button", { name: "Xem & xử lý" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Phê duyệt" }));
+
+    await waitFor(() => {
+      expect(mockApproveOrg).toHaveBeenCalledWith({
+        organizationId: SAMPLE_SHELL_FARM_ORG.id,
+      });
+    });
+  });
+
+  it("enforces required reason validation (>= 3 chars) on Reject and Suspend inside Side Drawer", async () => {
     mockRejectOrg.mockResolvedValue({ ok: true });
     mockSuspendOrg.mockResolvedValue({ ok: true });
 
@@ -223,17 +393,23 @@ describe("OrgModerationList", () => {
       />
     );
 
-    // Open Reject form
-    fireEvent.click(screen.getByRole("button", { name: /Từ chối/i }));
-    const confirmRejectBtn = screen.getByRole("button", { name: /Xác nhận từ chối/i });
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Chi tiết" }));
+    const dialog = screen.getByRole("dialog");
+
+    // Open Reject form inside Side Drawer
+    fireEvent.click(within(dialog).getByRole("button", { name: /Từ chối/i }));
+    const confirmRejectBtn = within(dialog).getByRole("button", { name: /Xác nhận từ chối/i });
 
     // Submit empty reason -> blocked with validation error
     fireEvent.click(confirmRejectBtn);
-    expect(screen.getByText(/tối thiểu 3 ký tự/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/tối thiểu 3 ký tự/i)).toBeInTheDocument();
     expect(mockRejectOrg).not.toHaveBeenCalled();
 
     // Enter valid reason -> calls rejectOrganizationAction
-    const reasonInput = screen.getByLabelText(/Lý do thao tác/i);
+    const reasonInput = within(dialog).getByLabelText(/Lý do thao tác/i);
     fireEvent.change(reasonInput, { target: { value: "Thiếu thông tin giấy phép" } });
     fireEvent.click(confirmRejectBtn);
 
@@ -244,15 +420,15 @@ describe("OrgModerationList", () => {
       });
     });
 
-    // Open Suspend form and check validation
-    fireEvent.click(screen.getByRole("button", { name: /Tạm khóa/i }));
-    const confirmSuspendBtn = screen.getByRole("button", { name: /Xác nhận tạm khóa/i });
+    // Open Suspend form inside Side Drawer and check validation
+    fireEvent.click(within(dialog).getByRole("button", { name: /Tạm khóa/i }));
+    const confirmSuspendBtn = within(dialog).getByRole("button", { name: /Xác nhận tạm khóa/i });
     fireEvent.click(confirmSuspendBtn);
-    expect(screen.getByText(/tối thiểu 3 ký tự/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/tối thiểu 3 ký tự/i)).toBeInTheDocument();
     expect(mockSuspendOrg).not.toHaveBeenCalled();
   });
 
-  it("calls approveOrganizationAction and unbanOrganizationAction when triggered", async () => {
+  it("supports 1-click approve for clean org and Side Drawer unban for suspended org", async () => {
     mockApproveOrg.mockResolvedValue({ ok: true });
     mockUnbanOrg.mockResolvedValue({ ok: true });
 
@@ -264,14 +440,29 @@ describe("OrgModerationList", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Phê duyệt/i }));
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    const pendingRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_PENDING_ORG.id}"]`
+    ) as HTMLElement;
+    const suspendedRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_SUSPENDED_ORG.id}"]`
+    ) as HTMLElement;
+
+    // 1-click quick approve on clean pending row
+    fireEvent.click(within(pendingRow).getByRole("button", { name: "Phê duyệt" }));
     await waitFor(() => {
       expect(mockApproveOrg).toHaveBeenCalledWith({
         organizationId: SAMPLE_PENDING_ORG.id,
       });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Mở khóa/i }));
+    // Suspended org opens Side Drawer to Unban
+    expect(within(suspendedRow).queryByRole("button", { name: /Mở khóa/i })).not.toBeInTheDocument();
+    fireEvent.click(within(suspendedRow).getByRole("button", { name: "Xem & xử lý" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Mở khóa/i }));
     await waitFor(() => {
       expect(mockUnbanOrg).toHaveBeenCalledWith({
         organizationId: SAMPLE_SUSPENDED_ORG.id,
@@ -281,34 +472,79 @@ describe("OrgModerationList", () => {
 });
 
 describe("JobModerationList", () => {
-  it("renders scam risk badge, deterministic override badge, moderationReason, and pausedByEmployer indicator", () => {
+  it("enforces Option A Risk-Gate for high-risk vs clean pending jobs and guards pausedByEmployer restore", async () => {
+    mockApproveJob.mockResolvedValue({ ok: true });
+
     render(
       <JobModerationList
-        jobs={[SAMPLE_SCAM_JOB, SAMPLE_EMPLOYER_PAUSED_JOB, SAMPLE_ADMIN_HIDDEN_JOB]}
+        jobs={[
+          SAMPLE_SCAM_JOB,
+          SAMPLE_CLEAN_PENDING_JOB,
+          SAMPLE_EMPLOYER_PAUSED_JOB,
+          SAMPLE_ADMIN_HIDDEN_JOB,
+        ]}
         activeStatus="all"
-        pendingCount={1}
+        pendingCount={2}
       />
     );
 
-    // Scam risk high + deterministic override + moderationReason
-    expect(screen.getByText(/Rủi ro lừa đảo: Cao/i)).toBeInTheDocument();
-    expect(screen.getByText("Cảnh báo từ khóa tất định")).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách tin tuyển dụng cần kiểm duyệt",
+    });
+    const scamRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_SCAM_JOB.id}"]`
+    ) as HTMLElement;
+    const cleanRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_CLEAN_PENDING_JOB.id}"]`
+    ) as HTMLElement;
+    const employerPausedRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_EMPLOYER_PAUSED_JOB.id}"]`
+    ) as HTMLElement;
+    const adminPausedRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_ADMIN_HIDDEN_JOB.id}"]`
+    ) as HTMLElement;
+
+    // High-risk / deterministicOverride job MUST NOT render Phê duyệt outside row
+    expect(within(scamRow).getByText("Rủi ro cao")).toBeInTheDocument();
+    expect(within(scamRow).getByText("Từ khóa")).toBeInTheDocument();
+    expect(within(scamRow).queryByRole("button", { name: "Phê duyệt" })).not.toBeInTheDocument();
+    expect(within(scamRow).getByRole("button", { name: "Xem & xử lý" })).toBeInTheDocument();
+
+    // Clean low-risk pending job renders 1-click Phê duyệt outside row
+    expect(within(cleanRow).getByText("An toàn")).toBeInTheDocument();
+    fireEvent.click(within(cleanRow).getByRole("button", { name: "Phê duyệt" }));
+    await waitFor(() => {
+      expect(mockApproveJob).toHaveBeenCalledWith({
+        jobId: SAMPLE_CLEAN_PENDING_JOB.id,
+      });
+    });
+
+    // Open Side Drawer for scam job -> full scam details visible
+    fireEvent.click(within(scamRow).getByRole("button", { name: "Xem & xử lý" }));
+    const scamDialog = screen.getByRole("dialog");
+    expect(within(scamDialog).getByText(/Rủi ro lừa đảo: Cao/i)).toBeInTheDocument();
+    expect(within(scamDialog).getByText("Cảnh báo từ khóa tất định")).toBeInTheDocument();
     expect(
-      screen.getByText(/Phát hiện dấu hiệu yêu cầu đặt cọc phí hồ sơ/i)
+      within(scamDialog).getByText(/Phát hiện dấu hiệu yêu cầu đặt cọc phí hồ sơ/i)
     ).toBeInTheDocument();
+    fireEvent.click(within(scamDialog).getAllByRole("button", { name: "Đóng" })[0]!);
 
-    // pausedByEmployer badge & restore guard
-    expect(screen.getByText(/HR chủ động tạm dừng/i)).toBeInTheDocument();
+    // pausedByEmployer badge & restore guard (no quick restore outside; disabled inside Drawer)
+    expect(within(employerPausedRow).getByText(/HR chủ động tạm dừng/i)).toBeInTheDocument();
+    expect(
+      within(employerPausedRow).queryByRole("button", { name: /Khôi phục tin/i })
+    ).not.toBeInTheDocument();
 
-    const restoreButtons = screen.getAllByRole("button", { name: /Khôi phục tin/i });
-    expect(restoreButtons).toHaveLength(2);
-    // First paused job is pausedByEmployer=true -> disabled
-    expect(restoreButtons[0]).toBeDisabled();
-    // Second paused job is admin-paused (pausedByEmployer=false) -> enabled
-    expect(restoreButtons[1]).not.toBeDisabled();
+    fireEvent.click(within(employerPausedRow).getByRole("button", { name: "Chi tiết" }));
+    const pausedDialog = screen.getByRole("dialog");
+    expect(within(pausedDialog).getByRole("button", { name: /Khôi phục tin/i })).toBeDisabled();
+    fireEvent.click(within(pausedDialog).getAllByRole("button", { name: "Đóng" })[0]!);
+
+    // Admin-paused job (pausedByEmployer=false) keeps enabled quick restore button outside row
+    expect(within(adminPausedRow).getByRole("button", { name: /Khôi phục tin/i })).not.toBeDisabled();
   });
 
-  it("validates required reason on Reject and calls approveJobModerationAction / adminRestoreJobAction", async () => {
+  it("validates required reason on Reject in Side Drawer and calls approveJobModerationAction / adminRestoreJobAction", async () => {
     mockApproveJob.mockResolvedValue({ ok: true });
     mockRejectJob.mockResolvedValue({ ok: true });
     mockRestoreJob.mockResolvedValue({ ok: true });
@@ -321,15 +557,29 @@ describe("JobModerationList", () => {
       />
     );
 
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách tin tuyển dụng cần kiểm duyệt",
+    });
+    const scamRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_SCAM_JOB.id}"]`
+    ) as HTMLElement;
+    const adminPausedRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${SAMPLE_ADMIN_HIDDEN_JOB.id}"]`
+    ) as HTMLElement;
+
+    // Open Side Drawer for high-risk scam job
+    fireEvent.click(within(scamRow).getByRole("button", { name: "Xem & xử lý" }));
+    const dialog = screen.getByRole("dialog");
+
     // Reject requires reason >= 3 chars
-    fireEvent.click(screen.getByRole("button", { name: /Từ chối/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Xác nhận từ chối/i }));
-    expect(screen.getByText(/tối thiểu 3 ký tự/i)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Từ chối/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Xác nhận từ chối/i }));
+    expect(within(dialog).getByText(/tối thiểu 3 ký tự/i)).toBeInTheDocument();
     expect(mockRejectJob).not.toHaveBeenCalled();
 
-    const reasonInput = screen.getByLabelText(/Lý do thao tác/i);
+    const reasonInput = within(dialog).getByLabelText(/Lý do thao tác/i);
     fireEvent.change(reasonInput, { target: { value: "Vi phạm chính sách chống thu phí" } });
-    fireEvent.click(screen.getByRole("button", { name: /Xác nhận từ chối/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Xác nhận từ chối/i }));
 
     await waitFor(() => {
       expect(mockRejectJob).toHaveBeenCalledWith({
@@ -338,16 +588,17 @@ describe("JobModerationList", () => {
       });
     });
 
-    // Approve pending job
-    fireEvent.click(screen.getByRole("button", { name: /Phê duyệt/i }));
+    // Approve pending job inside Side Drawer
+    fireEvent.click(within(dialog).getByRole("button", { name: /Phê duyệt/i }));
     await waitFor(() => {
       expect(mockApproveJob).toHaveBeenCalledWith({
         jobId: SAMPLE_SCAM_JOB.id,
       });
     });
 
-    // Restore admin-paused job
-    fireEvent.click(screen.getByRole("button", { name: /Khôi phục tin/i }));
+    // Close Drawer and restore admin-paused job via quick restore button on row
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Đóng" })[0]!);
+    fireEvent.click(within(adminPausedRow).getByRole("button", { name: /Khôi phục tin/i }));
     await waitFor(() => {
       expect(mockRestoreJob).toHaveBeenCalledWith({
         jobId: SAMPLE_ADMIN_HIDDEN_JOB.id,

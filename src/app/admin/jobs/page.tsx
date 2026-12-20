@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Briefcase } from "lucide-react";
+import { AdminInfoToggletip } from "@/features/admin/components/admin-queue-primitives";
 import { JobModerationList } from "@/features/admin/components/job-moderation-list";
 import {
   getAdminModerationSummary,
@@ -67,7 +68,7 @@ export default async function AdminJobsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <Briefcase
             className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-primary)]"
@@ -76,9 +77,10 @@ export default async function AdminJobsPage({
           />
           <span>{t("moderation.jobsQueue")}</span>
         </h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          Rà soát cảnh báo an toàn tự động, phê duyệt, từ chối hoặc tạm ẩn tin tuyển dụng vi phạm.
-        </p>
+        <AdminInfoToggletip
+          triggerLabel={t("adminOps.jobRestoreRuleTrigger")}
+          content="Khôi phục tin chỉ áp dụng cho tin bị quản trị viên tạm ẩn còn hạn và chưa tuyển đủ; hệ thống không tự mở lại tin do doanh nghiệp tự tạm dừng."
+        />
       </div>
 
       <JobModerationList

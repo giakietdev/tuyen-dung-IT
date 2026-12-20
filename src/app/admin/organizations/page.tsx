@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Building2 } from "lucide-react";
+import { AdminInfoToggletip } from "@/features/admin/components/admin-queue-primitives";
 import { OrgModerationList } from "@/features/admin/components/org-moderation-list";
 import {
   getAdminModerationSummary,
@@ -65,19 +66,20 @@ export default async function AdminOrganizationsPage({
   ]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="flex items-center gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <Building2
-            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-sky)]"
+            className="h-6 w-6 shrink-0 text-[var(--accent-sky)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
           <span>{t("moderation.organizationsQueue")}</span>
         </h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          Kiểm tra mã số thuế, tên miền doanh nghiệp đã xác minh và phê duyệt hoặc tạm khóa tổ chức.
-        </p>
+        <AdminInfoToggletip
+          triggerLabel={t("adminOps.orgUnlockRuleTrigger")}
+          content={t("moderation.reactivationSafetyNote")}
+        />
       </div>
 
       <OrgModerationList

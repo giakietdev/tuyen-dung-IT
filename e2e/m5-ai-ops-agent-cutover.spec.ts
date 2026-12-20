@@ -850,38 +850,46 @@ test.describe.serial(
         expect.arrayContaining([dupSkillName, dupSkillAlias])
       );
 
-      // 3d. Update org quota in /admin/organizations?status=verified
+      // 3d. Update org quota in /admin/organizations?status=verified via Side Drawer
       await adminPage.goto("/admin/organizations?status=verified");
-      const orgCard = adminPage.locator("div.rounded-xl", { hasText: quotaTestOrgName }).first();
-      await expect(orgCard).toBeVisible();
+      const orgRow = adminPage.locator("[data-queue-row]", { hasText: quotaTestOrgName }).first();
+      await expect(orgRow).toBeVisible();
 
-      await orgCard.getByRole("button", { name: "Điều chỉnh hạn mức" }).click();
-      await orgCard.locator(`#quota-active-${quotaTestOrgId}`).fill("12");
-      await orgCard.locator(`#quota-monthly-${quotaTestOrgId}`).fill("25");
-      await orgCard.locator(`#quota-invites-${quotaTestOrgId}`).fill("30");
-      await orgCard.locator(`#quota-reason-${quotaTestOrgId}`).fill(quotaReason);
-      await orgCard.getByRole("button", { name: "Lưu hạn mức" }).click();
+      await orgRow.getByRole("button", { name: /Chi tiết|Xem & xử lý/ }).click();
+      const orgDrawer = adminPage.getByRole("dialog");
+      await expect(orgDrawer).toBeVisible();
+
+      await orgDrawer.getByRole("button", { name: "Điều chỉnh hạn mức" }).click();
+      await orgDrawer.locator(`#quota-active-${quotaTestOrgId}`).fill("12");
+      await orgDrawer.locator(`#quota-monthly-${quotaTestOrgId}`).fill("25");
+      await orgDrawer.locator(`#quota-invites-${quotaTestOrgId}`).fill("30");
+      await orgDrawer.locator(`#quota-reason-${quotaTestOrgId}`).fill(quotaReason);
+      await orgDrawer.getByRole("button", { name: "Lưu hạn mức" }).click();
 
       await expect(
-        orgCard
+        orgDrawer
           .getByRole("status")
           .filter({ hasText: "Đã cập nhật hạn mức doanh nghiệp và ghi nhật ký kiểm toán." })
       ).toBeVisible();
-      await expect(orgCard.getByText("Active: 12")).toBeVisible();
-      await expect(orgCard.getByText("30d publish: 25")).toBeVisible();
-      await expect(orgCard.getByText("Talent invite/ngày: 30")).toBeVisible();
+      await expect(orgDrawer.getByText("Tin đang mở: 12")).toBeVisible();
+      await expect(orgDrawer.getByText("Đăng trong 30 ngày: 25")).toBeVisible();
+      await expect(orgDrawer.getByText("Lời mời ứng viên/ngày: 30")).toBeVisible();
 
-      // 3e. Resolve submitted public feedback in /admin/reports?status=open
+      // 3e. Resolve submitted public feedback in /admin/reports?status=open via Side Drawer
       await adminPage.goto("/admin/reports?status=open");
-      const reportCard = adminPage.locator("div.rounded-xl", { hasText: feedbackBody }).first();
-      await expect(reportCard).toBeVisible();
+      const reportRow = adminPage.locator("[data-queue-row]", { hasText: feedbackBody }).first();
+      await expect(reportRow).toBeVisible();
 
-      await reportCard.locator(`#report-status-${submittedReportId}`).selectOption("resolved");
-      await reportCard.locator(`#report-note-${submittedReportId}`).fill(resolutionNote);
-      await reportCard.getByRole("button", { name: "Cập nhật trạng thái" }).click();
+      await reportRow.getByRole("button", { name: "Xử lý" }).click();
+      const reportDrawer = adminPage.getByRole("dialog");
+      await expect(reportDrawer).toBeVisible();
+
+      await reportDrawer.locator(`#report-status-${submittedReportId}`).selectOption("resolved");
+      await reportDrawer.locator(`#report-note-${submittedReportId}`).fill(resolutionNote);
+      await reportDrawer.getByRole("button", { name: "Cập nhật trạng thái" }).click();
 
       await expect(
-        reportCard
+        reportDrawer
           .getByRole("status")
           .filter({ hasText: 'Đã cập nhật trạng thái thành "Đã xử lý".' })
       ).toBeVisible();
