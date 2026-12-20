@@ -165,11 +165,13 @@ const SIDE_CLASSES = {
 export interface SheetContentProps extends React.HTMLAttributes<HTMLDivElement> {
   side?: keyof typeof SIDE_CLASSES;
   showCloseButton?: boolean;
+  layout?: "scroll" | "fixed-chrome";
 }
 
 export function SheetContent({
   side = "right",
   showCloseButton = true,
+  layout = "scroll",
   className,
   children,
   ...props
@@ -249,7 +251,8 @@ export function SheetContent({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "fixed z-10 flex max-h-dvh flex-col overflow-y-auto overscroll-contain border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[0_0_0_1px_rgba(9,9,11,0.03),0_16px_40px_-12px_rgba(9,9,11,0.22)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none",
+          "fixed z-10 flex max-h-dvh flex-col overscroll-contain border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[0_0_0_1px_rgba(9,9,11,0.03),0_16px_40px_-12px_rgba(9,9,11,0.22)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none",
+          layout === "fixed-chrome" ? "overflow-hidden" : "overflow-y-auto",
           SIDE_CLASSES[side],
           className,
         )}
@@ -275,7 +278,7 @@ export function SheetHeader({ className, ...props }: React.HTMLAttributes<HTMLDi
   return (
     <div
       className={cn(
-        "flex flex-col gap-1 border-b border-[var(--border-default)] px-5 py-4 pr-14",
+        "flex shrink-0 flex-col gap-1 border-b border-[var(--border-default)] px-5 py-4 pr-14",
         className,
       )}
       {...props}
@@ -308,7 +311,7 @@ export function SheetFooter({ className, ...props }: React.HTMLAttributes<HTMLDi
   return (
     <div
       className={cn(
-        "mt-auto flex items-center justify-end gap-2 border-t border-[var(--border-default)] px-5 py-3",
+        "mt-auto flex shrink-0 items-center justify-end gap-2 border-t border-[var(--border-default)] px-5 py-3",
         className,
       )}
       {...props}

@@ -925,7 +925,16 @@
     "forensicsSectionTitle": "Thông tin kỹ thuật",
     "forensicsIpHashLabel": "IP Hash",
     "forensicsUserAgentLabel": "Trình duyệt / Thiết bị (User-Agent)",
-    "forensicsEmpty": "Không ghi nhận"
+    "forensicsEmpty": "Không ghi nhận",
+    "inspectAction": "Chi tiết",
+    "reviewAndActAction": "Xem & xử lý",
+    "triageAction": "Xử lý",
+    "customQuotaBadge": "Quota tùy chỉnh",
+    "drawerPrevItem": "Mục trước",
+    "drawerNextItem": "Mục tiếp theo",
+    "orgUnlockRuleTrigger": "Quy tắc mở khóa",
+    "jobRestoreRuleTrigger": "Quy tắc khôi phục",
+    "reviewBlindVaultTrigger": "Cơ chế Blind Vault"
   },
   "adminAi": {
     "presetsLabel": "Mẫu lý do nhanh (0 token)",
