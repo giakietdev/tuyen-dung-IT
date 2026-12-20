@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`33b2958` — v2.9-A Admin AI Suite, 4 Security Hardenings & Q2 Auto/Bulk Close Reports) · **Production Live:** `main` (`8fed6e2`, **v2.8.2 Admin Full Audit Remediation LIVE**, deploy `dpl_CKhCQNPK5zWXuMT38xKmgSAHCQ6g`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.9-A Admin AI Suite & Hardening hoàn tất Release Gate trên nhánh `v2` (sẵn sàng Local Preview trước Production Cutover) · Production LIVE `v2.8.2` tại `https://vnitjobs.me`**
+- **Nhánh đang phát triển:** `v2` (`a404fea` — v2.9-A Admin AI Suite, 4 Security Hardenings & Q2 Auto/Bulk Close Reports) · **Production Live:** `main` (`5959843`, **v2.9-A Admin AI Suite & Hardening LIVE**, deploy `dpl_HayUY9FSergmSgub1rYGmzPcZEAu`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.9-A Admin AI Suite & Security Hardening LIVE tại `https://vnitjobs.me` (`0` DB migrations, sẵn sàng lên kế hoạch `v2.9-B`: `/admin/users` + `superadmin` RBAC + Notification Bell)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -334,7 +334,7 @@ Xử lý dứt điểm toàn bộ **`2 P0 · 6 P1 · 5 P2 · 1 P3`** từ phiên
 
 ---
 
-## v2.9-A Admin AI Suite & Security Hardening (`v2` · Option `A · A · A` — `0` DB Migration) — `DONE (Release Gate PASS)`
+## v2.9-A Admin AI Suite & Security Hardening (`v2` · Option `A · A · A` — `0` DB Migration) — `DONE (LIVE)`
 
 Triển khai qua `/swarm` 3 giai đoạn không xung đột (`9` atomic commits `0d01a5b..33b2958` trên nhánh `v2`, `0` DB migrations, giữ nguyên `42/42` RLS):
 
@@ -347,9 +347,13 @@ Triển khai qua `/swarm` 3 giai đoạn không xung đột (`9` atomic commits 
   - **#2 `/admin/organizations`:** Tầng 0 batch SQL phát hiện **Multi-Org Shell Farm** (`idx_members_user_id`), trùng MST, domain rác/webmail, đối chiếu apex domain `.com.vn` mức `warning` + On-Demand KYB AI Brief (zero-PII, zero-SSRF, `pg_trgm >= 0.55` mạo danh thương hiệu, kẹp `maxAdminRiskLevel`).
   - **#3 `/admin/organizations`, `/admin/jobs`, `/admin/reviews`:** `<AdminReasonAssistBar />` (Preset Chips `0` token + AI soạn lý do trung lập chặn URL ngoài, chỉ chèn `<Input>`), nhãn **"Chất lượng JD (tham khảo)"** (`lintJdQuality`) tách biệt với Rủi ro lừa đảo + nút **Quét lại AI an toàn** (`rescanJobScamAction` & `rescanReviewAiAction` Blind Vault monotonic merge giữ nguyên cờ IP/burst/trigram, `status`, `floorToUtcDay`, `issueStrike` mặc định `false`).
 
-### Bằng Chứng Nghiệm Thu Full Release Gate v2.9-A (`v2 @ 33b2958`)
+### Bằng Chứng Nghiệm Thu Full Release Gate & Production LIVE v2.9-A (`v2 @ a404fea` → `main @ 5959843`)
 - `pnpm lint:ci`: **PASS** (`0` errors, `0` warnings)
 - `pnpm typecheck`: **PASS** (`0` errors)
 - `pnpm test:ci`: **PASS** (**66/66 test files · 506/506 tests**, `0` failed, `0` flakes — thêm `11` unit security tests, `6` unit UI + zero-`<Sparkles`/zero-emoji checks, và `4` real-PostgreSQL integration suites trong `v29a-admin-ai-and-hardening.test.ts`)
 - `pnpm build`: **PASS** (`4.9s` compile, `12/12` static pages, `0` errors)
 - Kiểm tra bất biến `0` DB migration: `git diff 1c6db17..HEAD -- drizzle src/db/schema AGENTS.md` = **`0` dòng**.
+- Local Browser Preview (`http://localhost:3000`, Admin 2FA + Gemini AI thật trên Desktop `1440×900` & Mobile `390×844`): **PASS 4/4 trang** (`/admin/organizations` KYB AI `1.66s` + Preset/Reason Drafter `1.83s`; `/admin/jobs` tách JD Quality + Quét lại AI `1.07s` + Reason Drafter `1.58s`; `/admin/reports` cụm 2 báo cáo + `<details>` + 2 chế độ AI đối chiếu `3.76s`/`4.19s` + Chèn ghi chú + Bulk Close UI; `/admin/reviews` Quét lại AI văn bản `1.23s` + `issueStrike` mặc định `false` + Preset/Reason Drafter `3.21s` + deep-link filter), `0` console/hydration/HTTP 5xx errors, `0` overflow.
+- **Production Cutover LIVE (`main @ 5959843`, `dpl_HayUY9FSergmSgub1rYGmzPcZEAu`, `READY`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/companies`, `/contact` `200`, 5 route `/admin{,/reports,/organizations,/jobs,/reviews}` `307` → `/auth/sign-in` + `X-Robots-Tag: noindex, nofollow`, `POST /api/ai/copilot` `200` (`ok: true`, `in_domain`).
+  - Vercel Runtime Logs (`error`/`fatal` trên `dpl_HayUY9FSergmSgub1rYGmzPcZEAu`): **`0` lỗi**.
