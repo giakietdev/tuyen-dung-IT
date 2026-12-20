@@ -762,9 +762,9 @@ export async function respondToOffer(
 
     if (input.decision === "accept") {
       const freeze = getInFlightFreezeStatus({
-        orgVerificationStatus: orgMeta?.verificationStatus ?? "pending",
-        orgBannedAt: orgMeta?.bannedAt ?? null,
-        orgDeletedAt: orgMeta?.deletedAt ?? new Date(0),
+        orgVerificationStatus: orgMeta ? orgMeta.verificationStatus : "pending",
+        orgBannedAt: orgMeta ? orgMeta.bannedAt : null,
+        orgDeletedAt: orgMeta ? orgMeta.deletedAt : new Date(0),
         jobStatus: lockedJob.status,
         jobPausedByEmployer: lockedJob.pausedByEmployer,
         jobDeletedAt: lockedJob.deletedAt,
