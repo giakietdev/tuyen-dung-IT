@@ -511,22 +511,25 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
     await page.waitForURL(/\/admin(\?|$)/);
     await expect(page.getByRole("heading", { name: "Trung tâm Quản trị Hệ thống" })).toBeVisible();
 
-    // Approve test pending organization on /admin/organizations
+    // Approve test pending organization on /admin/organizations (1-click quick approve for clean org)
     await page.goto("/admin/organizations?status=pending");
-    const orgCard = page.locator("div.rounded-xl", { hasText: targetOrgName }).first();
-    await expect(orgCard).toBeVisible();
-    await orgCard.getByRole("button", { name: "Phê duyệt" }).click();
+    const orgRow = page.locator("[data-queue-row]", { hasText: targetOrgName }).first();
+    await expect(orgRow).toBeVisible();
+    await orgRow.getByRole("button", { name: "Phê duyệt" }).click();
     await expect(page.getByText("Đã phê duyệt doanh nghiệp thành công.")).toBeVisible();
 
-    // Reject test pending job on /admin/jobs
+    // Reject test pending job on /admin/jobs via Side Drawer
     await page.goto("/admin/jobs?status=pending_moderation");
-    const jobCard = page.locator("div.rounded-xl", { hasText: targetJobTitle }).first();
-    await expect(jobCard).toBeVisible();
-    await jobCard.getByRole("button", { name: "Từ chối" }).click();
-    await jobCard.getByLabel(/Lý do thao tác/).fill(rejectReason);
-    await jobCard.getByRole("button", { name: "Xác nhận từ chối" }).click();
+    const jobRow = page.locator("[data-queue-row]", { hasText: targetJobTitle }).first();
+    await expect(jobRow).toBeVisible();
+    await jobRow.getByRole("button", { name: /Xem & xử lý|Chi tiết/ }).click();
+    const jobDrawer = page.getByRole("dialog");
+    await expect(jobDrawer).toBeVisible();
+    await jobDrawer.getByRole("button", { name: "Từ chối" }).click();
+    await jobDrawer.getByLabel(/Lý do thao tác/).fill(rejectReason);
+    await jobDrawer.getByRole("button", { name: "Xác nhận từ chối" }).click();
     await expect(
-      page.getByText("Đã từ chối tin tuyển dụng và thông báo tới doanh nghiệp."),
+      jobDrawer.getByText("Đã từ chối tin tuyển dụng và thông báo tới doanh nghiệp."),
     ).toBeVisible();
 
     // Verify audit_logs render on /admin

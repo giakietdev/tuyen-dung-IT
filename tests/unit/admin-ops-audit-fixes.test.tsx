@@ -28,6 +28,7 @@ import {
   TWO_FACTOR_SERVER_ERROR_MESSAGE,
   TwoFactorChallengeForm,
 } from "@/features/auth/components/two-factor-challenge-form";
+import { t } from "@/lib/i18n";
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -209,14 +210,17 @@ describe("[P0-3] & [P1-P3-4] JobModerationList JD Sheet & visibility badge", () 
     },
   };
 
-  it("shows amber visibility badge for published job under unverified org and opens JD Sheet", () => {
+  it("shows amber visibility badge for published job under unverified org and opens JD Side Drawer", () => {
     render(
       <JobModerationList jobs={[sampleJob]} activeStatus="published" pendingCount={0} />
     );
 
-    expect(screen.getByText("Ẩn công khai (Chờ duyệt công ty)")).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách tin tuyển dụng cần kiểm duyệt",
+    });
+    expect(within(tableRegion).getByText("Ẩn công khai (Chờ duyệt công ty)")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Xem toàn bộ JD/i }));
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Chi tiết" }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByText("Xây dựng hệ thống phân tán hiệu năng cao.")).toBeInTheDocument();
     expect(within(sheet).getByText("Go (Bắt buộc)")).toBeInTheDocument();
@@ -259,20 +263,25 @@ describe("[P0-4] & [P1-P3-4] OrgModerationList Profile Sheet, Logo & Verified bu
     updatedAt: new Date("2026-06-20T08:00:00.000Z"),
   };
 
-  it("renders owner info, localized quota badges, hides Reject on verified org, and opens profile Sheet", () => {
+  it("renders owner info, localized quota badges, hides Reject on verified org, and shows full profile in Side Drawer", () => {
     render(
       <OrgModerationList organizations={[verifiedOrg]} activeStatus="verified" pendingCount={0} />
     );
 
-    expect(screen.getByText("Trần Thu Hà")).toBeInTheDocument();
-    expect(screen.getByText("(ha.tran@vietcloud.vn)")).toBeInTheDocument();
-    expect(screen.getByText("Tin đang mở: 5")).toBeInTheDocument();
-    expect(screen.getByText("Đăng trong 30 ngày: 10")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Từ chối$/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Tạm khóa/i })).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    expect(within(tableRegion).getByText("VietCloud Systems")).toBeInTheDocument();
+    expect(within(tableRegion).queryByRole("button", { name: /^Từ chối$/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Xem hồ sơ doanh nghiệp/i }));
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Chi tiết" }));
     const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText("Trần Thu Hà")).toBeInTheDocument();
+    expect(within(sheet).getByText("(ha.tran@vietcloud.vn)")).toBeInTheDocument();
+    expect(within(sheet).getByText("Tin đang mở: 5")).toBeInTheDocument();
+    expect(within(sheet).getByText("Đăng trong 30 ngày: 10")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: /^Từ chối$/i })).not.toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: /Tạm khóa/i })).toBeInTheDocument();
     expect(within(sheet).getByText("Nền tảng hạ tầng đám mây hàng đầu Việt Nam.")).toBeInTheDocument();
     expect(within(sheet).getByText(/123 Nguyễn Huệ, Quận 1/i)).toBeInTheDocument();
     expect(within(sheet).getByText(/Không OT/i)).toBeInTheDocument();
@@ -302,7 +311,7 @@ describe("[P0-5] ReportsTriageList enriched target & moderation link", () => {
     createdAt: new Date("2026-07-01T08:00:00.000Z"),
   };
 
-  it("renders target title, company name, status badge, and link to moderation instead of raw UUID", () => {
+  it("renders target title, company name, status badge, and link to moderation in compact row and Side Drawer", () => {
     render(
       <ReportsTriageList
         items={[report]}
@@ -314,12 +323,24 @@ describe("[P0-5] ReportsTriageList enriched target & moderation link", () => {
       />
     );
 
-    expect(screen.getByText("Tuyển React Developer Lương 5000$")).toBeInTheDocument();
-    expect(screen.getByText(/Scam Labs/)).toBeInTheDocument();
-    expect(screen.queryByText(/job:cccccccc/i)).not.toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách báo cáo và góp ý",
+    });
+    expect(within(tableRegion).getByText("Tuyển React Developer Lương 5000$")).toBeInTheDocument();
+    expect(within(tableRegion).getByText(/Scam Labs/)).toBeInTheDocument();
+    expect(within(tableRegion).queryByText(/job:cccccccc/i)).not.toBeInTheDocument();
 
-    const modLink = screen.getByRole("link", { name: /Mở trong Kiểm duyệt/i });
-    expect(modLink).toHaveAttribute("href", "/admin/jobs?status=pending_moderation");
+    const rowModLink = within(tableRegion).getByRole("link", { name: /Mở trong Kiểm duyệt/i });
+    expect(rowModLink).toHaveAttribute("href", "/admin/jobs?status=pending_moderation");
+
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Xử lý" }));
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getAllByText("Tuyển React Developer Lương 5000$").length).toBeGreaterThanOrEqual(1);
+    expect(within(drawer).getByText(/Scam Labs/)).toBeInTheDocument();
+    expect(within(drawer).getByText(t("jobs.statuses.pending_moderation"))).toBeInTheDocument();
+    expect(within(drawer).queryByText(/job:cccccccc/i)).not.toBeInTheDocument();
+    const drawerModLink = within(drawer).getByRole("link", { name: /Mở trong Kiểm duyệt/i });
+    expect(drawerModLink).toHaveAttribute("href", "/admin/jobs?status=pending_moderation");
   });
 });
 

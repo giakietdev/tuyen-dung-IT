@@ -281,19 +281,30 @@ describe("ReportsTriageList", () => {
       />
     );
 
-    expect(screen.getByText("Nguyen Van A")).toBeInTheDocument();
-    expect(screen.getByText("a.nguyen@example.com")).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách báo cáo và góp ý",
+    });
+    expect(within(tableRegion).getByText("Nguyen Van A")).toBeInTheDocument();
     expect(
-      screen.getByText(/yêu cầu ứng viên chuyển tiền đặt cọc/i)
+      within(tableRegion).getByText(/yêu cầu ứng viên chuyển tiền đặt cọc/i)
     ).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Trạng thái xử lý/i), {
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Xử lý" }));
+    const dialog = screen.getByRole("dialog");
+
+    expect(within(dialog).getByText("Nguyen Van A")).toBeInTheDocument();
+    expect(within(dialog).getByText("a.nguyen@example.com")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/yêu cầu ứng viên chuyển tiền đặt cọc/i)
+    ).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText(/Trạng thái xử lý/i), {
       target: { value: "resolved" },
     });
-    fireEvent.change(screen.getByLabelText(/Ghi chú xử lý/i), {
+    fireEvent.change(within(dialog).getByLabelText(/Ghi chú xử lý/i), {
       target: { value: "Đã tạm khóa tin tuyển dụng vi phạm." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Cập nhật trạng thái/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Cập nhật trạng thái/i }));
 
     await waitFor(() => {
       expect(mockUpdateReportStatus).toHaveBeenCalledWith({
@@ -364,25 +375,33 @@ describe("OrgModerationList Quota Override", () => {
       />
     );
 
-    expect(screen.getByText("Tin đang mở: 5")).toBeInTheDocument();
-    expect(screen.getByText("Đăng trong 30 ngày: 10")).toBeInTheDocument();
-    expect(screen.getByText("Lời mời ứng viên/ngày: 10")).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", {
+      name: "Danh sách doanh nghiệp kiểm duyệt",
+    });
+    expect(within(tableRegion).queryByText("Quota tùy chỉnh")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Điều chỉnh hạn mức/i }));
+    fireEvent.click(within(tableRegion).getByRole("button", { name: "Chi tiết" }));
+    const dialog = screen.getByRole("dialog");
 
-    fireEvent.change(screen.getByLabelText(/Số tin đang mở đồng thời/i), {
+    expect(within(dialog).getByText("Tin đang mở: 5")).toBeInTheDocument();
+    expect(within(dialog).getByText("Đăng trong 30 ngày: 10")).toBeInTheDocument();
+    expect(within(dialog).getByText("Lời mời ứng viên/ngày: 10")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: /Điều chỉnh hạn mức/i }));
+
+    fireEvent.change(within(dialog).getByLabelText(/Số tin đang mở đồng thời/i), {
       target: { value: "20" },
     });
-    fireEvent.change(screen.getByLabelText(/Lượt xuất bản trong 30 ngày/i), {
+    fireEvent.change(within(dialog).getByLabelText(/Lượt xuất bản trong 30 ngày/i), {
       target: { value: "30" },
     });
-    fireEvent.change(screen.getByLabelText(/Lượt mời Talent Pool mỗi ngày/i), {
+    fireEvent.change(within(dialog).getByLabelText(/Lượt mời Talent Pool mỗi ngày/i), {
       target: { value: "25" },
     });
-    fireEvent.change(screen.getByLabelText(/Lý do điều chỉnh/i), {
+    fireEvent.change(within(dialog).getByLabelText(/Lý do điều chỉnh/i), {
       target: { value: "Đối tác tuyển dụng Fresher Q3" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Lưu hạn mức/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Lưu hạn mức/i }));
 
     await waitFor(() => {
       expect(mockUpdateOrgQuota).toHaveBeenCalledWith({
