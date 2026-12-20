@@ -1,4 +1,19 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { cache } from "react";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
 import {
@@ -146,8 +161,46 @@ export interface AdminAuditLogItem {
   actorUserId: string | null;
   actorName: string | null;
   actorEmail: string | null;
+  ipHash?: string | null;
+  userAgent?: string | null;
   metadataJson: Record<string, unknown> | null;
   createdAt: Date;
+}
+
+export interface ListOrganizationsForAdminParams {
+  status?: OrgVerificationStatus | "all";
+  query?: string;
+  targetId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PaginatedAdminOrganizationsResult {
+  items: AdminOrganizationListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ListJobsForAdminParams {
+  status?: JobStatus | "all";
+  query?: string;
+  targetId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PaginatedAdminJobsResult {
+  items: AdminJobListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function escapeIlikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
 function parseScamAssessment(
@@ -178,9 +231,7 @@ function parseScamAssessment(
   };
 }
 
-export async function getAdminModerationSummary(
-  now: Date = new Date()
-): Promise<AdminModerationSummary> {
+async function fetchAdminModerationSummary(now: Date): Promise<AdminModerationSummary> {
   // Collapse 11 count(*) round-trips into 4 concurrent queries (within max: 5 prod pool)
   // using PostgreSQL COUNT(*) FILTER (WHERE ...) + scalar subquery while preserving exact activeJobWhere(now) SSOT.
   const [[orgStats], [jobStats], [totalUsers], [reportAndReviewStats]] = await Promise.all([
@@ -243,54 +294,98 @@ export async function getAdminModerationSummary(
   };
 }
 
-export async function listOrganizationsForAdmin(
-  status?: OrgVerificationStatus | "all",
-  limit = 100
-): Promise<AdminOrganizationListItem[]> {
-  const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 200);
-  const filters = [isNull(organizations.deletedAt)];
+const getCachedDefaultAdminModerationSummary = cache(async () =>
+  fetchAdminModerationSummary(new Date())
+);
 
-  if (status && status !== "all") {
-    filters.push(eq(organizations.verificationStatus, status));
+/**
+ * Returns platform-wide moderation counters.
+ * Deduplicated per RSC request via `React.cache` when called without a custom `now` timestamp
+ * (so `AdminLayout` + child `/admin/*` pages share 4 SQL queries instead of 8).
+ */
+export async function getAdminModerationSummary(now?: Date): Promise<AdminModerationSummary> {
+  if (now !== undefined) {
+    return fetchAdminModerationSummary(now);
+  }
+  return getCachedDefaultAdminModerationSummary();
+}
+
+export async function listOrganizationsForAdminPaginated(
+  params: ListOrganizationsForAdminParams = {}
+): Promise<PaginatedAdminOrganizationsResult> {
+  const safePage = Math.max(Math.trunc(params.page ?? 1), 1);
+  const safePageSize = Math.min(Math.max(Math.trunc(params.pageSize ?? 25), 1), 200);
+  const offset = (safePage - 1) * safePageSize;
+
+  const filters: SQL[] = [isNull(organizations.deletedAt)];
+  const trimmedTargetId = params.targetId?.trim();
+  const hasValidTargetId = Boolean(trimmedTargetId && UUID_REGEX.test(trimmedTargetId));
+
+  if (hasValidTargetId && trimmedTargetId) {
+    filters.push(eq(organizations.id, trimmedTargetId));
+  } else if (params.status && params.status !== "all") {
+    filters.push(eq(organizations.verificationStatus, params.status));
   }
 
-  const rows = await db
-    .select({
-      id: organizations.id,
-      name: organizations.name,
-      slug: organizations.slug,
-      logoUrl: organizations.logoUrl,
-      websiteUrl: organizations.websiteUrl,
-      citySlug: organizations.citySlug,
-      address: organizations.address,
-      taxCode: organizations.taxCode,
-      companyModel: organizations.companyModel,
-      companySize: organizations.companySize,
-      workingTime: organizations.workingTime,
-      overtimePolicy: organizations.overtimePolicy,
-      descriptionHtml: organizations.descriptionHtml,
-      verificationStatus: organizations.verificationStatus,
-      verifiedEmailDomains: organizations.verifiedEmailDomains,
-      verifiedAt: organizations.verifiedAt,
-      bannedAt: organizations.bannedAt,
-      banReason: organizations.banReason,
-      freeActiveJobLimit: organizations.freeActiveJobLimit,
-      freeMonthlyPublishCap: organizations.freeMonthlyPublishCap,
-      dailyTalentInviteCap: organizations.dailyTalentInviteCap,
-      createdAt: organizations.createdAt,
-      updatedAt: organizations.updatedAt,
-    })
-    .from(organizations)
-    .where(and(...filters))
-    .orderBy(
-      sql`CASE WHEN ${organizations.verificationStatus} = 'pending' THEN 0 ELSE 1 END`,
-      desc(organizations.updatedAt),
-      desc(organizations.createdAt)
-    )
-    .limit(safeLimit);
+  const trimmedQuery = params.query?.trim();
+  if (trimmedQuery) {
+    const pattern = `%${escapeIlikePattern(trimmedQuery)}%`;
+    const searchCond = or(
+      ilike(organizations.name, pattern),
+      ilike(organizations.slug, pattern),
+      ilike(organizations.taxCode, pattern),
+      sql`array_to_string(${organizations.verifiedEmailDomains}, ' ') ILIKE ${pattern}`
+    );
+    if (searchCond) {
+      filters.push(searchCond);
+    }
+  }
+
+  const whereClause = and(...filters);
+
+  const [[countRow], rows] = await Promise.all([
+    db.select({ total: count() }).from(organizations).where(whereClause),
+    db
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        slug: organizations.slug,
+        logoUrl: organizations.logoUrl,
+        websiteUrl: organizations.websiteUrl,
+        citySlug: organizations.citySlug,
+        address: organizations.address,
+        taxCode: organizations.taxCode,
+        companyModel: organizations.companyModel,
+        companySize: organizations.companySize,
+        workingTime: organizations.workingTime,
+        overtimePolicy: organizations.overtimePolicy,
+        descriptionHtml: organizations.descriptionHtml,
+        verificationStatus: organizations.verificationStatus,
+        verifiedEmailDomains: organizations.verifiedEmailDomains,
+        verifiedAt: organizations.verifiedAt,
+        bannedAt: organizations.bannedAt,
+        banReason: organizations.banReason,
+        freeActiveJobLimit: organizations.freeActiveJobLimit,
+        freeMonthlyPublishCap: organizations.freeMonthlyPublishCap,
+        dailyTalentInviteCap: organizations.dailyTalentInviteCap,
+        createdAt: organizations.createdAt,
+        updatedAt: organizations.updatedAt,
+      })
+      .from(organizations)
+      .where(whereClause)
+      .orderBy(
+        sql`CASE WHEN ${organizations.verificationStatus} = 'pending' THEN 0 ELSE 1 END`,
+        desc(organizations.updatedAt),
+        desc(organizations.createdAt)
+      )
+      .limit(safePageSize)
+      .offset(offset),
+  ]);
+
+  const total = countRow?.total ?? 0;
 
   if (rows.length === 0) {
-    return [];
+    return { items: [], total, page: safePage, pageSize: safePageSize };
   }
 
   const orgIds = rows.map((row) => row.id);
@@ -332,80 +427,129 @@ export async function listOrganizationsForAdmin(
     }
   }
 
-  return rows.map((row) => ({
-    ...row,
-    descriptionHtml: row.descriptionHtml ? sanitizeRichHtml(row.descriptionHtml) : null,
-    jobsCount: jobCountByOrg.get(row.id) ?? 0,
-    membersCount: memberCountByOrg.get(row.id) ?? 0,
-    owner: ownerByOrg.get(row.id) ?? null,
-  }));
+  return {
+    items: rows.map((row) => ({
+      ...row,
+      descriptionHtml: row.descriptionHtml ? sanitizeRichHtml(row.descriptionHtml) : null,
+      jobsCount: jobCountByOrg.get(row.id) ?? 0,
+      membersCount: memberCountByOrg.get(row.id) ?? 0,
+      owner: ownerByOrg.get(row.id) ?? null,
+    })),
+    total,
+    page: safePage,
+    pageSize: safePageSize,
+  };
 }
 
-export async function listJobsForAdmin(
-  status?: JobStatus | "all",
+export async function listOrganizationsForAdmin(
+  status?: OrgVerificationStatus | "all",
   limit = 100
-): Promise<AdminJobListItem[]> {
-  const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 200);
-  const filters = [
+): Promise<AdminOrganizationListItem[]> {
+  const result = await listOrganizationsForAdminPaginated({
+    status,
+    page: 1,
+    pageSize: limit,
+  });
+  return result.items;
+}
+
+export async function listJobsForAdminPaginated(
+  params: ListJobsForAdminParams = {}
+): Promise<PaginatedAdminJobsResult> {
+  const safePage = Math.max(Math.trunc(params.page ?? 1), 1);
+  const safePageSize = Math.min(Math.max(Math.trunc(params.pageSize ?? 25), 1), 200);
+  const offset = (safePage - 1) * safePageSize;
+
+  const filters: SQL[] = [
     isNull(jobs.deletedAt),
     isNull(organizations.deletedAt),
     ne(jobs.status, "draft"),
   ];
 
-  if (status && status !== "all") {
-    filters.push(eq(jobs.status, status));
+  const trimmedTargetId = params.targetId?.trim();
+  const hasValidTargetId = Boolean(trimmedTargetId && UUID_REGEX.test(trimmedTargetId));
+
+  if (hasValidTargetId && trimmedTargetId) {
+    filters.push(eq(jobs.id, trimmedTargetId));
+  } else if (params.status && params.status !== "all") {
+    filters.push(eq(jobs.status, params.status));
   }
 
-  const rows = await db
-    .select({
-      id: jobs.id,
-      title: jobs.title,
-      slug: jobs.slug,
-      status: jobs.status,
-      level: jobs.level,
-      workingForm: jobs.workingForm,
-      citySlug: jobs.citySlug,
-      salaryCurrency: jobs.salaryCurrency,
-      salaryType: jobs.salaryType,
-      salaryMin: jobs.salaryMin,
-      salaryMax: jobs.salaryMax,
-      isNegotiable: jobs.isNegotiable,
-      headcount: jobs.headcount,
-      hiredCount: jobs.hiredCount,
-      pausedByEmployer: jobs.pausedByEmployer,
-      moderationReason: jobs.moderationReason,
-      descriptionHtml: jobs.descriptionHtml,
-      benefits: jobs.benefits,
-      publishedAt: jobs.publishedAt,
-      firstPublishedAt: jobs.firstPublishedAt,
-      deadlineAt: jobs.deadlineAt,
-      createdAt: jobs.createdAt,
-      updatedAt: jobs.updatedAt,
-      organizationId: organizations.id,
-      organizationName: organizations.name,
-      organizationSlug: organizations.slug,
-      organizationVerificationStatus: organizations.verificationStatus,
-      organizationVerifiedEmailDomains: organizations.verifiedEmailDomains,
-      organizationBannedAt: organizations.bannedAt,
-    })
-    .from(jobs)
-    .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
-    .where(and(...filters))
-    .orderBy(
-      sql`CASE WHEN ${jobs.status} = 'pending_moderation' THEN 0 ELSE 1 END`,
-      desc(jobs.updatedAt),
-      desc(jobs.createdAt)
-    )
-    .limit(safeLimit);
+  const trimmedQuery = params.query?.trim();
+  if (trimmedQuery) {
+    const pattern = `%${escapeIlikePattern(trimmedQuery)}%`;
+    const searchCond = or(
+      ilike(jobs.title, pattern),
+      ilike(jobs.slug, pattern),
+      ilike(organizations.name, pattern)
+    );
+    if (searchCond) {
+      filters.push(searchCond);
+    }
+  }
+
+  const whereClause = and(...filters);
+
+  const [[countRow], rows] = await Promise.all([
+    db
+      .select({ total: count() })
+      .from(jobs)
+      .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
+      .where(whereClause),
+    db
+      .select({
+        id: jobs.id,
+        title: jobs.title,
+        slug: jobs.slug,
+        status: jobs.status,
+        level: jobs.level,
+        workingForm: jobs.workingForm,
+        citySlug: jobs.citySlug,
+        salaryCurrency: jobs.salaryCurrency,
+        salaryType: jobs.salaryType,
+        salaryMin: jobs.salaryMin,
+        salaryMax: jobs.salaryMax,
+        isNegotiable: jobs.isNegotiable,
+        headcount: jobs.headcount,
+        hiredCount: jobs.hiredCount,
+        pausedByEmployer: jobs.pausedByEmployer,
+        moderationReason: jobs.moderationReason,
+        descriptionHtml: jobs.descriptionHtml,
+        benefits: jobs.benefits,
+        publishedAt: jobs.publishedAt,
+        firstPublishedAt: jobs.firstPublishedAt,
+        deadlineAt: jobs.deadlineAt,
+        createdAt: jobs.createdAt,
+        updatedAt: jobs.updatedAt,
+        organizationId: organizations.id,
+        organizationName: organizations.name,
+        organizationSlug: organizations.slug,
+        organizationVerificationStatus: organizations.verificationStatus,
+        organizationVerifiedEmailDomains: organizations.verifiedEmailDomains,
+        organizationBannedAt: organizations.bannedAt,
+      })
+      .from(jobs)
+      .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
+      .where(whereClause)
+      .orderBy(
+        sql`CASE WHEN ${jobs.status} = 'pending_moderation' THEN 0 ELSE 1 END`,
+        desc(jobs.updatedAt),
+        desc(jobs.createdAt)
+      )
+      .limit(safePageSize)
+      .offset(offset),
+  ]);
+
+  const total = countRow?.total ?? 0;
 
   if (rows.length === 0) {
-    return [];
+    return { items: [], total, page: safePage, pageSize: safePageSize };
   }
 
   const jobIds = rows.map((row) => row.id);
   const [scamRows, skillRows, questionRows] = await Promise.all([
     db
-      .select({
+      .selectDistinctOn([aiAnalysisCache.jobId], {
         jobId: aiAnalysisCache.jobId,
         modelName: aiAnalysisCache.modelName,
         resultJson: aiAnalysisCache.resultJson,
@@ -418,7 +562,7 @@ export async function listJobsForAdmin(
           inArray(aiAnalysisCache.jobId, jobIds)
         )
       )
-      .orderBy(desc(aiAnalysisCache.createdAt)),
+      .orderBy(aiAnalysisCache.jobId, desc(aiAnalysisCache.createdAt)),
     db
       .select({
         jobId: jobSkills.jobId,
@@ -482,42 +626,59 @@ export async function listJobsForAdmin(
     questionsByJobId.set(row.jobId, list);
   }
 
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    slug: row.slug,
-    status: row.status,
-    level: row.level,
-    workingForm: row.workingForm,
-    citySlug: row.citySlug,
-    salaryCurrency: row.salaryCurrency,
-    salaryType: row.salaryType,
-    salaryMin: row.salaryMin,
-    salaryMax: row.salaryMax,
-    isNegotiable: row.isNegotiable,
-    headcount: row.headcount,
-    hiredCount: row.hiredCount,
-    pausedByEmployer: row.pausedByEmployer,
-    moderationReason: row.moderationReason,
-    descriptionHtml: sanitizeRichHtml(row.descriptionHtml),
-    benefits: row.benefits,
-    skills: skillsByJobId.get(row.id) ?? [],
-    screeningQuestions: questionsByJobId.get(row.id) ?? [],
-    publishedAt: row.publishedAt,
-    firstPublishedAt: row.firstPublishedAt,
-    deadlineAt: row.deadlineAt,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    organization: {
-      id: row.organizationId,
-      name: row.organizationName,
-      slug: row.organizationSlug,
-      verificationStatus: row.organizationVerificationStatus,
-      verifiedEmailDomains: row.organizationVerifiedEmailDomains,
-      bannedAt: row.organizationBannedAt,
-    },
-    scamAssessment: latestScamByJobId.get(row.id) ?? null,
-  }));
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      status: row.status,
+      level: row.level,
+      workingForm: row.workingForm,
+      citySlug: row.citySlug,
+      salaryCurrency: row.salaryCurrency,
+      salaryType: row.salaryType,
+      salaryMin: row.salaryMin,
+      salaryMax: row.salaryMax,
+      isNegotiable: row.isNegotiable,
+      headcount: row.headcount,
+      hiredCount: row.hiredCount,
+      pausedByEmployer: row.pausedByEmployer,
+      moderationReason: row.moderationReason,
+      descriptionHtml: sanitizeRichHtml(row.descriptionHtml),
+      benefits: row.benefits,
+      skills: skillsByJobId.get(row.id) ?? [],
+      screeningQuestions: questionsByJobId.get(row.id) ?? [],
+      publishedAt: row.publishedAt,
+      firstPublishedAt: row.firstPublishedAt,
+      deadlineAt: row.deadlineAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      organization: {
+        id: row.organizationId,
+        name: row.organizationName,
+        slug: row.organizationSlug,
+        verificationStatus: row.organizationVerificationStatus,
+        verifiedEmailDomains: row.organizationVerifiedEmailDomains,
+        bannedAt: row.organizationBannedAt,
+      },
+      scamAssessment: latestScamByJobId.get(row.id) ?? null,
+    })),
+    total,
+    page: safePage,
+    pageSize: safePageSize,
+  };
+}
+
+export async function listJobsForAdmin(
+  status?: JobStatus | "all",
+  limit = 100
+): Promise<AdminJobListItem[]> {
+  const result = await listJobsForAdminPaginated({
+    status,
+    page: 1,
+    pageSize: limit,
+  });
+  return result.items;
 }
 
 export async function listRecentAuditLogs(limit = 30): Promise<AdminAuditLogItem[]> {
@@ -535,6 +696,8 @@ export async function listRecentAuditLogs(limit = 30): Promise<AdminAuditLogItem
       actorUserId: auditLogs.actorUserId,
       actorName: users.name,
       actorEmail: users.email,
+      ipHash: auditLogs.ipHash,
+      userAgent: auditLogs.userAgent,
       metadataJson: auditLogs.metadataJson,
       createdAt: auditLogs.createdAt,
     })

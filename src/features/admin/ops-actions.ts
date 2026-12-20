@@ -30,9 +30,10 @@ import {
   type MergeSkillsStats,
   type OrganizationQuotaSnapshot,
 } from "@/features/admin/ops-service";
-import type { ReportFeedbackStatus } from "@/db/schema";
+import type { ReportFeedbackStatus, ReportFeedbackType } from "@/db/schema";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
+import { extractTrustedClientIp } from "@/lib/request-ip";
 
 async function resolveRequestHeaders(): Promise<Headers | undefined> {
   try {
@@ -48,28 +49,6 @@ function safeRevalidatePath(path: string): void {
   } catch {
     // No-op outside Next.js request context (e.g. integration tests)
   }
-}
-
-function extractClientIp(reqHeaders?: Headers): string | undefined {
-  if (!reqHeaders) {
-    return undefined;
-  }
-  const vercelForwarded = reqHeaders.get("x-vercel-forwarded-for");
-  if (vercelForwarded) {
-    const firstIp = vercelForwarded.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
-    }
-  }
-  const forwardedFor = reqHeaders.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
-    }
-  }
-  const realIp = reqHeaders.get("x-real-ip")?.trim();
-  return realIp || undefined;
 }
 
 function handleOpsActionError(
@@ -112,6 +91,7 @@ export async function createSkillAction(
       safeRevalidatePath("/admin/skills");
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath("/search");
+      safeRevalidatePath("/");
     }
 
     return result;
@@ -139,6 +119,7 @@ export async function updateSkillAction(
       safeRevalidatePath("/admin/skills");
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath("/search");
+      safeRevalidatePath("/");
     }
 
     return result;
@@ -166,6 +147,7 @@ export async function deleteSkillAction(
       safeRevalidatePath("/admin/skills");
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath("/search");
+      safeRevalidatePath("/");
     }
 
     return result;
@@ -229,6 +211,7 @@ export async function updateOrganizationQuotaAction(
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath(`/workspace/${result.orgSlug}`);
       safeRevalidatePath(`/workspace/${result.orgSlug}/jobs`);
+      safeRevalidatePath(`/workspace/${result.orgSlug}/talent`);
     }
 
     return result;
@@ -272,12 +255,17 @@ export async function updateReportStatusAction(
   }
 }
 
+export type SubmitContactFeedbackActionInput = Omit<SubmitContactFeedbackInput, "type"> & {
+  type?: ReportFeedbackType;
+};
+
 /**
  * Public contact/feedback submission action (works for both signed-in users and guests with email).
+ * Strictly strips any internal target fields and delegates validation to `submitContactFeedback`.
  * Rate-limited via the `contact_feedback` bucket.
  */
 export async function submitContactFeedbackAction(
-  input: SubmitContactFeedbackInput
+  input: SubmitContactFeedbackActionInput
 ): Promise<
   AdminOpsResult<{
     reportId: string;
@@ -302,11 +290,19 @@ export async function submitContactFeedbackAction(
       }
     }
 
-    const result = await submitContactFeedback(input, {
-      userId,
-      fallbackEmail,
-      clientKey: extractClientIp(reqHeaders),
-    });
+    const result = await submitContactFeedback(
+      {
+        type: input.type as SubmitContactFeedbackInput["type"],
+        title: input.title,
+        descriptionPlain: input.descriptionPlain,
+        reporterEmail: input.reporterEmail,
+      },
+      {
+        userId,
+        fallbackEmail,
+        clientKey: extractTrustedClientIp(reqHeaders) ?? undefined,
+      }
+    );
 
     if (result.ok) {
       safeRevalidatePath("/admin");

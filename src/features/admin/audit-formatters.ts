@@ -28,10 +28,14 @@ const AUDIT_ACTION_MAP: Record<string, AuditActionDisplay> = {
   "organization.remove_logo": { label: "Xóa logo doanh nghiệp", variant: "danger" },
   "job.create": { label: "Tạo tin tuyển dụng", variant: "success" },
   "job.update": { label: "Cập nhật tin tuyển dụng", variant: "warning" },
+  "job.publish": { label: "Xuất bản tin tuyển dụng", variant: "success" },
+  "job.submit_moderation": { label: "Gửi tin chờ kiểm duyệt", variant: "warning" },
   "job.pause": { label: "Tạm dừng tin tuyển dụng", variant: "warning" },
   "job.resume": { label: "Mở lại tin tuyển dụng", variant: "success" },
   "job.close": { label: "Đóng tin tuyển dụng", variant: "warning" },
   "job.moderation_downgrade": { label: "Chuyển tin về chờ kiểm duyệt", variant: "warning" },
+  "workspace.member_role_updated": { label: "Cập nhật vai trò thành viên", variant: "warning" },
+  "workspace.member_removed": { label: "Xóa thành viên khỏi Workspace", variant: "danger" },
   "skill.created": { label: "Thêm kỹ năng mới", variant: "success" },
   "skill.updated": { label: "Cập nhật kỹ năng", variant: "warning" },
   "skill.merged": { label: "Gộp kỹ năng", variant: "warning" },
@@ -48,6 +52,7 @@ const AUDIT_TARGET_TYPE_MAP: Record<string, string> = {
   skill: "Kỹ năng",
   report_feedback: "Báo cáo & Góp ý",
   review: "Đánh giá công ty",
+  member: "Thành viên Workspace",
   user: "Người dùng",
   application: "Đơn ứng tuyển",
   offer: "Thư mời nhận việc",
@@ -101,6 +106,36 @@ export function formatAuditAction(action: string): AuditActionDisplay {
 
 export function formatAuditTargetType(targetType: string): string {
   return AUDIT_TARGET_TYPE_MAP[targetType] ?? targetType;
+}
+
+function normalizeVietnameseForSearch(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
+/**
+ * Resolves audit action keys whose Vietnamese display label matches a search query
+ * (supports both accented and unaccented Vietnamese substring queries).
+ */
+export function findAuditActionKeysByLabel(query: string): string[] {
+  const normalizedQuery = normalizeVietnameseForSearch(query);
+  if (!normalizedQuery) {
+    return [];
+  }
+
+  const matchedKeys: string[] = [];
+  for (const [key, display] of Object.entries(AUDIT_ACTION_MAP)) {
+    const lowerLabel = display.label.toLowerCase();
+    const asciiLabel = normalizeVietnameseForSearch(display.label);
+    if (lowerLabel.includes(query.trim().toLowerCase()) || asciiLabel.includes(normalizedQuery)) {
+      matchedKeys.push(key);
+    }
+  }
+  return matchedKeys;
 }
 
 export function formatShortUuid(id: string | null | undefined): string | null {
