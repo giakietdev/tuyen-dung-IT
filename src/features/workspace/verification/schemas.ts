@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { COMPANY_MODELS, COMPANY_SIZES } from "@/db/schema/workspace";
-import { FREE_WEBMAIL_DOMAINS } from "@/lib/constants";
+import { DISPOSABLE_EMAIL_DOMAINS, FREE_WEBMAIL_DOMAINS } from "@/lib/constants";
 import { validateGoogleMapsInput } from "@/lib/google-maps";
 import { isValidCitySlug } from "@/lib/locations";
 
@@ -179,8 +179,13 @@ export function extractEmailDomain(email: string): string {
   return normalized.slice(atIndex + 1).trim();
 }
 
+export function isDisposableEmailDomain(domain: string): boolean {
+  return DISPOSABLE_EMAIL_DOMAINS.has(domain.trim().toLowerCase());
+}
+
 export function isFreeWebmailDomain(domain: string): boolean {
-  return FREE_WEBMAIL_DOMAINS.has(domain.trim().toLowerCase());
+  const normalized = domain.trim().toLowerCase();
+  return FREE_WEBMAIL_DOMAINS.has(normalized) || DISPOSABLE_EMAIL_DOMAINS.has(normalized);
 }
 
 export type UpdateCompanyProfileInput = z.input<typeof updateCompanyProfileSchema>;

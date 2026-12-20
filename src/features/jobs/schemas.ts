@@ -5,7 +5,6 @@ import {
   type JobLevel,
   type WorkingForm,
 } from "@/db/schema/jobs";
-import { REPORT_FEEDBACK_TYPES, type ReportFeedbackType } from "@/db/schema/ops";
 import { isValidCitySlug } from "@/lib/locations";
 
 export const JOB_SEARCH_SORTS = ["relevance", "newest", "salary_desc"] as const;
@@ -292,11 +291,17 @@ const optionalEmailSchema = z.preprocess(
   z.string().trim().email("Email liên hệ không hợp lệ.").max(255).optional()
 );
 
+export const JOB_REPORT_TYPES = [
+  "scam_job",
+  "spam_company",
+  "bug_report",
+  "feature_feedback",
+] as const;
+export type JobReportType = (typeof JOB_REPORT_TYPES)[number];
+
 export const reportJobSchema = z.object({
   jobId: z.string().uuid("Mã tin tuyển dụng không hợp lệ."),
-  type: z
-    .enum(REPORT_FEEDBACK_TYPES)
-    .default("scam_job" as ReportFeedbackType),
+  type: z.enum(JOB_REPORT_TYPES).default("scam_job"),
   description: z
     .string()
     .trim()

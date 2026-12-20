@@ -16,7 +16,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { reportJobAction } from "@/features/jobs/actions";
-import type { ReportFeedbackType } from "@/db/schema/ops";
+import type { JobReportType } from "@/features/jobs/schemas";
 import { t } from "@/lib/i18n";
 
 export interface ReportJobDialogProps {
@@ -25,7 +25,7 @@ export interface ReportJobDialogProps {
   defaultEmail?: string | null;
 }
 
-const REPORT_TYPE_OPTIONS: ReadonlyArray<{ value: ReportFeedbackType; label: string }> = [
+const REPORT_TYPE_OPTIONS: ReadonlyArray<{ value: JobReportType; label: string }> = [
   { value: "scam_job", label: "Tin nghi lừa đảo, thu phí hoặc sai sự thật" },
   { value: "spam_company", label: "Công ty spam hoặc mạo danh doanh nghiệp" },
   { value: "bug_report", label: "Lỗi hiển thị hoặc liên kết hỏng" },
@@ -34,7 +34,7 @@ const REPORT_TYPE_OPTIONS: ReadonlyArray<{ value: ReportFeedbackType; label: str
 
 export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDialogProps) {
   const [open, setOpen] = React.useState(false);
-  const [type, setType] = React.useState<ReportFeedbackType>("scam_job");
+  const [type, setType] = React.useState<JobReportType>("scam_job");
   const [description, setDescription] = React.useState("");
   const [reporterEmail, setReporterEmail] = React.useState(defaultEmail ?? "");
   const [error, setError] = React.useState<string | null>(null);
@@ -115,7 +115,7 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
               <select
                 id="report-type"
                 value={type}
-                onChange={(event) => setType(event.target.value as ReportFeedbackType)}
+                onChange={(event) => setType(event.target.value as JobReportType)}
                 className="h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
               >
                 {REPORT_TYPE_OPTIONS.map((option) => (

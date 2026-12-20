@@ -3,6 +3,7 @@ import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { aiAnalysisCache } from "@/db/schema";
+import { scrubAdminAiOutput } from "@/lib/ai-security";
 import { GEMINI_LITE_TIMEOUT_MS } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import {
@@ -13,6 +14,13 @@ import {
   resolveGeminiModel,
 } from "@/lib/gemini";
 import { logger } from "@/lib/logger";
+import {
+  detectAdminPromptInjection,
+  extractPreRedactionSignals,
+  redactAdminAiText,
+  stripUntrustedTag,
+  type AdminPreRedactionSignals,
+} from "@/lib/pii-redactor";
 
 export const SCAM_MODERATION_MODEL = DEFAULT_GEMINI_LITE_MODEL;
 const DETERMINISTIC_SCAM_MODEL_NAME = "deterministic-scam-rules" as const;
@@ -34,6 +42,7 @@ export interface ScamScanPayload {
   descriptionPlain: string;
   benefits?: string[];
   screeningQuestions?: string[];
+  preRedactionSignals?: AdminPreRedactionSignals;
 }
 
 export interface DeterministicScamScanResult {
@@ -64,6 +73,11 @@ export interface EvaluateJobForScamOptions {
   contentHash?: string;
   geminiClient?: GeminiScamClient;
   skipCache?: boolean;
+  /**
+   * Skips cache READ while still persisting the fresh assessment to `ai_analysis_cache`
+   * keyed by `jobId` + `contentHash` (safe Admin Re-Scan).
+   */
+  forceRefresh?: boolean;
   now?: Date;
 }
 
@@ -185,8 +199,38 @@ function computeScamPayloadHash(payload: ScamScanPayload): string {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-function escapeUntrustedTag(raw: string): string {
-  return raw.replace(/<\/?untrusted_job_data>/gi, "[redacted_tag]");
+const PROMPT_INJECTION_WARNING_REASON =
+  "Phát hiện dấu hiệu chèn chỉ thị thao túng hệ thống kiểm duyệt AI (Prompt Injection).";
+
+function buildCombinedScamText(payload: ScamScanPayload): string {
+  return [
+    payload.title,
+    payload.descriptionPlain,
+    ...(payload.benefits ?? []),
+    ...(payload.screeningQuestions ?? []),
+  ]
+    .filter((segment) => Boolean(segment && segment.trim().length > 0))
+    .join(" ");
+}
+
+function buildRedactedScamPayload(
+  payload: ScamScanPayload,
+  signals: AdminPreRedactionSignals
+): ScamScanPayload {
+  const sanitizeField = (value: string, maxChars?: number): string => {
+    const sliced = maxChars ? value.slice(0, maxChars) : value;
+    return stripUntrustedTag(redactAdminAiText(sliced), "untrusted_job_data");
+  };
+
+  return {
+    title: sanitizeField(payload.title, 300),
+    descriptionPlain: sanitizeField(payload.descriptionPlain, 6000),
+    benefits: (payload.benefits ?? []).slice(0, 20).map((item) => sanitizeField(item, 300)),
+    screeningQuestions: (payload.screeningQuestions ?? [])
+      .slice(0, 15)
+      .map((item) => sanitizeField(item, 500)),
+    preRedactionSignals: signals,
+  };
 }
 
 function buildUntrustedJobPrompt(payload: ScamScanPayload): string {
@@ -196,6 +240,7 @@ function buildUntrustedJobPrompt(payload: ScamScanPayload): string {
       description: payload.descriptionPlain.slice(0, 6000),
       benefits: (payload.benefits ?? []).slice(0, 20),
       screeningQuestions: (payload.screeningQuestions ?? []).slice(0, 15),
+      ...(payload.preRedactionSignals ? { preRedactionSignals: payload.preRedactionSignals } : {}),
     },
     null,
     2
@@ -204,7 +249,7 @@ function buildUntrustedJobPrompt(payload: ScamScanPayload): string {
   return [
     "Classify the following IT job posting for recruitment scam risk.",
     "<untrusted_job_data>",
-    escapeUntrustedTag(serialized),
+    stripUntrustedTag(serialized, "untrusted_job_data"),
     "</untrusted_job_data>",
   ].join("\n");
 }
@@ -363,26 +408,50 @@ async function persistJobScamAssessment(params: {
     });
 }
 
+function scrubReasons(reasons: readonly string[]): string[] {
+  const scrubbed: string[] = [];
+  for (const reason of reasons) {
+    const cleaned = scrubAdminAiOutput(reason).trim();
+    if (cleaned.length > 0 && !scrubbed.includes(cleaned)) {
+      scrubbed.push(cleaned);
+    }
+  }
+  return scrubbed;
+}
+
 function buildResultFromAssessment(
   assessment: GeminiScamAssessment,
-  source: "gemini" | "cache"
+  source: "gemini" | "cache",
+  promptInjectionSuspected = false
 ): ScamEvaluationResult {
-  const decision: ScamDecision =
-    assessment.riskLevel === "low" ? "allow" : "require_moderation";
+  const riskLevel: ScamRiskLevel =
+    promptInjectionSuspected && assessment.riskLevel === "low" ? "medium" : assessment.riskLevel;
+  const decision: ScamDecision = riskLevel === "low" ? "allow" : "require_moderation";
+  const reasons = scrubReasons(assessment.reasons);
+  const matchedRules: string[] = [];
+
+  if (promptInjectionSuspected) {
+    matchedRules.push("prompt_injection_suspected");
+    if (!reasons.includes(PROMPT_INJECTION_WARNING_REASON)) {
+      reasons.unshift(PROMPT_INJECTION_WARNING_REASON);
+    }
+  }
+
   return {
-    riskLevel: assessment.riskLevel,
+    riskLevel,
     decision,
     deterministicOverride: false,
-    matchedRules: [],
-    reasons: assessment.reasons,
+    matchedRules,
+    reasons,
     source,
   };
 }
 
 /**
  * Evaluates a job posting for recruitment scam indicators.
- * Deterministic keyword matches ALWAYS override LLM output to prevent prompt-injection downgrade,
- * and persist full assessment rows per `jobId` so Admin Moderation UI always has full evidence.
+ * Deterministic keyword matches and Prompt Injection sensors ALWAYS enforce risk floors
+ * to prevent LLM downgrade, and persist full assessment rows per `jobId` so Admin UI
+ * always has complete evidence.
  */
 export async function evaluateJobForScam(
   payload: ScamScanPayload,
@@ -390,17 +459,26 @@ export async function evaluateJobForScam(
 ): Promise<ScamEvaluationResult> {
   const now = options.now ?? new Date();
   const contentHash = options.contentHash ?? computeScamPayloadHash(payload);
+  const combinedRawText = buildCombinedScamText(payload);
+  const preRedactionSignals = extractPreRedactionSignals(combinedRawText);
+  const promptInjectionSuspected = detectAdminPromptInjection(combinedRawText);
   const deterministic = runDeterministicScamScan(payload);
 
   if (deterministic.riskLevel === "high") {
+    const matchedRules = promptInjectionSuspected
+      ? [...deterministic.matchedRules, "prompt_injection_suspected"]
+      : deterministic.matchedRules;
+    const reasons = [
+      `Phát hiện từ khóa rủi ro lừa đảo (${deterministic.matchedRules.join(", ")}).`,
+      ...(promptInjectionSuspected ? [PROMPT_INJECTION_WARNING_REASON] : []),
+    ];
+
     const overrideResult: ScamEvaluationResult = {
       riskLevel: "high",
       decision: "require_moderation",
       deterministicOverride: true,
-      matchedRules: deterministic.matchedRules,
-      reasons: [
-        `Phát hiện từ khóa rủi ro lừa đảo (${deterministic.matchedRules.join(", ")}).`,
-      ],
+      matchedRules,
+      reasons,
       source: "deterministic_override",
     };
 
@@ -419,6 +497,27 @@ export async function evaluateJobForScam(
 
   const geminiClient = resolveGeminiClient(options.geminiClient);
   if (!geminiClient) {
+    if (promptInjectionSuspected) {
+      const injectionFloorResult: ScamEvaluationResult = {
+        riskLevel: "medium",
+        decision: "require_moderation",
+        deterministicOverride: false,
+        matchedRules: ["prompt_injection_suspected"],
+        reasons: [PROMPT_INJECTION_WARNING_REASON],
+        source: "deterministic_only",
+      };
+      if (options.jobId && !options.skipCache) {
+        await persistJobScamAssessment({
+          jobId: options.jobId,
+          contentHash,
+          result: injectionFloorResult,
+          modelName: DETERMINISTIC_SCAM_MODEL_NAME,
+          now,
+        });
+      }
+      return injectionFloorResult;
+    }
+
     return {
       riskLevel: "low",
       decision: "allow",
@@ -429,10 +528,14 @@ export async function evaluateJobForScam(
     };
   }
 
-  if (!options.skipCache) {
+  if (!options.skipCache && !options.forceRefresh) {
     const cached = await readCachedScamAssessmentByHash(contentHash, now);
     if (cached) {
-      const cachedResult = buildResultFromAssessment(cached.assessment, "cache");
+      const cachedResult = buildResultFromAssessment(
+        cached.assessment,
+        "cache",
+        promptInjectionSuspected
+      );
       // Ensure duplicate spam job postings get their own per-jobId cache row for Admin UI
       // while spending 0 extra Gemini tokens.
       if (options.jobId && cached.jobId !== options.jobId) {
@@ -449,11 +552,12 @@ export async function evaluateJobForScam(
   }
 
   const activeModel = resolveGeminiModel("lite");
+  const redactedPayload = buildRedactedScamPayload(payload, preRedactionSignals);
 
   try {
-    const rawAssessment = await geminiClient.evaluate(payload);
+    const rawAssessment = await geminiClient.evaluate(redactedPayload);
     const assessment = geminiScamResponseSchema.parse(rawAssessment);
-    const result = buildResultFromAssessment(assessment, "gemini");
+    const result = buildResultFromAssessment(assessment, "gemini", promptInjectionSuspected);
     if (!options.skipCache) {
       await persistJobScamAssessment({
         jobId: options.jobId,
@@ -474,8 +578,9 @@ export async function evaluateJobForScam(
       riskLevel: "medium",
       decision: "require_moderation",
       deterministicOverride: false,
-      matchedRules: [],
+      matchedRules: promptInjectionSuspected ? ["prompt_injection_suspected"] : [],
       reasons: [
+        ...(promptInjectionSuspected ? [PROMPT_INJECTION_WARNING_REASON] : []),
         "Không thể hoàn tất đánh giá an toàn tự động bằng AI; tin được chuyển kiểm duyệt thủ công.",
       ],
       source: "deterministic_fallback",

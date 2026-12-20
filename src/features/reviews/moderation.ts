@@ -10,6 +10,7 @@ import type {
   ReviewModerationDecision,
   ReviewModerationVerdict,
 } from "@/features/reviews/types";
+import { scrubAdminAiOutput } from "@/lib/ai-security";
 import {
   GEMINI_LITE_TIMEOUT_MS,
   REVIEW_BURST_24H_LIMIT,
@@ -24,7 +25,11 @@ import {
   resolveGeminiModel,
 } from "@/lib/gemini";
 import { logger } from "@/lib/logger";
-import { redactCvPii, stripUntrustedTag } from "@/lib/pii-redactor";
+import {
+  detectAdminPromptInjection,
+  redactAdminAiText,
+  stripUntrustedTag,
+} from "@/lib/pii-redactor";
 
 const REVIEW_MODERATION_CACHE_TTL_MS = 14 * 86_400_000;
 const TRIGRAM_LOOKBACK_DAYS = 30;
@@ -109,15 +114,52 @@ export function detectLegalAllegationKeywords(rawText: string): string[] {
   return matched;
 }
 
+const REVIEW_PROMPT_INJECTION_WARNING =
+  "Phát hiện dấu hiệu chèn chỉ thị thao túng hệ thống kiểm duyệt AI (Prompt Injection).";
+
 function buildRedactedPayload(
   payload: GeminiReviewModerationPayload
 ): GeminiReviewModerationPayload {
   return {
-    titlePlain: stripUntrustedTag(redactCvPii(payload.titlePlain), "untrusted_review_data"),
-    prosPlain: stripUntrustedTag(redactCvPii(payload.prosPlain), "untrusted_review_data"),
-    consPlain: stripUntrustedTag(redactCvPii(payload.consPlain), "untrusted_review_data"),
+    titlePlain: stripUntrustedTag(redactAdminAiText(payload.titlePlain), "untrusted_review_data"),
+    prosPlain: stripUntrustedTag(redactAdminAiText(payload.prosPlain), "untrusted_review_data"),
+    consPlain: stripUntrustedTag(redactAdminAiText(payload.consPlain), "untrusted_review_data"),
     overallRating: payload.overallRating,
     reviewTrack: payload.reviewTrack,
+  };
+}
+
+function scrubReviewReasons(reasons: readonly string[]): string[] {
+  const cleaned: string[] = [];
+  for (const reason of reasons) {
+    const scrubbed = scrubAdminAiOutput(reason).trim();
+    if (scrubbed.length > 0 && !cleaned.includes(scrubbed)) {
+      cleaned.push(scrubbed);
+    }
+  }
+  return cleaned;
+}
+
+function applyReviewInjectionFloor(
+  assessment: GeminiReviewAssessment,
+  promptInjectionSuspected: boolean
+): GeminiReviewAssessment {
+  const scrubbedReasons = scrubReviewReasons(assessment.reasons);
+  if (!promptInjectionSuspected) {
+    return {
+      ...assessment,
+      reasons: scrubbedReasons,
+    };
+  }
+
+  const nextReasons = scrubbedReasons.includes(REVIEW_PROMPT_INJECTION_WARNING)
+    ? scrubbedReasons
+    : [REVIEW_PROMPT_INJECTION_WARNING, ...scrubbedReasons];
+
+  return {
+    decision: assessment.decision === "allow" ? "pending_moderation" : assessment.decision,
+    category: assessment.category,
+    reasons: nextReasons,
   };
 }
 
@@ -431,6 +473,140 @@ async function writeCachedModerationAssessment(params: {
     });
 }
 
+export interface ClassifyReviewTextWithGeminiOptions {
+  geminiClient?: GeminiReviewModerationClient;
+  skipCache?: boolean;
+  /**
+   * Skips reading `ai_analysis_cache` while still overwriting the cache row with
+   * `floorToUtcDay(now)` timestamps (Blind Vault safe Admin Re-Scan).
+   */
+  forceRefresh?: boolean;
+  now?: Date;
+  organizationIdForLog?: string;
+}
+
+export interface ClassifyReviewTextWithGeminiResult {
+  ok: boolean;
+  aiConfigured: boolean;
+  assessment: GeminiReviewAssessment | null;
+  provider: "gemini" | "deterministic_fallback";
+  source: "gemini" | "cache" | "deterministic_fallback";
+  modelName: string | null;
+  promptInjectionSuspected: boolean;
+  reasons: string[];
+}
+
+/**
+ * Pure single-review Gemini Lite text classifier (SSOT shared by `evaluateReviewModeration`
+ * and Admin Safe Re-Scan). Strictly Blind Vault safe:
+ * - Processes ONE review per call (anti-stylometry).
+ * - Redacts PII with `redactAdminAiText` + fixed-point `stripUntrustedTag`.
+ * - Enforces prompt-injection floor >= `pending_moderation` (never returns `allow`).
+ * - Scrubs LLM output via `scrubAdminAiOutput` and persists cache with `floorToUtcDay(now)`.
+ */
+export async function classifyReviewTextWithGemini(
+  payload: GeminiReviewModerationPayload,
+  options: ClassifyReviewTextWithGeminiOptions = {}
+): Promise<ClassifyReviewTextWithGeminiResult> {
+  const now = options.now ?? new Date();
+  const rawCombined = `${payload.titlePlain} ${payload.prosPlain} ${payload.consPlain}`;
+  const promptInjectionSuspected = detectAdminPromptInjection(rawCombined);
+
+  const redactedPayload = buildRedactedPayload(payload);
+  const contentHash = computeModerationContentHash(redactedPayload);
+  const cacheKey = `review_moderation:hash:${contentHash}`;
+  const geminiClient = resolveGeminiReviewClient(options.geminiClient);
+
+  if (!geminiClient) {
+    return {
+      ok: false,
+      aiConfigured: false,
+      assessment: null,
+      provider: "deterministic_fallback",
+      source: "deterministic_fallback",
+      modelName: null,
+      promptInjectionSuspected,
+      reasons: promptInjectionSuspected ? [REVIEW_PROMPT_INJECTION_WARNING] : [],
+    };
+  }
+
+  if (!options.skipCache && !options.forceRefresh) {
+    const cached = await readCachedModerationAssessment(cacheKey, now);
+    if (cached) {
+      const normalizedAssessment = applyReviewInjectionFloor(
+        cached.assessment,
+        promptInjectionSuspected
+      );
+      return {
+        ok: true,
+        aiConfigured: true,
+        assessment: normalizedAssessment,
+        provider: "gemini",
+        source: "cache",
+        modelName: cached.modelName,
+        promptInjectionSuspected,
+        reasons: normalizedAssessment.reasons,
+      };
+    }
+  }
+
+  const activeModel = resolveGeminiModel("lite");
+  try {
+    const rawVerdict = await geminiClient.evaluate(redactedPayload);
+    const parsedAssessment = geminiReviewModerationSchema.parse(rawVerdict);
+    const normalizedAssessment = applyReviewInjectionFloor(
+      parsedAssessment,
+      promptInjectionSuspected
+    );
+
+    if (!options.skipCache) {
+      try {
+        await writeCachedModerationAssessment({
+          cacheKey,
+          contentHash,
+          modelName: activeModel,
+          assessment: normalizedAssessment,
+          now,
+        });
+      } catch (cacheError) {
+        logger.warn(
+          { err: cacheError, organizationId: options.organizationIdForLog },
+          "Failed to write review moderation cache entry"
+        );
+      }
+    }
+
+    return {
+      ok: true,
+      aiConfigured: true,
+      assessment: normalizedAssessment,
+      provider: "gemini",
+      source: "gemini",
+      modelName: activeModel,
+      promptInjectionSuspected,
+      reasons: normalizedAssessment.reasons,
+    };
+  } catch (error) {
+    logger.warn(
+      { err: error, organizationId: options.organizationIdForLog },
+      "Gemini review moderation unavailable; failing closed to pending_moderation"
+    );
+    return {
+      ok: false,
+      aiConfigured: true,
+      assessment: null,
+      provider: "deterministic_fallback",
+      source: "deterministic_fallback",
+      modelName: null,
+      promptInjectionSuspected,
+      reasons: [
+        ...(promptInjectionSuspected ? [REVIEW_PROMPT_INJECTION_WARNING] : []),
+        "Hệ thống kiểm duyệt AI tạm thời gián đoạn nên bài viết được chuyển sang hàng chờ kiểm duyệt thủ công.",
+      ],
+    };
+  }
+}
+
 export interface EvaluateReviewModerationParams {
   organizationId: string;
   proofTier: ReviewProofTier;
@@ -508,71 +684,42 @@ export async function evaluateReviewModeration(
     );
   }
 
-  const redactedPayload = buildRedactedPayload({
-    titlePlain: params.titlePlain,
-    prosPlain: params.prosPlain,
-    consPlain: params.consPlain,
-    overallRating: params.overallRating,
-    reviewTrack: params.reviewTrack,
-  });
-
-  const contentHash = computeModerationContentHash(redactedPayload);
-  const cacheKey = `review_moderation:hash:${contentHash}`;
-  const geminiClient = resolveGeminiReviewClient(params.geminiClient);
-
-  let aiAssessment: GeminiReviewAssessment | null = null;
-  let provider: ReviewModerationVerdict["provider"] = "deterministic_fallback";
-  let modelName: string | null = null;
-
-  if (geminiClient) {
-    if (!params.skipCache) {
-      const cached = await readCachedModerationAssessment(cacheKey, now);
-      if (cached) {
-        aiAssessment = cached.assessment;
-        provider = "gemini";
-        modelName = cached.modelName;
-      }
+  const aiClassification = await classifyReviewTextWithGemini(
+    {
+      titlePlain: params.titlePlain,
+      prosPlain: params.prosPlain,
+      consPlain: params.consPlain,
+      overallRating: params.overallRating,
+      reviewTrack: params.reviewTrack,
+    },
+    {
+      geminiClient: params.geminiClient,
+      skipCache: params.skipCache,
+      now,
+      organizationIdForLog: params.organizationId,
     }
+  );
 
-    if (!aiAssessment) {
-      const activeModel = resolveGeminiModel("lite");
-      try {
-        const rawVerdict = await geminiClient.evaluate(redactedPayload);
-        aiAssessment = geminiReviewModerationSchema.parse(rawVerdict);
-        provider = "gemini";
-        modelName = activeModel;
-      } catch (error) {
-        logger.warn(
-          { err: error, organizationId: params.organizationId },
-          "Gemini review moderation unavailable; failing closed to pending_moderation"
-        );
-        // Fail closed whenever Gemini is configured and unavailable/invalid (P1-04)
-        riskFlags.add("ai_unavailable_quarantine");
-        reasons.push(
-          "Hệ thống kiểm duyệt AI tạm thời gián đoạn nên bài viết được chuyển sang hàng chờ kiểm duyệt thủ công."
-        );
-        provider = "deterministic_fallback";
-        modelName = null;
-      }
+  if (aiClassification.promptInjectionSuspected) {
+    riskFlags.add("prompt_injection_suspected");
+    if (!reasons.includes(REVIEW_PROMPT_INJECTION_WARNING)) {
+      reasons.push(REVIEW_PROMPT_INJECTION_WARNING);
+    }
+  }
 
-      if (aiAssessment && !params.skipCache) {
-        try {
-          await writeCachedModerationAssessment({
-            cacheKey,
-            contentHash,
-            modelName: activeModel,
-            assessment: aiAssessment,
-            now,
-          });
-        } catch (cacheError) {
-          logger.warn(
-            { err: cacheError, organizationId: params.organizationId },
-            "Failed to write review moderation cache entry"
-          );
-        }
+  if (aiClassification.aiConfigured && !aiClassification.ok) {
+    // Fail closed whenever Gemini is configured and unavailable/invalid (P1-04)
+    riskFlags.add("ai_unavailable_quarantine");
+    for (const reason of aiClassification.reasons) {
+      if (!reasons.includes(reason)) {
+        reasons.push(reason);
       }
     }
   }
+
+  const aiAssessment = aiClassification.assessment;
+  const provider: ReviewModerationVerdict["provider"] = aiClassification.provider;
+  const modelName = aiClassification.modelName;
 
   if (aiAssessment) {
     for (const reason of aiAssessment.reasons) {

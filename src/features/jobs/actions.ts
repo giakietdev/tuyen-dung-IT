@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "@/db";
 import { jobs, reportsFeedbacks } from "@/db/schema";
@@ -28,7 +28,8 @@ async function resolveRequestHeaders(): Promise<Headers | undefined> {
 
 /**
  * Allows guests or signed-in users to report suspicious/scam jobs into `reports_feedbacks`.
- * Applies sliding-window rate limiting ("api") and awaits the DB insert before returning.
+ * Applies dedicated sliding-window rate limiting ("job_report"), deduplicates open reports
+ * per reporter/job, and awaits the DB insert before returning.
  */
 export async function reportJobAction(input: ReportJobInput): Promise<ReportJobResult> {
   try {
@@ -61,7 +62,7 @@ export async function reportJobAction(input: ReportJobInput): Promise<ReportJobR
       ? `report-job:user:${reporterUserId}`
       : `report-job:guest:${clientIp ?? "anonymous"}`;
 
-    const rateLimit = await checkRateLimit("api", rateLimitKey);
+    const rateLimit = await checkRateLimit("job_report", rateLimitKey);
     if (!rateLimit.allowed) {
       return {
         ok: false,
@@ -82,11 +83,48 @@ export async function reportJobAction(input: ReportJobInput): Promise<ReportJobR
       };
     }
 
+    const effectiveReporterEmail = parsed.data.reporterEmail ?? sessionEmail;
+    const normalizedReporterEmail = effectiveReporterEmail?.trim().toLowerCase() || null;
+
+    const dedupPredicates = [];
+    if (reporterUserId) {
+      dedupPredicates.push(eq(reportsFeedbacks.reporterUserId, reporterUserId));
+    }
+    if (normalizedReporterEmail) {
+      dedupPredicates.push(sql`lower(${reportsFeedbacks.reporterEmail}) = ${normalizedReporterEmail}`);
+    }
+
+    if (dedupPredicates.length > 0) {
+      const reporterMatch =
+        dedupPredicates.length === 1 ? dedupPredicates[0]! : or(...dedupPredicates)!;
+
+      const [existingOpen] = await db
+        .select({ id: reportsFeedbacks.id })
+        .from(reportsFeedbacks)
+        .where(
+          and(
+            eq(reportsFeedbacks.targetType, "job"),
+            eq(reportsFeedbacks.targetId, targetJob.id),
+            inArray(reportsFeedbacks.status, ["open", "in_review"]),
+            reporterMatch
+          )
+        )
+        .limit(1);
+
+      if (existingOpen) {
+        return {
+          ok: false,
+          error:
+            "Bạn đã gửi báo cáo đang chờ xử lý cho tin tuyển dụng này. Đội ngũ quản trị đang rà soát.",
+        };
+      }
+    }
+
     const [inserted] = await db
       .insert(reportsFeedbacks)
       .values({
         reporterUserId,
-        reporterEmail: parsed.data.reporterEmail ?? sessionEmail,
+        reporterEmail: effectiveReporterEmail,
         type: parsed.data.type,
         targetType: "job",
         targetId: targetJob.id,

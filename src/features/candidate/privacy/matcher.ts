@@ -6,7 +6,7 @@ import {
   members,
   organizations,
 } from "@/db/schema";
-import { FREE_WEBMAIL_DOMAINS } from "@/lib/constants";
+import { DISPOSABLE_EMAIL_DOMAINS, FREE_WEBMAIL_DOMAINS } from "@/lib/constants";
 
 export type DbLike = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -83,7 +83,11 @@ export async function getOrganizationMatchDomains(
   const addIfCorporate = (raw: string | null | undefined) => {
     if (!raw) return;
     const normalized = normalizeEmailDomain(raw);
-    if (normalized && !FREE_WEBMAIL_DOMAINS.has(normalized)) {
+    if (
+      normalized &&
+      !FREE_WEBMAIL_DOMAINS.has(normalized) &&
+      !DISPOSABLE_EMAIL_DOMAINS.has(normalized)
+    ) {
       domainSet.add(normalized);
     }
   };
@@ -165,7 +169,11 @@ export async function findOrganizationIdsMatchingDomain(
   tx: DbLike = db
 ): Promise<string[]> {
   const normalized = normalizeEmailDomain(domain);
-  if (!normalized || FREE_WEBMAIL_DOMAINS.has(normalized)) {
+  if (
+    !normalized ||
+    FREE_WEBMAIL_DOMAINS.has(normalized) ||
+    DISPOSABLE_EMAIL_DOMAINS.has(normalized)
+  ) {
     return [];
   }
 

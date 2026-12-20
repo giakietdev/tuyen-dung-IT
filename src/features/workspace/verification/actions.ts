@@ -69,7 +69,7 @@ async function clearOtpFailedAttempts(verificationId: string): Promise<void> {
 }
 
 const FREE_WEBMAIL_ERROR =
-  "Không chấp nhận dịch vụ email miễn phí. Vui lòng sử dụng email tên miền riêng của công ty.";
+  "Không chấp nhận dịch vụ email miễn phí hoặc email tạm thời (dùng 1 lần). Vui lòng sử dụng email tên miền riêng của công ty.";
 const DOMAIN_ALREADY_CLAIMED_ERROR =
   "Tên miền này đã được xác minh bởi một workspace khác. Vui lòng liên hệ Company Admin của tổ chức hiện hữu để được mời vào nhóm.";
 
