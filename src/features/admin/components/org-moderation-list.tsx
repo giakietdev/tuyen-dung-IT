@@ -46,6 +46,8 @@ import {
   type AdminActionResult,
 } from "@/features/admin/actions";
 import { updateOrganizationQuotaAction } from "@/features/admin/ops-actions";
+import { AdminReasonAssistBar } from "@/features/admin/components/admin-reason-assist-bar";
+import { OrgKybPanel } from "@/features/admin/components/org-kyb-panel";
 import type { AdminOrganizationListItem } from "@/features/admin/queries";
 import type { OrgStatusFilter } from "@/features/admin/schemas";
 import type { CompanyModel, CompanySize, OrgVerificationStatus } from "@/db/schema";
@@ -686,6 +688,8 @@ export function OrgModerationList({
                     </div>
                   </div>
 
+                  <OrgKybPanel organizationId={org.id} kybTier0={org.kybTier0} />
+
                   {org.banReason ? (
                     <div className="rounded-lg border border-[var(--status-danger)]/20 bg-[var(--status-danger-soft)] px-3 py-2 text-xs text-[var(--status-danger-text)]">
                       <span className="font-semibold">Lý do kiểm duyệt / khóa gần nhất: </span>
@@ -699,6 +703,19 @@ export function OrgModerationList({
                         {t("moderation.reasonLabel")} (
                         {activeReasonForm.mode === "reject" ? "Từ chối" : "Tạm khóa"})
                       </Label>
+                      <AdminReasonAssistBar
+                        targetType="organization"
+                        targetId={org.id}
+                        decision={activeReasonForm.mode}
+                        disabled={isBusy}
+                        onInsertReason={(text) =>
+                          setReasonDraft({
+                            ...activeReasonForm,
+                            value: text,
+                            error: null,
+                          })
+                        }
+                      />
                       <Input
                         id={`org-reason-${org.id}`}
                         value={activeReasonForm.value}
