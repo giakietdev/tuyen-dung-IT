@@ -415,6 +415,9 @@ export async function moderateReview(
       auditAction = "admin.review.restored";
     }
 
+    const nextModerationNotePlain =
+      input.decision === "approve" || input.decision === "restore" ? null : input.reason;
+
     await tx
       .update(companyReviews)
       .set({
@@ -424,10 +427,33 @@ export async function moderateReview(
         visibleAt: nextVisibleAt,
         moderatedByUserId: params.actorUserId,
         moderatedAt: now,
-        moderationNotePlain: input.reason,
+        moderationNotePlain: nextModerationNotePlain,
         updatedAt: coarseUpdatedAt,
       })
       .where(eq(companyReviews.id, existing.id));
+
+    let autoResolvedReportIds: string[] = [];
+    if (input.decision === "reject" || input.decision === "hide") {
+      const actionVerb = input.decision === "reject" ? "từ chối" : "tạm ẩn";
+      const resolvedReports = await tx
+        .update(reportsFeedbacks)
+        .set({
+          status: "resolved",
+          resolvedByUserId: params.actorUserId,
+          resolvedAt: now,
+          resolutionNotePlain: `Tự động đóng khi quản trị viên ${actionVerb} đánh giá: ${input.reason}`,
+        })
+        .where(
+          and(
+            eq(reportsFeedbacks.targetType, "review"),
+            eq(reportsFeedbacks.targetId, existing.id),
+            inArray(reportsFeedbacks.status, ["open", "in_review"])
+          )
+        )
+        .returning({ id: reportsFeedbacks.id });
+
+      autoResolvedReportIds = resolvedReports.map((row) => row.id);
+    }
 
     await tx.insert(auditLogs).values({
       actorUserId: params.actorUserId,
@@ -444,6 +470,7 @@ export async function moderateReview(
         reason: input.reason,
         strikeApplied,
         strikeCount: nextStrikeCount,
+        autoResolvedReportIds,
         organizationName: org?.name ?? null,
         organizationSlug: org?.slug ?? null,
       },
