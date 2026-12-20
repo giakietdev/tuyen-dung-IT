@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`6ce08ec` — v2.9-UI Admin Compact Queue Tables & Side Drawers, Option A) · **Production Live:** `main` (`5959843`, **v2.9-A Admin AI Suite & Hardening LIVE**, deploy `dpl_HayUY9FSergmSgub1rYGmzPcZEAu`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.9-UI Admin Compact Queue & Side Drawer (`Option A`) hoàn tất 4/4 CI gates trên `v2` (`0` DB migrations), đang chuẩn bị cutover lên Production `https://vnitjobs.me`**
+- **Nhánh đang phát triển:** `v2` (`424cfca` — v2.9-UI Admin Compact Queue Tables & Side Drawers, Option A) · **Production Live:** `main` (`36be5b0`, **v2.9-UI Admin Compact Queue & Side Drawers LIVE**, deploy `dpl_FbeDzefXQpoYe12Q3huZzH5VforY`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.9-UI Admin Compact Queue & Side Drawers (`Option A`) LIVE tại `https://vnitjobs.me` (`0` DB migrations, sẵn sàng cho `v2.9-B`: `/admin/users` + `superadmin` RBAC + Notification Bell)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -360,7 +360,7 @@ Triển khai qua `/swarm` 3 giai đoạn không xung đột (`9` atomic commits 
 
 ---
 
-## v2.9-UI Admin Compact Queue Tables & Side Drawers (`v2` · Option A — `0` DB Migration) — `READY FOR CUTOVER`
+## v2.9-UI Admin Compact Queue Tables & Side Drawers (`v2` → `main` LIVE · Option A — `0` DB Migration) — `DONE (LIVE)`
 
 Thiết kế lại 4 màn hình kiểm duyệt Admin (`/admin/organizations`, `/admin/jobs`, `/admin/reviews`, `/admin/reports`) từ danh sách thẻ dài nhiều chữ sang **Compact Queue Table (5 cột trên Desktop, thẻ gọn 2–3 dòng trên Mobile) + Side Drawer** chuẩn Modern Web Guidance & `docs/v2/DESIGN.md`, giữ nguyên 100% logic nghiệp vụ, RBAC, 2FA, Blind Vault và tính năng AI `v2.9-A` (`6` atomic commits `06441c3..6ce08ec` qua `/swarm` 3 Wave, `0` DB migrations):
 
@@ -374,9 +374,12 @@ Thiết kế lại 4 màn hình kiểm duyệt Admin (`/admin/organizations`, `/
   - `/admin/reports`: thu gọn bảng 5 cột theo mục tiêu + nhóm gom cụm báo cáo + badge `"Người báo cáo là HR/cựu HR"`, đưa toàn bộ AI đối chiếu, xem trước đích, cập nhật từng báo cáo và đóng hàng loạt vào `ReportDetailDrawer` (không tự mở Drawer khi vào `?targetId=` để Admin nhìn trọn cụm báo cáo trước).
 - **Cập nhật 5 bộ Unit Test & 2 E2E Specs (`6ce08ec`):** bổ sung assertion kiểm chứng Option A risk-gating (Shell Farm org, High-risk/`deterministicOverride` job, flagged/reported review không lộ nút Quick Approve ngoài hàng) và mở rộng kiểm tra tĩnh zero-`<Sparkles />`/zero-emoji cho toàn bộ 5 file UI mới.
 
-### Bằng Chứng Nghiệm Thu Full Local Gate v2.9-UI (`v2 @ 6ce08ec`)
+### Bằng Chứng Nghiệm Thu Full Release Gate & Production LIVE v2.9-UI (`v2 @ 424cfca` → `main @ 36be5b0`)
 - `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
 - `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
 - `pnpm test:ci` (`vitest run`): **PASS** (**66/66 test files · 509/509 tests**, `0` failed)
 - `pnpm build` (`next build`): **PASS** (`4.4s` compile, `12/12` static pages, `0` errors)
 - Bất biến schema: `git diff 2a6a8c7..HEAD -- drizzle src/db/schema AGENTS.md` = **`0` dòng**.
+- **Production Cutover LIVE (`main @ 36be5b0`, `dpl_FbeDzefXQpoYe12Q3huZzH5VforY`, `READY` trong `86s`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/companies`, `/contact` `200`, 5 route `/admin{,/organizations,/jobs,/reviews,/reports}` `307` → `/auth/sign-in` + `X-Robots-Tag: noindex, nofollow`, `POST /api/ai/copilot` `200` (`4.45s`, `ok: true`, `in_domain`, trả việc làm React thật).
+  - Vercel Runtime Logs (`error`/`fatal` trên `dpl_FbeDzefXQpoYe12Q3huZzH5VforY`): **`0` lỗi**.
