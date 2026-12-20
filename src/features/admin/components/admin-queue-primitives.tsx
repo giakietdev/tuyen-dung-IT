@@ -21,6 +21,9 @@ const INTERACTIVE_ROW_SELECTOR =
 
 const FORM_CONTROL_SELECTOR = "input, textarea, select, [contenteditable]";
 
+export const ADMIN_FILTER_SELECT_CLASS =
+  "block h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm leading-normal text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--border-strong)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 sm:w-56";
+
 export function isInteractiveRowTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
     return false;
