@@ -21,6 +21,7 @@ import {
   companyReviews,
   jobSkills,
   jobs,
+  members,
   organizations,
   reportsFeedbacks,
   skills,
@@ -31,6 +32,7 @@ import {
 } from "@/db/schema";
 import { findAuditActionKeysByLabel } from "@/features/admin/audit-formatters";
 import {
+  bulkUpdateReportsByTargetSchema,
   createSkillSchema,
   deduplicateStringsCaseInsensitive,
   deleteSkillSchema,
@@ -42,6 +44,7 @@ import {
   updateOrganizationQuotaSchema,
   updateReportStatusSchema,
   updateSkillSchema,
+  type BulkUpdateReportsByTargetInput,
   type CreateSkillInput,
   type DeleteSkillInput,
   type ListReportsAdminFilterInput,
@@ -55,6 +58,12 @@ import {
 } from "@/features/admin/ops-schemas";
 import type { AdminAuditLogItem } from "@/features/admin/queries";
 import { insertReportFeedbackRecord } from "@/features/admin/report-feedback-internal";
+import {
+  detectAdminPromptInjection,
+  extractPreRedactionSignals,
+  type AdminPreRedactionSignals,
+} from "@/lib/pii-redactor";
+import { stripHtmlToPlainText } from "@/lib/sanitize-html";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -104,6 +113,8 @@ export interface PaginatedAuditLogsResult {
   pageSize: number;
 }
 
+export type ReportReporterAffiliation = "current_org_member" | "former_org_member" | null;
+
 export interface AdminReportFeedbackItem {
   id: string;
   reporterUserId: string | null;
@@ -116,6 +127,11 @@ export interface AdminReportFeedbackItem {
   targetOrganizationName?: string | null;
   targetStatus?: string | null;
   moderationHref?: string | null;
+  targetGroupOpenCount?: number;
+  targetPreviewPlain?: string | null;
+  reporterAffiliation?: ReportReporterAffiliation;
+  preRedactionSignals?: AdminPreRedactionSignals;
+  promptInjectionSuspected?: boolean;
   descriptionPlain: string;
   status: ReportFeedbackStatus;
   resolvedByUserId: string | null;
@@ -975,13 +991,29 @@ export async function getOpenReportsCount(): Promise<number> {
   return row?.total ?? 0;
 }
 
+const TARGET_PREVIEW_MAX_CHARS = 420;
+
+function truncatePreviewPlain(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const normalized = raw.replace(/\s+/g, " ").trim();
+  if (!normalized) {
+    return null;
+  }
+  if (normalized.length <= TARGET_PREVIEW_MAX_CHARS) {
+    return normalized;
+  }
+  return `${normalized.slice(0, TARGET_PREVIEW_MAX_CHARS - 1).trimEnd()}…`;
+}
+
 export async function listReportsForAdmin(
   rawFilter: ListReportsAdminFilterInput = {}
 ): Promise<PaginatedReportsResult> {
   const parsed = listReportsAdminFilterSchema.safeParse(rawFilter);
   const filter = parsed.success
     ? parsed.data
-    : { status: undefined, type: undefined, page: 1, pageSize: 25 };
+    : { status: undefined, type: undefined, targetId: undefined, page: 1, pageSize: 25 };
 
   const conditions: SQL[] = [];
 
@@ -990,6 +1022,9 @@ export async function listReportsForAdmin(
   }
   if (filter.type && filter.type !== "all") {
     conditions.push(eq(reportsFeedbacks.type, filter.type));
+  }
+  if (filter.targetId) {
+    conditions.push(eq(reportsFeedbacks.targetId, filter.targetId));
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -1013,10 +1048,15 @@ export async function listReportsForAdmin(
         targetId: reportsFeedbacks.targetId,
         jobTitle: jobs.title,
         jobStatus: jobs.status,
+        jobDescriptionHtml: jobs.descriptionHtml,
         jobOrgName: jobOrgs.name,
         directOrgName: directOrgs.name,
         directOrgStatus: directOrgs.verificationStatus,
+        directOrgDescriptionHtml: directOrgs.descriptionHtml,
+        reviewOrganizationId: companyReviews.organizationId,
         reviewTitle: companyReviews.titlePlain,
+        reviewProsPlain: companyReviews.prosPlain,
+        reviewConsPlain: companyReviews.consPlain,
         reviewStatus: companyReviews.status,
         reviewOrgName: reviewOrgs.name,
         descriptionPlain: reportsFeedbacks.descriptionPlain,
@@ -1061,19 +1101,107 @@ export async function listReportsForAdmin(
     new Set(rows.map((row) => row.resolvedByUserId).filter((id): id is string => id !== null))
   );
 
-  const resolverMap = new Map<string, { name: string; email: string }>();
-  if (resolverIds.length > 0) {
-    const resolverRows = await db
-      .select({
-        id: users.id,
-        name: users.name,
-        email: users.email,
-      })
-      .from(users)
-      .where(inArray(users.id, resolverIds));
+  const uniqueTargetIds = Array.from(
+    new Set(
+      rows
+        .filter((row) => row.targetType !== null && row.targetId !== null)
+        .map((row) => row.targetId as string)
+    )
+  );
 
-    for (const resolver of resolverRows) {
-      resolverMap.set(resolver.id, { name: resolver.name, email: resolver.email });
+  const reviewAffiliationCandidates = rows.filter(
+    (row) =>
+      row.type === "review_violation" &&
+      row.targetType === "review" &&
+      row.reporterUserId !== null &&
+      row.reviewOrganizationId !== null
+  );
+  const reviewReporterIds = Array.from(
+    new Set(reviewAffiliationCandidates.map((row) => row.reporterUserId as string))
+  );
+  const reviewOrgIds = Array.from(
+    new Set(reviewAffiliationCandidates.map((row) => row.reviewOrganizationId as string))
+  );
+
+  const [resolverRows, targetClusterRows, currentMemberRows, formerMemberRows] = await Promise.all([
+    resolverIds.length > 0
+      ? db
+          .select({
+            id: users.id,
+            name: users.name,
+            email: users.email,
+          })
+          .from(users)
+          .where(inArray(users.id, resolverIds))
+      : Promise.resolve([]),
+    uniqueTargetIds.length > 0
+      ? db
+          .select({
+            targetType: reportsFeedbacks.targetType,
+            targetId: reportsFeedbacks.targetId,
+            openCount: count(),
+          })
+          .from(reportsFeedbacks)
+          .where(
+            and(
+              inArray(reportsFeedbacks.targetId, uniqueTargetIds),
+              inArray(reportsFeedbacks.status, ["open", "in_review"])
+            )
+          )
+          .groupBy(reportsFeedbacks.targetType, reportsFeedbacks.targetId)
+      : Promise.resolve([]),
+    reviewReporterIds.length > 0 && reviewOrgIds.length > 0
+      ? db
+          .select({
+            userId: members.userId,
+            organizationId: members.organizationId,
+          })
+          .from(members)
+          .where(
+            and(
+              inArray(members.userId, reviewReporterIds),
+              inArray(members.organizationId, reviewOrgIds)
+            )
+          )
+      : Promise.resolve([]),
+    reviewReporterIds.length > 0 && reviewOrgIds.length > 0
+      ? db
+          .select({
+            organizationId: auditLogs.organizationId,
+            targetUserId: sql<string | null>`${auditLogs.metadataJson}->>'targetUserId'`,
+          })
+          .from(auditLogs)
+          .where(
+            and(
+              eq(auditLogs.action, "workspace.member_removed"),
+              inArray(auditLogs.organizationId, reviewOrgIds),
+              inArray(sql`${auditLogs.metadataJson}->>'targetUserId'`, reviewReporterIds)
+            )
+          )
+      : Promise.resolve([]),
+  ]);
+
+  const resolverMap = new Map<string, { name: string; email: string }>();
+  for (const resolver of resolverRows) {
+    resolverMap.set(resolver.id, { name: resolver.name, email: resolver.email });
+  }
+
+  const targetGroupOpenCountMap = new Map<string, number>();
+  for (const cluster of targetClusterRows) {
+    if (cluster.targetType && cluster.targetId) {
+      targetGroupOpenCountMap.set(`${cluster.targetType}:${cluster.targetId}`, cluster.openCount);
+    }
+  }
+
+  const currentMemberPairs = new Set<string>();
+  for (const memberRow of currentMemberRows) {
+    currentMemberPairs.add(`${memberRow.userId}:${memberRow.organizationId}`);
+  }
+
+  const formerMemberPairs = new Set<string>();
+  for (const removedRow of formerMemberRows) {
+    if (removedRow.targetUserId && removedRow.organizationId) {
+      formerMemberPairs.add(`${removedRow.targetUserId}:${removedRow.organizationId}`);
     }
   }
 
@@ -1083,6 +1211,7 @@ export async function listReportsForAdmin(
     let targetOrganizationName: string | null = null;
     let targetStatus: string | null = null;
     let moderationHref: string | null = null;
+    let targetPreviewPlain: string | null = null;
 
     const targetIdParam = row.targetId ? `&id=${encodeURIComponent(row.targetId)}` : "";
 
@@ -1090,6 +1219,9 @@ export async function listReportsForAdmin(
       targetTitle = row.jobTitle;
       targetOrganizationName = row.jobOrgName ?? null;
       targetStatus = row.jobStatus ?? null;
+      targetPreviewPlain = truncatePreviewPlain(
+        row.jobDescriptionHtml ? stripHtmlToPlainText(row.jobDescriptionHtml) : null
+      );
       const validJobFilter =
         row.jobStatus === "pending_moderation" ||
         row.jobStatus === "published" ||
@@ -1102,6 +1234,9 @@ export async function listReportsForAdmin(
       targetTitle = row.directOrgName;
       targetOrganizationName = row.directOrgName;
       targetStatus = row.directOrgStatus ?? null;
+      targetPreviewPlain = truncatePreviewPlain(
+        row.directOrgDescriptionHtml ? stripHtmlToPlainText(row.directOrgDescriptionHtml) : null
+      );
       const validOrgFilter =
         row.directOrgStatus === "pending" ||
         row.directOrgStatus === "verified" ||
@@ -1114,6 +1249,12 @@ export async function listReportsForAdmin(
       targetTitle = `Đánh giá công ty: ${row.reviewTitle}`;
       targetOrganizationName = row.reviewOrgName ?? null;
       targetStatus = row.reviewStatus ?? null;
+      const reviewPreviewParts = [
+        row.reviewTitle,
+        row.reviewProsPlain ? `Ưu điểm: ${row.reviewProsPlain}` : null,
+        row.reviewConsPlain ? `Nhược điểm: ${row.reviewConsPlain}` : null,
+      ].filter((part): part is string => Boolean(part && part.trim()));
+      targetPreviewPlain = truncatePreviewPlain(reviewPreviewParts.join(" · "));
       const validReviewFilter =
         row.reviewStatus === "pending_moderation" ||
         row.reviewStatus === "published" ||
@@ -1123,6 +1264,29 @@ export async function listReportsForAdmin(
           : "all";
       moderationHref = `/admin/reviews?status=${validReviewFilter}${targetIdParam}`;
     }
+
+    const targetGroupOpenCount =
+      row.targetType && row.targetId
+        ? (targetGroupOpenCountMap.get(`${row.targetType}:${row.targetId}`) ?? 0)
+        : 0;
+
+    let reporterAffiliation: ReportReporterAffiliation = null;
+    if (
+      row.type === "review_violation" &&
+      row.targetType === "review" &&
+      row.reporterUserId &&
+      row.reviewOrganizationId
+    ) {
+      const pairKey = `${row.reporterUserId}:${row.reviewOrganizationId}`;
+      if (currentMemberPairs.has(pairKey)) {
+        reporterAffiliation = "current_org_member";
+      } else if (formerMemberPairs.has(pairKey)) {
+        reporterAffiliation = "former_org_member";
+      }
+    }
+
+    const preRedactionSignals = extractPreRedactionSignals(row.descriptionPlain);
+    const promptInjectionSuspected = detectAdminPromptInjection(row.descriptionPlain);
 
     return {
       id: row.id,
@@ -1136,6 +1300,11 @@ export async function listReportsForAdmin(
       targetOrganizationName,
       targetStatus,
       moderationHref,
+      targetGroupOpenCount,
+      targetPreviewPlain,
+      reporterAffiliation,
+      preRedactionSignals,
+      promptInjectionSuspected,
       descriptionPlain: row.descriptionPlain,
       status: row.status,
       resolvedByUserId: row.resolvedByUserId,
@@ -1238,6 +1407,114 @@ export async function updateReportStatus(
       resolutionNotePlain: nextNote,
       resolvedByUserId: nextResolvedBy,
       resolvedAt: nextResolvedAt,
+    };
+  });
+}
+
+/**
+ * Bulk-closes all open/in_review reports pointing to the same `(targetType, targetId)`
+ * inside a single ACID transaction with deterministic `ORDER BY id ASC FOR UPDATE` locking
+ * (zero deadlock, strictly sequential statements on `tx`) and writes 1 consolidated audit log.
+ */
+export async function bulkUpdateReportsByTarget(
+  params: BulkUpdateReportsByTargetInput & {
+    actorUserId: string;
+    now?: Date;
+  } & AdminAuditContext
+): Promise<
+  AdminOpsResult<{
+    targetType: string;
+    targetId: string;
+    status: "resolved" | "dismissed";
+    updatedReportIds: string[];
+    count: number;
+    resolutionNotePlain: string | null;
+    resolvedByUserId: string;
+    resolvedAt: Date;
+  }>
+> {
+  const parsed = bulkUpdateReportsByTargetSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu đóng hàng loạt báo cáo không hợp lệ.",
+    };
+  }
+
+  const input = parsed.data;
+  const now = params.now ?? new Date();
+  const nextNote = input.resolutionNotePlain ?? null;
+
+  return db.transaction(async (tx) => {
+    const lockedRows = await tx
+      .select({
+        id: reportsFeedbacks.id,
+      })
+      .from(reportsFeedbacks)
+      .where(
+        and(
+          eq(reportsFeedbacks.targetType, input.targetType),
+          eq(reportsFeedbacks.targetId, input.targetId),
+          inArray(reportsFeedbacks.status, ["open", "in_review"])
+        )
+      )
+      .orderBy(asc(reportsFeedbacks.id))
+      .for("update");
+
+    const updatedReportIds = lockedRows.map((row) => row.id);
+    if (updatedReportIds.length === 0) {
+      return {
+        ok: true,
+        targetType: input.targetType,
+        targetId: input.targetId,
+        status: input.status,
+        updatedReportIds: [],
+        count: 0,
+        resolutionNotePlain: nextNote,
+        resolvedByUserId: params.actorUserId,
+        resolvedAt: now,
+      };
+    }
+
+    await tx
+      .update(reportsFeedbacks)
+      .set({
+        status: input.status,
+        resolutionNotePlain: nextNote,
+        resolvedByUserId: params.actorUserId,
+        resolvedAt: now,
+      })
+      .where(inArray(reportsFeedbacks.id, updatedReportIds));
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      action: "report.bulk_status_updated",
+      targetType: input.targetType,
+      targetId: input.targetId,
+      ipHash: params.ipHash ?? null,
+      userAgent: params.userAgent ?? null,
+      metadataJson: {
+        targetType: input.targetType,
+        targetId: input.targetId,
+        nextStatus: input.status,
+        updatedReportIds,
+        count: updatedReportIds.length,
+        resolutionNotePlain: nextNote,
+      },
+    });
+
+    return {
+      ok: true,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      status: input.status,
+      updatedReportIds,
+      count: updatedReportIds.length,
+      resolutionNotePlain: nextNote,
+      resolvedByUserId: params.actorUserId,
+      resolvedAt: now,
     };
   });
 }

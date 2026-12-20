@@ -29,6 +29,7 @@ import {
   type ReportFeedbackType,
 } from "@/db/schema";
 import { formatAuditTargetType, formatShortUuid } from "@/features/admin/audit-formatters";
+import { ReportAiTriagePanel } from "@/features/admin/components/report-ai-triage-panel";
 import { updateReportStatusAction } from "@/features/admin/ops-actions";
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
 import { formatVnDateTime } from "@/lib/datetime";
@@ -42,6 +43,7 @@ export interface ReportsTriageListProps {
   items: AdminReportFeedbackItem[];
   activeStatus: ReportStatusFilter;
   activeType?: ReportTypeFilter;
+  targetId?: string | null;
   openCount: number;
   total: number;
   page: number;
@@ -178,12 +180,16 @@ function getStatusLabel(status: ReportFeedbackStatus): string {
 function buildReportsHref(
   status: ReportStatusFilter,
   type: ReportTypeFilter,
-  page: number
+  page: number,
+  targetId?: string | null
 ): string {
   const params = new URLSearchParams();
   params.set("status", status);
   if (type && type !== "all") {
     params.set("type", type);
+  }
+  if (targetId) {
+    params.set("targetId", targetId);
   }
   if (page > 1) {
     params.set("page", String(page));
@@ -195,6 +201,7 @@ export function ReportsTriageList({
   items,
   activeStatus,
   activeType = "all",
+  targetId = null,
   openCount,
   total,
   page,
@@ -269,7 +276,7 @@ export function ReportsTriageList({
             return (
               <Link
                 key={tab.value}
-                href={buildReportsHref(tab.value, activeType, 1)}
+                href={buildReportsHref(tab.value, activeType, 1, targetId)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
@@ -295,7 +302,7 @@ export function ReportsTriageList({
             value={activeType}
             onChange={(event) => {
               const nextType = event.target.value as ReportTypeFilter;
-              router.push(buildReportsHref(activeStatus, nextType, 1));
+              router.push(buildReportsHref(activeStatus, nextType, 1, targetId));
             }}
             className={SELECT_CLASS}
           >
@@ -308,6 +315,23 @@ export function ReportsTriageList({
           </select>
         </div>
       </div>
+
+      {targetId ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fed7aa] bg-[var(--accent-coral-soft)]/70 px-4 py-2.5 text-sm text-[var(--accent-coral-text)]"
+        >
+          <span className="font-medium">
+            {t("adminOps.filteredByTargetIdNotice", { id: targetId.slice(0, 8) })}
+          </span>
+          <Link
+            href={buildReportsHref(activeStatus, activeType, 1, null)}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {t("adminOps.clearTargetFilterAction")}
+          </Link>
+        </div>
+      ) : null}
 
       {items.length === 0 ? (
         <Card>
@@ -432,6 +456,17 @@ export function ReportsTriageList({
                     {item.descriptionPlain}
                   </div>
 
+                  <ReportAiTriagePanel
+                    item={item}
+                    currentNote={draft.resolutionNotePlain}
+                    activeTargetId={targetId}
+                    disabled={isBusy}
+                    onInsertResolutionNote={(note) =>
+                      updateDraft(item, { resolutionNotePlain: note })
+                    }
+                    onBulkClosed={() => router.refresh()}
+                  />
+
                   {item.resolvedAt ? (
                     <p className="text-xs text-[var(--text-muted)]">
                       Xử lý bởi{" "}
@@ -524,7 +559,7 @@ export function ReportsTriageList({
           className="flex items-center justify-between gap-2"
         >
           <Link
-            href={buildReportsHref(activeStatus, activeType, Math.max(1, page - 1))}
+            href={buildReportsHref(activeStatus, activeType, Math.max(1, page - 1), targetId)}
             aria-disabled={page <= 1}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
@@ -540,7 +575,7 @@ export function ReportsTriageList({
           </span>
 
           <Link
-            href={buildReportsHref(activeStatus, activeType, Math.min(totalPages, page + 1))}
+            href={buildReportsHref(activeStatus, activeType, Math.min(totalPages, page + 1), targetId)}
             aria-disabled={page >= totalPages}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),

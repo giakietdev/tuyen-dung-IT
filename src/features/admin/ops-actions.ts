@@ -9,6 +9,7 @@ import {
   requireSession,
 } from "@/features/auth/guards";
 import type {
+  BulkUpdateReportsByTargetInput,
   CreateSkillInput,
   DeleteSkillInput,
   MergeSkillsInput,
@@ -18,6 +19,7 @@ import type {
   UpdateSkillInput,
 } from "@/features/admin/ops-schemas";
 import {
+  bulkUpdateReportsByTarget,
   createSkill,
   deleteSkill,
   mergeSkills,
@@ -252,6 +254,45 @@ export async function updateReportStatusAction(
     return result;
   } catch (error) {
     return handleOpsActionError(error, "updateReportStatusAction");
+  }
+}
+
+export async function bulkUpdateReportsByTargetAction(
+  input: BulkUpdateReportsByTargetInput
+): Promise<
+  AdminOpsResult<{
+    targetType: string;
+    targetId: string;
+    status: "resolved" | "dismissed";
+    updatedReportIds: string[];
+    count: number;
+    resolutionNotePlain: string | null;
+    resolvedByUserId: string;
+    resolvedAt: Date;
+  }>
+> {
+  try {
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
+
+    const result = await bulkUpdateReportsByTarget({
+      ...input,
+      actorUserId: session.user.id,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
+
+    if (result.ok) {
+      safeRevalidatePath("/admin");
+      safeRevalidatePath("/admin/reports");
+      safeRevalidatePath("/admin/reviews");
+      safeRevalidatePath("/admin/audit-logs");
+    }
+
+    return result;
+  } catch (error) {
+    return handleOpsActionError(error, "bulkUpdateReportsByTargetAction");
   }
 }
 
