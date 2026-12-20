@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight, ChevronLeft, Info, Briefcase } from "lucide-react";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
@@ -117,6 +117,14 @@ export default async function SeoSlugPage({
   }
 
   const page = parsePage(rawSearch);
+
+  if (
+    target.kind === "skill" &&
+    slug.trim().toLowerCase() !== target.skill.canonicalSlug.toLowerCase()
+  ) {
+    const canonicalPath = `/viec-lam-it/${target.skill.canonicalSlug}`;
+    permanentRedirect(page > 1 ? `${canonicalPath}?page=${page}` : canonicalPath);
+  }
 
   const [result, allSkills, sessionResult] = await Promise.all([
     target.kind === "city"
