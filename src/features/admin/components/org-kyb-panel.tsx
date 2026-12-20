@@ -135,7 +135,7 @@ export function OrgKybPanel({ organizationId, kybTier0 }: OrgKybPanelProps) {
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {tier0Flags.length > 0 ? (
             tier0Flags.map((flag) => (
               <Badge
@@ -159,7 +159,7 @@ export function OrgKybPanel({ organizationId, kybTier0 }: OrgKybPanelProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             size="sm"
