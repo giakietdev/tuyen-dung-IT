@@ -20,6 +20,7 @@ import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -33,6 +34,7 @@ export interface CandidateShellProps {
   user: CandidateShellUser;
   currentPath?: string;
   initialWelcomeOpen?: boolean;
+  initialUnreadNotificationsCount?: number;
 }
 
 type NavTone = "emerald" | "sky" | "coral";
@@ -138,6 +140,7 @@ export function CandidateShell({
   user,
   currentPath,
   initialWelcomeOpen = false,
+  initialUnreadNotificationsCount = 0,
 }: CandidateShellProps) {
   const pathname = usePathname();
   const activePath = currentPath ?? pathname ?? "";
@@ -191,6 +194,7 @@ export function CandidateShell({
                 {t("nav.aiShortcut")}
               </kbd>
             </button>
+            <NotificationBell initialUnreadCount={initialUnreadNotificationsCount} />
             <div className="hidden sm:block">
               <div className="text-sm font-medium leading-tight text-[var(--text-primary)]">
                 {user.name}

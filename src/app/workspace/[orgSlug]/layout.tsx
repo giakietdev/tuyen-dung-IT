@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
 import { members, organizations } from "@/db/schema";
 import { ForbiddenError, requireOrgMember, requireSession, UnauthorizedError } from "@/features/auth/guards";
+import { getUnreadNotificationsCount } from "@/features/notifications/service";
 import {
   isHrOfficeTrackedRole,
   recordWorkspaceHrIpHash,
@@ -145,15 +146,18 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
     throw error;
   }
 
-  const userOrgs = await db
-    .select({
-      name: organizations.name,
-      slug: organizations.slug,
-    })
-    .from(members)
-    .innerJoin(organizations, eq(organizations.id, members.organizationId))
-    .where(and(eq(members.userId, ctx.session.user.id), isNull(organizations.deletedAt)))
-    .orderBy(asc(organizations.name));
+  const [userOrgs, initialUnreadNotificationsCount] = await Promise.all([
+    db
+      .select({
+        name: organizations.name,
+        slug: organizations.slug,
+      })
+      .from(members)
+      .innerJoin(organizations, eq(organizations.id, members.organizationId))
+      .where(and(eq(members.userId, ctx.session.user.id), isNull(organizations.deletedAt)))
+      .orderBy(asc(organizations.name)),
+    getUnreadNotificationsCount(ctx.session.user.id),
+  ]);
 
   const reqHeaders = await headers();
   if (isHrOfficeTrackedRole(ctx.member.role)) {
@@ -172,6 +176,7 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
       userName={ctx.session.user.name}
       userOrgs={userOrgs}
       initialWelcomeOpen={initialWelcomeOpen}
+      initialUnreadNotificationsCount={initialUnreadNotificationsCount}
     >
       {children}
     </WorkspaceShell>

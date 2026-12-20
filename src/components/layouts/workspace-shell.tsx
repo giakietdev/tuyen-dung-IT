@@ -37,6 +37,7 @@ import {
   WORKSPACE_ROLE_BADGE_VARIANTS,
   WORKSPACE_ROLE_LABEL_KEYS,
 } from "@/features/workspace/role-meta";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -55,6 +56,7 @@ export interface WorkspaceShellProps {
   userOrgs?: readonly WorkspaceOrgSummary[];
   currentPath?: string;
   initialWelcomeOpen?: boolean;
+  initialUnreadNotificationsCount?: number;
 }
 
 type WorkspaceNavTone = "emerald" | "sky" | "coral";
@@ -75,6 +77,7 @@ export function WorkspaceShell({
   userOrgs = [],
   currentPath,
   initialWelcomeOpen = false,
+  initialUnreadNotificationsCount = 0,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
   const activePath = currentPath ?? pathname ?? "";
@@ -320,6 +323,7 @@ export function WorkspaceShell({
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
+                <NotificationBell initialUnreadCount={initialUnreadNotificationsCount} />
                 <Badge
                   variant={WORKSPACE_ROLE_BADGE_VARIANTS[memberRole]}
                   className="hidden sm:inline-flex"
