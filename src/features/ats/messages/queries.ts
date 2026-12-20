@@ -6,6 +6,7 @@ import {
   applications,
   jobCollaborators,
   jobs,
+  organizations,
   users,
 } from "@/db/schema";
 import {
@@ -15,6 +16,17 @@ import {
   type ApplicationMessagesThreadResult,
 } from "@/features/ats/messages/schemas";
 import { ForbiddenError, type OrgAccessContext } from "@/features/auth/guards";
+import {
+  getInFlightFreezeStatus,
+  type InFlightFreezeReasonCode,
+} from "@/features/moderation/in-flight-guard";
+
+export interface ApplicationMessagesThreadWithModerationResult
+  extends ApplicationMessagesThreadResult {
+  isFrozenByModeration: boolean;
+  moderationFreezeReasonCode: InFlightFreezeReasonCode | null;
+  moderationFreezeMessage: string | null;
+}
 
 const uuidSchema = z.string().uuid();
 
@@ -80,7 +92,7 @@ export async function listCandidateApplicationMessages(
   userId: string,
   applicationId: string,
   now: Date = new Date()
-): Promise<ApplicationMessagesThreadResult> {
+): Promise<ApplicationMessagesThreadWithModerationResult> {
   if (!uuidSchema.safeParse(applicationId).success) {
     throw new AtsMessageServiceError("Mã đơn ứng tuyển không hợp lệ.", 400, "VALIDATION_ERROR");
   }
@@ -89,8 +101,16 @@ export async function listCandidateApplicationMessages(
     .select({
       id: applications.id,
       closedAt: applications.closedAt,
+      jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
+      jobDeletedAt: jobs.deletedAt,
+      orgVerificationStatus: organizations.verificationStatus,
+      orgBannedAt: organizations.bannedAt,
+      orgDeletedAt: organizations.deletedAt,
     })
     .from(applications)
+    .innerJoin(jobs, eq(applications.jobId, jobs.id))
+    .innerJoin(organizations, eq(applications.organizationId, organizations.id))
     .where(
       and(
         eq(applications.id, applicationId),
@@ -116,12 +136,26 @@ export async function listCandidateApplicationMessages(
     now,
     viewerOrgRole: null,
   });
+  const freeze = getInFlightFreezeStatus({
+    orgVerificationStatus: app.orgVerificationStatus,
+    orgBannedAt: app.orgBannedAt,
+    orgDeletedAt: app.orgDeletedAt,
+    jobStatus: app.jobStatus,
+    jobPausedByEmployer: app.jobPausedByEmployer,
+    jobDeletedAt: app.jobDeletedAt,
+  });
 
   return {
     applicationId: app.id,
     messages,
     unreadCount,
     ...readOnlyState,
+    isReadOnly: readOnlyState.isReadOnly || freeze.isFrozen,
+    readOnlyReason:
+      readOnlyState.readOnlyReason ?? (freeze.isFrozen ? "moderation_frozen" : null),
+    isFrozenByModeration: freeze.isFrozen,
+    moderationFreezeReasonCode: freeze.reasonCode,
+    moderationFreezeMessage: freeze.message,
   };
 }
 
@@ -134,7 +168,7 @@ export async function listWorkspaceApplicationMessages(
   ctx: OrgAccessContext,
   applicationId: string,
   now: Date = new Date()
-): Promise<ApplicationMessagesThreadResult> {
+): Promise<ApplicationMessagesThreadWithModerationResult> {
   if (!uuidSchema.safeParse(applicationId).success) {
     throw new AtsMessageServiceError("Mã đơn ứng tuyển không hợp lệ.", 400, "VALIDATION_ERROR");
   }
@@ -144,9 +178,16 @@ export async function listWorkspaceApplicationMessages(
       id: applications.id,
       jobId: applications.jobId,
       closedAt: applications.closedAt,
+      jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
+      jobDeletedAt: jobs.deletedAt,
+      orgVerificationStatus: organizations.verificationStatus,
+      orgBannedAt: organizations.bannedAt,
+      orgDeletedAt: organizations.deletedAt,
     })
     .from(applications)
     .innerJoin(jobs, eq(applications.jobId, jobs.id))
+    .innerJoin(organizations, eq(applications.organizationId, organizations.id))
     .where(
       and(
         eq(applications.id, applicationId),
@@ -175,11 +216,25 @@ export async function listWorkspaceApplicationMessages(
     now,
     viewerOrgRole: ctx.member.role,
   });
+  const freeze = getInFlightFreezeStatus({
+    orgVerificationStatus: app.orgVerificationStatus,
+    orgBannedAt: app.orgBannedAt,
+    orgDeletedAt: app.orgDeletedAt,
+    jobStatus: app.jobStatus,
+    jobPausedByEmployer: app.jobPausedByEmployer,
+    jobDeletedAt: app.jobDeletedAt,
+  });
 
   return {
     applicationId: app.id,
     messages,
     unreadCount,
     ...readOnlyState,
+    isReadOnly: readOnlyState.isReadOnly || freeze.isFrozen,
+    readOnlyReason:
+      readOnlyState.readOnlyReason ?? (freeze.isFrozen ? "moderation_frozen" : null),
+    isFrozenByModeration: freeze.isFrozen,
+    moderationFreezeReasonCode: freeze.reasonCode,
+    moderationFreezeMessage: freeze.message,
   };
 }

@@ -48,11 +48,24 @@ const TARGET_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "organization", label: "Doanh nghiệp" },
   { value: "job", label: "Tin tuyển dụng" },
   { value: "skill", label: "Kỹ năng" },
+  { value: "review", label: "Đánh giá công ty" },
   { value: "report_feedback", label: "Báo cáo & Góp ý" },
+  { value: "member", label: "Thành viên Workspace" },
   { value: "user", label: "Người dùng" },
   { value: "application", label: "Đơn ứng tuyển" },
   { value: "offer", label: "Thư mời nhận việc" },
 ];
+
+function formatShortIpHash(ipHash: string | null | undefined): string {
+  if (!ipHash) {
+    return t("adminOps.forensicsEmpty");
+  }
+  const trimmed = ipHash.trim();
+  if (trimmed.length <= 16) {
+    return trimmed;
+  }
+  return `${trimmed.slice(0, 16)}…`;
+}
 
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
@@ -227,6 +240,8 @@ export function AuditLogsTable({
               const isExpanded = Boolean(expandedIds[item.id]);
               const hasMetadata =
                 item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
+              const hasForensics = Boolean(item.ipHash || item.userAgent);
+              const hasDetails = hasMetadata || hasForensics;
               const actionDisplay = formatAuditAction(item.action);
               const targetLabel = formatAuditTargetType(item.targetType);
               const shortId = formatShortUuid(item.targetId);
@@ -274,7 +289,7 @@ export function AuditLogsTable({
                         ) : null}
                       </div>
 
-                      {hasMetadata ? (
+                      {hasDetails ? (
                         <Button
                           type="button"
                           size="sm"
@@ -293,10 +308,40 @@ export function AuditLogsTable({
                       ) : null}
                     </div>
 
-                    {isExpanded && hasMetadata ? (
-                      <pre className="max-h-64 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-3 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
-                        {JSON.stringify(item.metadataJson, null, 2)}
-                      </pre>
+                    {isExpanded && hasDetails ? (
+                      <div className="flex flex-col gap-2">
+                        <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-3 text-[11px]">
+                          <p className="mb-1.5 font-semibold text-[var(--text-primary)]">
+                            {t("adminOps.forensicsSectionTitle")}
+                          </p>
+                          <dl className="grid grid-cols-1 gap-1.5">
+                            <div>
+                              <dt className="text-[var(--text-muted)]">
+                                {t("adminOps.forensicsIpHashLabel")}
+                              </dt>
+                              <dd
+                                title={item.ipHash ?? undefined}
+                                className="font-mono text-[var(--text-primary)]"
+                              >
+                                {formatShortIpHash(item.ipHash)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-[var(--text-muted)]">
+                                {t("adminOps.forensicsUserAgentLabel")}
+                              </dt>
+                              <dd className="break-all font-mono text-[var(--text-secondary)]">
+                                {item.userAgent ?? t("adminOps.forensicsEmpty")}
+                              </dd>
+                            </div>
+                          </dl>
+                        </div>
+                        {hasMetadata ? (
+                          <pre className="max-h-64 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-3 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
+                            {JSON.stringify(item.metadataJson, null, 2)}
+                          </pre>
+                        ) : null}
+                      </div>
                     ) : null}
                   </CardContent>
                 </Card>
@@ -321,6 +366,8 @@ export function AuditLogsTable({
                     const isExpanded = Boolean(expandedIds[item.id]);
                     const hasMetadata =
                       item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
+                    const hasForensics = Boolean(item.ipHash || item.userAgent);
+                    const hasDetails = hasMetadata || hasForensics;
                     const actionDisplay = formatAuditAction(item.action);
                     const targetLabel = formatAuditTargetType(item.targetType);
                     const shortId = formatShortUuid(item.targetId);
@@ -369,7 +416,7 @@ export function AuditLogsTable({
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right">
-                            {hasMetadata ? (
+                            {hasDetails ? (
                               <Button
                                 type="button"
                                 size="sm"
@@ -390,12 +437,43 @@ export function AuditLogsTable({
                           </td>
                         </tr>
 
-                        {isExpanded && hasMetadata ? (
+                        {isExpanded && hasDetails ? (
                           <tr className="bg-[var(--bg-subtle)]/60">
                             <td colSpan={5} className="px-4 py-3">
-                              <pre className="max-h-72 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
-                                {JSON.stringify(item.metadataJson, null, 2)}
-                              </pre>
+                              <div className="flex flex-col gap-3">
+                                <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 text-xs">
+                                  <p className="mb-2 font-semibold text-[var(--text-primary)]">
+                                    {t("adminOps.forensicsSectionTitle")}
+                                  </p>
+                                  <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div>
+                                      <dt className="text-[11px] text-[var(--text-muted)]">
+                                        {t("adminOps.forensicsIpHashLabel")}
+                                      </dt>
+                                      <dd
+                                        title={item.ipHash ?? undefined}
+                                        className="mt-0.5 font-mono text-xs text-[var(--text-primary)]"
+                                      >
+                                        {formatShortIpHash(item.ipHash)}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-[11px] text-[var(--text-muted)]">
+                                        {t("adminOps.forensicsUserAgentLabel")}
+                                      </dt>
+                                      <dd className="mt-0.5 break-all font-mono text-xs text-[var(--text-secondary)]">
+                                        {item.userAgent ?? t("adminOps.forensicsEmpty")}
+                                      </dd>
+                                    </div>
+                                  </dl>
+                                </div>
+
+                                {hasMetadata ? (
+                                  <pre className="max-h-72 overflow-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+                                    {JSON.stringify(item.metadataJson, null, 2)}
+                                  </pre>
+                                ) : null}
+                              </div>
                             </td>
                           </tr>
                         ) : null}

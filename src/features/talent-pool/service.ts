@@ -20,6 +20,7 @@ import {
 } from "@/db/schema";
 import type { OrgAccessContext } from "@/features/auth/guards";
 import { checkCandidateBlocksOrganization } from "@/features/candidate/privacy/matcher";
+import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import {
   assertTalentPoolRole,
   assertTalentPoolVerifiedOrg,
@@ -611,8 +612,16 @@ export async function acceptTalentInvite(
         jobId: talentInvites.jobId,
         status: talentInvites.status,
         expiresAt: talentInvites.expiresAt,
+        orgVerificationStatus: organizations.verificationStatus,
+        orgBannedAt: organizations.bannedAt,
+        orgDeletedAt: organizations.deletedAt,
+        jobStatus: jobs.status,
+        jobPausedByEmployer: jobs.pausedByEmployer,
+        jobDeletedAt: jobs.deletedAt,
       })
       .from(talentInvites)
+      .innerJoin(organizations, eq(organizations.id, talentInvites.organizationId))
+      .innerJoin(jobs, eq(jobs.id, talentInvites.jobId))
       .where(and(eq(talentInvites.id, data.inviteId), eq(talentInvites.candidateUserId, userId)))
       .limit(1),
   ]);
@@ -630,6 +639,23 @@ export async function acceptTalentInvite(
       "Lời mời này không còn ở trạng thái chờ phản hồi.",
       409,
       "INVITE_NOT_PENDING"
+    );
+  }
+
+  const precheckFreeze = getInFlightFreezeStatus({
+    orgVerificationStatus: invitePreview.orgVerificationStatus,
+    orgBannedAt: invitePreview.orgBannedAt,
+    orgDeletedAt: invitePreview.orgDeletedAt,
+    jobStatus: invitePreview.jobStatus,
+    jobPausedByEmployer: invitePreview.jobPausedByEmployer,
+    jobDeletedAt: invitePreview.jobDeletedAt,
+  });
+  if (precheckFreeze.isFrozen) {
+    throw new TalentPoolServiceError(
+      precheckFreeze.message ??
+        "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng do kiểm duyệt nên không thể chấp nhận lời mời.",
+      403,
+      "INVITE_FROZEN_BY_MODERATION"
     );
   }
 
@@ -688,6 +714,32 @@ export async function acceptTalentInvite(
 
       if (!snapshotKey) {
         throw new Error("CV snapshot was not prepared for an unexpired invite");
+      }
+
+      const [moderationTarget] = await tx
+        .select({
+          orgVerificationStatus: organizations.verificationStatus,
+          orgBannedAt: organizations.bannedAt,
+          orgDeletedAt: organizations.deletedAt,
+          jobStatus: jobs.status,
+          jobPausedByEmployer: jobs.pausedByEmployer,
+          jobDeletedAt: jobs.deletedAt,
+        })
+        .from(jobs)
+        .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
+        .where(and(eq(jobs.id, invite.jobId), eq(jobs.organizationId, invite.organizationId)))
+        .limit(1);
+
+      if (moderationTarget) {
+        const txFreeze = getInFlightFreezeStatus(moderationTarget);
+        if (txFreeze.isFrozen) {
+          throw new TalentPoolServiceError(
+            txFreeze.message ??
+              "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng do kiểm duyệt nên không thể chấp nhận lời mời.",
+            403,
+            "INVITE_FROZEN_BY_MODERATION"
+          );
+        }
       }
 
       const [activeJob] = await tx

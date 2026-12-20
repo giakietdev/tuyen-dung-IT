@@ -223,14 +223,21 @@ function buildSearchWhereConditions(filters: JobSearchFilters, now: Date): SQL {
     conditions.push(buildTextSearchPredicate(filters.q));
   }
 
-  // Strict AND intersection across requested canonical skill slugs
+  // Strict AND intersection across requested skill slugs (canonical slug or alias, case-insensitive)
   for (const skillSlug of filters.skills) {
     conditions.push(sql`EXISTS (
       SELECT 1
       FROM ${jobSkills} AS js
       INNER JOIN ${skills} AS s ON s.id = js.skill_id
       WHERE js.job_id = ${jobs.id}
-        AND s.canonical_slug = ${skillSlug}
+        AND (
+          lower(s.canonical_slug) = lower(${skillSlug})
+          OR EXISTS (
+            SELECT 1
+            FROM unnest(s.aliases) AS alias_val
+            WHERE lower(alias_val) = lower(${skillSlug})
+          )
+        )
     )`);
   }
 
@@ -514,9 +521,10 @@ export async function searchPublicJobs(
 
 /**
  * Loads a public job detail page by slug.
- * Exposes published, paused, and closed jobs belonging to active verified organizations
+ * Exposes published, employer-paused, and closed jobs belonging to active verified organizations
  * so shared links show a transparent closed banner rather than a broken 404.
- * Never exposes draft, pending_moderation, rejected_moderation, deleted, or unverified org jobs.
+ * Never exposes admin-hidden (`paused` with `pausedByEmployer = false`), draft,
+ * pending_moderation, rejected_moderation, deleted, or unverified/banned org jobs.
  */
 export async function getPublicJobBySlug(
   slug: string,
@@ -552,6 +560,7 @@ export async function getPublicJobBySlug(
         eq(jobs.slug, normalizedSlug),
         isNull(jobs.deletedAt),
         inArray(jobs.status, [...PUBLIC_JOB_DETAIL_STATUSES]),
+        or(ne(jobs.status, "paused"), eq(jobs.pausedByEmployer, true)),
         eq(organizations.verificationStatus, "verified"),
         isNull(organizations.bannedAt),
         isNull(organizations.deletedAt)
@@ -752,7 +761,8 @@ export async function listSkillsWithActiveCounts(
 }
 
 /**
- * Fetches a single skill by canonical slug (case-insensitive).
+ * Fetches a single skill by canonical slug or alias (case-insensitive),
+ * prioritizing exact `canonical_slug` matches over alias fallback matches.
  */
 export async function getSkillBySlug(slug: string): Promise<PublicSkillRecord | null> {
   const normalized = slug.trim().toLowerCase();
@@ -772,8 +782,18 @@ export async function getSkillBySlug(slug: string): Promise<PublicSkillRecord | 
     .where(
       or(
         eq(skills.canonicalSlug, normalized),
-        sql`lower(${skills.canonicalSlug}) = ${normalized}`
+        sql`lower(${skills.canonicalSlug}) = ${normalized}`,
+        sql`EXISTS (
+          SELECT 1
+          FROM unnest(${skills.aliases}) AS alias_val
+          WHERE lower(alias_val) = ${normalized}
+        )`
       )
+    )
+    .orderBy(
+      sql`CASE WHEN lower(${skills.canonicalSlug}) = ${normalized} THEN 0 ELSE 1 END ASC`,
+      asc(skills.canonicalSlug),
+      asc(skills.id)
     )
     .limit(1);
 

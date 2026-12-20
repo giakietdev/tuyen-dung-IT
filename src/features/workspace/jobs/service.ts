@@ -43,6 +43,23 @@ const ROLE_EDIT_LOCK_MS = JOB_ROLE_EDIT_LOCK_HOURS * 60 * 60 * 1000;
 
 export const JOB_WRITE_ROLES = ["owner", "company_admin", "recruiter"] as const;
 
+const CLOSED_JOB_STATUSES = new Set<JobStatus>([
+  "closed_filled",
+  "closed_expired",
+  "closed_manual",
+]);
+
+function isPublishableOrAdminHidden(job: {
+  status: JobStatus;
+  pausedByEmployer: boolean;
+}): boolean {
+  return (
+    job.status === "draft" ||
+    job.status === "rejected_moderation" ||
+    (job.status === "paused" && !job.pausedByEmployer)
+  );
+}
+
 export class WorkspaceJobServiceError extends Error {
   readonly statusCode: number;
   readonly code: string;
@@ -139,6 +156,8 @@ export interface JobServiceExecutionOptions {
   now?: Date;
   geminiClient?: GeminiScamClient;
   skipScamCache?: boolean;
+  ipHash?: string | null;
+  userAgent?: string | null;
 }
 
 export function isJobRoleEditLocked(params: {
@@ -637,6 +656,8 @@ export async function createWorkspaceJob(
         action: "job.create",
         targetType: "job",
         targetId: created.id,
+        ipHash: options.ipHash ?? null,
+        userAgent: options.userAgent ?? null,
         metadataJson: { slug: created.slug, status: created.status },
       });
 
@@ -709,6 +730,14 @@ export async function updateWorkspaceJob(
       "Không tìm thấy tin tuyển dụng trong workspace này.",
       404,
       "JOB_NOT_FOUND"
+    );
+  }
+
+  if (CLOSED_JOB_STATUSES.has(preJob.status)) {
+    throw new WorkspaceJobServiceError(
+      "Tin tuyển dụng đã đóng nên không thể chỉnh sửa nội dung.",
+      409,
+      "JOB_CLOSED_READ_ONLY"
     );
   }
 
@@ -794,6 +823,14 @@ export async function updateWorkspaceJob(
           "Không tìm thấy tin tuyển dụng trong workspace này.",
           404,
           "JOB_NOT_FOUND"
+        );
+      }
+
+      if (CLOSED_JOB_STATUSES.has(existing.status)) {
+        throw new WorkspaceJobServiceError(
+          "Tin tuyển dụng đã đóng nên không thể chỉnh sửa nội dung.",
+          409,
+          "JOB_CLOSED_READ_ONLY"
         );
       }
 
@@ -1038,6 +1075,8 @@ export async function updateWorkspaceJob(
         action: "job.update",
         targetType: "job",
         targetId: updated.id,
+        ipHash: options.ipHash ?? null,
+        userAgent: options.userAgent ?? null,
         metadataJson: {
           contentHash,
           status: updated.status,
@@ -1059,6 +1098,8 @@ export async function updateWorkspaceJob(
           action: "job.moderation_downgrade",
           targetType: "job",
           targetId: updated.id,
+          ipHash: options.ipHash ?? null,
+          userAgent: options.userAgent ?? null,
           metadataJson: {
             previousStatus: existing.status,
             status: "pending_moderation",
@@ -1132,6 +1173,7 @@ export async function publishWorkspaceJob(
       descriptionHtml: jobs.descriptionHtml,
       benefits: jobs.benefits,
       status: jobs.status,
+      pausedByEmployer: jobs.pausedByEmployer,
       contentHash: jobs.contentHash,
     })
     .from(jobs)
@@ -1152,9 +1194,9 @@ export async function publishWorkspaceJob(
     );
   }
 
-  if (preJob.status !== "draft" && preJob.status !== "rejected_moderation") {
+  if (!isPublishableOrAdminHidden(preJob)) {
     throw new WorkspaceJobServiceError(
-      "Chỉ có thể xuất bản tin đang ở trạng thái bản nháp hoặc bị từ chối kiểm duyệt.",
+      "Chỉ có thể xuất bản hoặc gửi duyệt lại tin bản nháp, tin bị từ chối hoặc tin bị quản trị viên tạm ẩn.",
       409,
       "JOB_NOT_PUBLISHABLE"
     );
@@ -1234,7 +1276,7 @@ export async function publishWorkspaceJob(
       );
     }
 
-    if (job.status !== "draft" && job.status !== "rejected_moderation") {
+    if (!isPublishableOrAdminHidden(job)) {
       throw new WorkspaceJobServiceError(
         "Tin tuyển dụng đã được xuất bản hoặc không ở trạng thái có thể xuất bản.",
         409,
@@ -1311,7 +1353,9 @@ export async function publishWorkspaceJob(
       }
     }
 
+    const isResubmittingAdminHidden = job.status === "paused" && !job.pausedByEmployer;
     const canAutoPublish =
+      !isResubmittingAdminHidden &&
       org.verificationStatus === "verified" &&
       org.verifiedEmailDomains.length > 0 &&
       scamEvaluation.decision === "allow";
@@ -1323,11 +1367,13 @@ export async function publishWorkspaceJob(
     const nextFirstPublishedAt = canAutoPublish ? (job.firstPublishedAt ?? now) : job.firstPublishedAt;
     const nextModerationReason = canAutoPublish
       ? null
-      : resolvePendingModerationReason({
-          scamEvaluation,
-          verificationStatus: org.verificationStatus,
-          verifiedEmailDomains: org.verifiedEmailDomains,
-        });
+      : isResubmittingAdminHidden && scamEvaluation.decision === "allow"
+        ? "Nhà tuyển dụng đã chỉnh sửa nội dung và gửi kiểm duyệt lại sau khi tin bị tạm ẩn."
+        : resolvePendingModerationReason({
+            scamEvaluation,
+            verificationStatus: org.verificationStatus,
+            verifiedEmailDomains: org.verifiedEmailDomains,
+          });
 
     await tx
       .update(jobs)
@@ -1347,12 +1393,15 @@ export async function publishWorkspaceJob(
       action: canAutoPublish ? "job.publish" : "job.submit_moderation",
       targetType: "job",
       targetId: job.id,
+      ipHash: options.ipHash ?? null,
+      userAgent: options.userAgent ?? null,
       metadataJson: {
         status: nextStatus,
         scamRiskLevel: scamEvaluation.riskLevel,
         scamSource: scamEvaluation.source,
         deterministicOverride: scamEvaluation.deterministicOverride,
         matchedRules: scamEvaluation.matchedRules,
+        ...(isResubmittingAdminHidden ? { resubmittedAfterAdminHide: true } : {}),
       },
     });
 
@@ -1422,6 +1471,8 @@ export async function pauseWorkspaceJob(
       action: "job.pause",
       targetType: "job",
       targetId: job.id,
+      ipHash: options.ipHash ?? null,
+      userAgent: options.userAgent ?? null,
       metadataJson: { previousStatus: job.status },
     });
 
@@ -1659,6 +1710,8 @@ export async function resumeWorkspaceJob(
       action: "job.resume",
       targetType: "job",
       targetId: job.id,
+      ipHash: options.ipHash ?? null,
+      userAgent: options.userAgent ?? null,
       metadataJson: {
         status: nextStatus,
         scamRiskLevel: scamEvaluation.riskLevel,
@@ -1733,6 +1786,8 @@ export async function closeWorkspaceJob(
       action: "job.close",
       targetType: "job",
       targetId: job.id,
+      ipHash: options.ipHash ?? null,
+      userAgent: options.userAgent ?? null,
       metadataJson: { previousStatus: job.status },
     });
 

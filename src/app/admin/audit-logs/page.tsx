@@ -48,15 +48,24 @@ export default async function AdminAuditLogsPage({
   const pageNumber = Number(rawParams.page);
   const safePage = Number.isInteger(pageNumber) && pageNumber >= 1 ? pageNumber : 1;
 
-  const dateToEndOfDay = rawParams.dateTo?.trim()
-    ? `${rawParams.dateTo.trim()}T23:59:59.999Z`
+  const trimmedDateFrom = rawParams.dateFrom?.trim();
+  const trimmedDateTo = rawParams.dateTo?.trim();
+  const dateFromStartOfDay = trimmedDateFrom
+    ? /^\d{4}-\d{2}-\d{2}$/.test(trimmedDateFrom)
+      ? `${trimmedDateFrom}T00:00:00.000+07:00`
+      : trimmedDateFrom
+    : undefined;
+  const dateToEndOfDay = trimmedDateTo
+    ? /^\d{4}-\d{2}-\d{2}$/.test(trimmedDateTo)
+      ? `${trimmedDateTo}T23:59:59.999+07:00`
+      : trimmedDateTo
     : undefined;
 
   const result = await queryAuditLogs({
     action: rawParams.action,
     targetType: rawParams.targetType,
     actorQuery: rawParams.actor,
-    dateFrom: rawParams.dateFrom?.trim() || undefined,
+    dateFrom: dateFromStartOfDay,
     dateTo: dateToEndOfDay,
     page: safePage,
     pageSize: 25,
@@ -65,9 +74,9 @@ export default async function AdminAuditLogsPage({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <ScrollText
-            className="h-6 w-6 text-[var(--accent-sky)]"
+            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-sky)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />

@@ -106,6 +106,8 @@ export default async function WorkspaceIndexPage() {
       logoUrl: organizations.logoUrl,
       verificationStatus: organizations.verificationStatus,
       verifiedEmailDomains: organizations.verifiedEmailDomains,
+      bannedAt: organizations.bannedAt,
+      banReason: organizations.banReason,
       role: members.role,
     })
     .from(members)
@@ -175,44 +177,90 @@ export default async function WorkspaceIndexPage() {
               </Card>
             ) : (
               <div className="flex flex-col gap-3">
-                {userWorkspaces.map((org) => (
-                  <Link
-                    key={org.id}
-                    href={`/workspace/${org.slug}`}
-                    className="vn-spring-lift group flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)] hover:border-[#7dd3fc]"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                      <CompanyLogo
-                        name={org.name}
-                        slug={org.slug}
-                        logoUrl={org.logoUrl}
-                        size="sm"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-base font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
-                            {org.name}
-                          </span>
-                          {renderVerificationBadge(
-                            org.verificationStatus,
-                            org.verifiedEmailDomains,
-                          )}
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                          <Badge variant={WORKSPACE_ROLE_BADGE_VARIANTS[org.role]}>
-                            {t(WORKSPACE_ROLE_LABEL_KEYS[org.role])}
-                          </Badge>
-                        </div>
-                      </div>
-                    </div>
+                {userWorkspaces.map((org) => {
+                  const isSuspended =
+                    org.bannedAt !== null || org.verificationStatus === "suspended";
+                  const isRejectedWithReason =
+                    !isSuspended &&
+                    org.verificationStatus === "rejected" &&
+                    Boolean(org.banReason?.trim());
 
-                    <ArrowRight
-                      className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </Link>
-                ))}
+                  return (
+                    <Link
+                      key={org.id}
+                      href={`/workspace/${org.slug}`}
+                      className="vn-spring-lift group flex flex-col gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)] hover:border-[#7dd3fc]"
+                    >
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                          <CompanyLogo
+                            name={org.name}
+                            slug={org.slug}
+                            logoUrl={org.logoUrl}
+                            size="sm"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="truncate text-base font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)]">
+                                {org.name}
+                              </span>
+                              {renderVerificationBadge(
+                                org.verificationStatus,
+                                org.verifiedEmailDomains,
+                              )}
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                              <Badge variant={WORKSPACE_ROLE_BADGE_VARIANTS[org.role]}>
+                                {t(WORKSPACE_ROLE_LABEL_KEYS[org.role])}
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </div>
+
+                      {isSuspended ? (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2 rounded-xl border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] px-3 py-2 text-xs text-[var(--status-danger-text)]"
+                        >
+                          <ShieldAlert
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <p className="leading-relaxed">
+                            <span className="font-semibold">
+                              {t("workspace.suspendedReasonLabel")}{" "}
+                            </span>
+                            <span>
+                              {org.banReason?.trim() || t("workspace.suspendedDefaultReason")}
+                            </span>
+                          </p>
+                        </div>
+                      ) : isRejectedWithReason ? (
+                        <div className="flex items-start gap-2 rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] px-3 py-2 text-xs text-[var(--status-warning-text)]">
+                          <ShieldAlert
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <p className="leading-relaxed">
+                            <span className="font-semibold">
+                              {t("workspace.rejectedReasonLabel")}{" "}
+                            </span>
+                            <span>{org.banReason?.trim()}</span>
+                          </p>
+                        </div>
+                      ) : null}
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>

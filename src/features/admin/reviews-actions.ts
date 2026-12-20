@@ -72,6 +72,7 @@ export async function moderateReviewAction(
       safeRevalidatePath("/admin/reviews");
       safeRevalidatePath("/admin/reports");
       safeRevalidatePath("/admin/audit-logs");
+      safeRevalidatePath("/candidate/reviews");
       safeRevalidatePath("/companies");
       if (result.organizationSlug) {
         safeRevalidatePath(`/companies/${result.organizationSlug}`);

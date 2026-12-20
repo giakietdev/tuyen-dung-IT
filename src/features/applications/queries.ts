@@ -21,6 +21,10 @@ import {
 } from "@/db/schema";
 import { hasCandidateAiCvConsent } from "@/features/ai/jd-cv-fit";
 import { checkCandidateBlocksOrganization } from "@/features/candidate/privacy/matcher";
+import {
+  getInFlightFreezeStatus,
+  type InFlightFreezeStatus,
+} from "@/features/moderation/in-flight-guard";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import {
   COOLDOWN_DAYS,
@@ -96,6 +100,7 @@ export interface CandidateApplicationListItem {
   updatedAt: Date;
   canSwapCv: boolean;
   canWithdraw: boolean;
+  moderationFreeze?: InFlightFreezeStatus;
   latestEventType: string | null;
   latestEventAt: Date | null;
 }
@@ -269,6 +274,9 @@ export async function listCandidateApplications(
       jobLevel: jobs.level,
       jobWorkingForm: jobs.workingForm,
       jobCitySlug: jobs.citySlug,
+      jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
+      jobDeletedAt: jobs.deletedAt,
       salaryCurrency: jobs.salaryCurrency,
       salaryType: jobs.salaryType,
       salaryMin: jobs.salaryMin,
@@ -278,6 +286,9 @@ export async function listCandidateApplications(
       organizationName: organizations.name,
       organizationSlug: organizations.slug,
       organizationLogoUrl: organizations.logoUrl,
+      orgVerificationStatus: organizations.verificationStatus,
+      orgBannedAt: organizations.bannedAt,
+      orgDeletedAt: organizations.deletedAt,
       source: applications.source,
       lifecycleState: applications.lifecycleState,
       currentStageId: applications.currentStageId,
@@ -333,8 +344,18 @@ export async function listCandidateApplications(
 
   return rows.map((row) => {
     const latest = latestEventByAppId.get(row.id);
+    const moderationFreeze = getInFlightFreezeStatus({
+      orgVerificationStatus: row.orgVerificationStatus,
+      orgBannedAt: row.orgBannedAt,
+      orgDeletedAt: row.orgDeletedAt,
+      jobStatus: row.jobStatus,
+      jobPausedByEmployer: row.jobPausedByEmployer,
+      jobDeletedAt: row.jobDeletedAt,
+    });
     const canSwapCv =
-      row.lifecycleState === "active" && row.currentStageType === "applied";
+      !moderationFreeze.isFrozen &&
+      row.lifecycleState === "active" &&
+      row.currentStageType === "applied";
     return {
       id: row.id,
       jobId: row.jobId,
@@ -364,6 +385,7 @@ export async function listCandidateApplications(
       updatedAt: row.updatedAt,
       canSwapCv,
       canWithdraw: row.lifecycleState === "active",
+      moderationFreeze,
       latestEventType: latest?.eventType ?? null,
       latestEventAt: latest?.createdAt ?? null,
     };
@@ -411,6 +433,9 @@ export async function getCandidateApplicationDetail(
       jobLevel: jobs.level,
       jobWorkingForm: jobs.workingForm,
       jobCitySlug: jobs.citySlug,
+      jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
+      jobDeletedAt: jobs.deletedAt,
       salaryCurrency: jobs.salaryCurrency,
       salaryType: jobs.salaryType,
       salaryMin: jobs.salaryMin,
@@ -420,6 +445,9 @@ export async function getCandidateApplicationDetail(
       organizationName: organizations.name,
       organizationSlug: organizations.slug,
       organizationLogoUrl: organizations.logoUrl,
+      orgVerificationStatus: organizations.verificationStatus,
+      orgBannedAt: organizations.bannedAt,
+      orgDeletedAt: organizations.deletedAt,
       source: applications.source,
       lifecycleState: applications.lifecycleState,
       currentStageId: applications.currentStageId,
@@ -504,8 +532,18 @@ export async function getCandidateApplicationDetail(
   );
 
   const latestEvent = events.length > 0 ? events[events.length - 1] : null;
+  const moderationFreeze = getInFlightFreezeStatus({
+    orgVerificationStatus: row.orgVerificationStatus,
+    orgBannedAt: row.orgBannedAt,
+    orgDeletedAt: row.orgDeletedAt,
+    jobStatus: row.jobStatus,
+    jobPausedByEmployer: row.jobPausedByEmployer,
+    jobDeletedAt: row.jobDeletedAt,
+  });
   const canSwapCv =
-    row.lifecycleState === "active" && row.currentStageType === "applied";
+    !moderationFreeze.isFrozen &&
+    row.lifecycleState === "active" &&
+    row.currentStageType === "applied";
 
   return {
     id: row.id,
@@ -544,6 +582,7 @@ export async function getCandidateApplicationDetail(
     updatedAt: row.updatedAt,
     canSwapCv,
     canWithdraw: row.lifecycleState === "active",
+    moderationFreeze,
     latestEventType: latestEvent?.eventType ?? null,
     latestEventAt: latestEvent?.createdAt ?? null,
     screeningAnswers,

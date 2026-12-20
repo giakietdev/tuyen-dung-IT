@@ -3,6 +3,7 @@ import { getInterviewRoundIcsRecord } from "@/features/ats/scheduling/queries";
 import { SchedulingServiceError, uuidSchema } from "@/features/ats/scheduling/schemas";
 import { buildInterviewRoundIcsDocument } from "@/features/ats/scheduling/service";
 import { AuthGuardError, requireJobAccess, requireSession } from "@/features/auth/guards";
+import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,27 @@ export async function GET(
     }
 
     const isCandidateOwner = record.candidateUserId === session.user.id;
-    if (!isCandidateOwner) {
+    if (isCandidateOwner) {
+      const freeze = getInFlightFreezeStatus({
+        orgVerificationStatus: record.orgVerificationStatus,
+        orgBannedAt: record.orgBannedAt,
+        orgDeletedAt: record.orgDeletedAt,
+        jobStatus: record.jobStatus,
+        jobPausedByEmployer: record.jobPausedByEmployer,
+        jobDeletedAt: record.jobDeletedAt,
+      });
+      if (freeze.isFrozen) {
+        return NextResponse.json(
+          {
+            error:
+              freeze.message ??
+              "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể tải tệp lịch phỏng vấn.",
+            code: "INTERVIEW_FROZEN_BY_MODERATION",
+          },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+    } else {
       await requireJobAccess(record.orgSlug, record.jobId, {
         headers: request.headers,
       });

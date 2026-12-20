@@ -91,7 +91,7 @@ describe("Vietnamese IT seed idempotency, credentials, and production guard", ()
       key: getServerEnv().BETTER_AUTH_SECRET,
       data: adminTwoFactor?.secret ?? "",
     });
-    expect(decryptedSecret).toBe(SEED_ADMIN_TOTP_SECRET);
+    expect(decryptedSecret).toBe(`base32:${SEED_ADMIN_TOTP_SECRET}`);
 
     const techLeadOrgs = await db
       .select({ organizationId: members.organizationId, role: members.role })

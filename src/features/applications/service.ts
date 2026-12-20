@@ -33,6 +33,7 @@ import {
   type WithdrawApplicationInput,
 } from "@/features/applications/schemas";
 import { checkCandidateBlocksOrganization } from "@/features/candidate/privacy/matcher";
+import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import {
   COOLDOWN_DAYS,
@@ -763,8 +764,16 @@ export async function swapApplicationCv(
         lifecycleState: applications.lifecycleState,
         cvVersionNo: applications.cvVersionNo,
         stageType: jobPipelineStages.stageType,
+        jobStatus: jobs.status,
+        jobPausedByEmployer: jobs.pausedByEmployer,
+        jobDeletedAt: jobs.deletedAt,
+        orgVerificationStatus: organizations.verificationStatus,
+        orgBannedAt: organizations.bannedAt,
+        orgDeletedAt: organizations.deletedAt,
       })
       .from(applications)
+      .innerJoin(jobs, eq(applications.jobId, jobs.id))
+      .innerJoin(organizations, eq(applications.organizationId, organizations.id))
       .leftJoin(jobPipelineStages, eq(applications.currentStageId, jobPipelineStages.id))
       .where(
         and(eq(applications.id, input.applicationId), eq(applications.candidateUserId, userId))
@@ -788,6 +797,24 @@ export async function swapApplicationCv(
     );
   }
 
+  const precheckFreeze = getInFlightFreezeStatus({
+    orgVerificationStatus: precheckApp.orgVerificationStatus,
+    orgBannedAt: precheckApp.orgBannedAt,
+    orgDeletedAt: precheckApp.orgDeletedAt,
+    jobStatus: precheckApp.jobStatus,
+    jobPausedByEmployer: precheckApp.jobPausedByEmployer,
+    jobDeletedAt: precheckApp.jobDeletedAt,
+  });
+  if (precheckFreeze.isFrozen) {
+    throw new ApplicationServiceError(
+      precheckFreeze.message ??
+        "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể đổi CV.",
+      403,
+      "APPLICATION_FROZEN_BY_MODERATION",
+      { reasonCode: precheckFreeze.reasonCode }
+    );
+  }
+
   if (precheckApp.lifecycleState !== "active" || precheckApp.stageType !== "applied") {
     throw new ApplicationServiceError(
       "Chỉ được phép đổi CV khi đơn đang xử lý và vẫn ở bước Đã nộp (Applied).",
@@ -807,6 +834,8 @@ export async function swapApplicationCv(
       const [lockedApp] = await tx
         .select({
           id: applications.id,
+          jobId: applications.jobId,
+          organizationId: applications.organizationId,
           lifecycleState: applications.lifecycleState,
           currentStageId: applications.currentStageId,
           cvVersionNo: applications.cvVersionNo,
@@ -824,6 +853,47 @@ export async function swapApplicationCv(
           404,
           "APPLICATION_NOT_FOUND"
         );
+      }
+
+      // Re-verify Soft Freeze inside TX (sequential plain reads, PM-011 compliant)
+      const [jobRow] = await tx
+        .select({
+          status: jobs.status,
+          pausedByEmployer: jobs.pausedByEmployer,
+          deletedAt: jobs.deletedAt,
+        })
+        .from(jobs)
+        .where(eq(jobs.id, lockedApp.jobId))
+        .limit(1);
+
+      const [orgRow] = await tx
+        .select({
+          verificationStatus: organizations.verificationStatus,
+          bannedAt: organizations.bannedAt,
+          deletedAt: organizations.deletedAt,
+        })
+        .from(organizations)
+        .where(eq(organizations.id, lockedApp.organizationId))
+        .limit(1);
+
+      if (jobRow && orgRow) {
+        const txFreeze = getInFlightFreezeStatus({
+          orgVerificationStatus: orgRow.verificationStatus,
+          orgBannedAt: orgRow.bannedAt,
+          orgDeletedAt: orgRow.deletedAt,
+          jobStatus: jobRow.status,
+          jobPausedByEmployer: jobRow.pausedByEmployer,
+          jobDeletedAt: jobRow.deletedAt,
+        });
+        if (txFreeze.isFrozen) {
+          throw new ApplicationServiceError(
+            txFreeze.message ??
+              "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể đổi CV.",
+            403,
+            "APPLICATION_FROZEN_BY_MODERATION",
+            { reasonCode: txFreeze.reasonCode }
+          );
+        }
       }
 
       if (lockedApp.lifecycleState !== "active" || !lockedApp.currentStageId) {

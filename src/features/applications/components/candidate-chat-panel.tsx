@@ -397,9 +397,11 @@ export function CandidateChatPanel({
             />
             <div>
               <p className="font-medium text-[var(--text-primary)]">
-                {readOnlyReason === "hiring_manager_readonly"
-                  ? t("chat.readOnlyHiringManagerNotice")
-                  : t("chat.readOnlyArchivedNotice")}
+                {readOnlyReason === "moderation_frozen"
+                  ? t("chat.readOnlyModerationFrozenNotice")
+                  : readOnlyReason === "hiring_manager_readonly"
+                    ? t("chat.readOnlyHiringManagerNotice")
+                    : t("chat.readOnlyArchivedNotice")}
               </p>
               {readOnlyAt ? (
                 <p className="mt-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">

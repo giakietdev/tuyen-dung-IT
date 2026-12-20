@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { AuthGuardError, requirePlatformAdmin } from "@/features/auth/guards";
 import {
   adminHideJob,
@@ -30,33 +31,55 @@ import {
   type SuspendOrganizationInput,
   type UnbanOrganizationInput,
 } from "@/features/admin/schemas";
+import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
 
 export type AdminActionResult = { ok: true } | { ok: false; error: string; code?: string };
+
+async function resolveRequestHeaders(): Promise<Headers | undefined> {
+  try {
+    return await headers();
+  } catch {
+    return undefined;
+  }
+}
+
+function safeRevalidatePath(path: string): void {
+  try {
+    revalidatePath(path);
+  } catch {
+    // No-op outside Next.js request context (e.g. integration tests)
+  }
+}
 
 function revalidateAdminAndDiscoveryPaths(options?: {
   orgSlug?: string;
   jobSlug?: string;
 }): void {
-  revalidatePath("/admin");
-  revalidatePath("/admin/organizations");
-  revalidatePath("/admin/jobs");
-  revalidatePath("/");
-  revalidatePath("/search");
-  revalidatePath("/companies");
+  safeRevalidatePath("/admin");
+  safeRevalidatePath("/admin/organizations");
+  safeRevalidatePath("/admin/jobs");
+  safeRevalidatePath("/admin/audit-logs");
+  safeRevalidatePath("/workspace");
+  safeRevalidatePath("/");
+  safeRevalidatePath("/search");
+  safeRevalidatePath("/companies");
 
   if (options?.orgSlug) {
-    revalidatePath(`/companies/${options.orgSlug}`);
-    revalidatePath(`/workspace/${options.orgSlug}`);
-    revalidatePath(`/workspace/${options.orgSlug}/jobs`);
-    revalidatePath(`/workspace/${options.orgSlug}/settings`);
+    safeRevalidatePath(`/companies/${options.orgSlug}`);
+    safeRevalidatePath(`/workspace/${options.orgSlug}`);
+    safeRevalidatePath(`/workspace/${options.orgSlug}/jobs`);
+    safeRevalidatePath(`/workspace/${options.orgSlug}/settings`);
   }
   if (options?.jobSlug) {
-    revalidatePath(`/jobs/${options.jobSlug}`);
+    safeRevalidatePath(`/jobs/${options.jobSlug}`);
   }
 }
 
-function handleActionError(error: unknown, actionName: string): { ok: false; error: string; code?: string } {
+function handleActionError(
+  error: unknown,
+  actionName: string
+): { ok: false; error: string; code?: string } {
   if (error instanceof AuthGuardError) {
     return { ok: false, error: error.message, code: error.code };
   }
@@ -71,7 +94,9 @@ export async function approveOrganizationAction(
   input: ApproveOrganizationInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = approveOrganizationSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -84,6 +109,8 @@ export async function approveOrganizationAction(
       actorUserId: session.user.id,
       organizationId: parsed.data.organizationId,
       note: parsed.data.note,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {
@@ -101,7 +128,9 @@ export async function rejectOrganizationAction(
   input: RejectOrganizationInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = rejectOrganizationSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -114,6 +143,8 @@ export async function rejectOrganizationAction(
       actorUserId: session.user.id,
       organizationId: parsed.data.organizationId,
       reason: parsed.data.reason,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {
@@ -131,7 +162,9 @@ export async function suspendOrganizationAction(
   input: SuspendOrganizationInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = suspendOrganizationSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -144,6 +177,8 @@ export async function suspendOrganizationAction(
       actorUserId: session.user.id,
       organizationId: parsed.data.organizationId,
       reason: parsed.data.reason,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {
@@ -161,7 +196,9 @@ export async function unbanOrganizationAction(
   input: UnbanOrganizationInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = unbanOrganizationSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -174,6 +211,8 @@ export async function unbanOrganizationAction(
       actorUserId: session.user.id,
       organizationId: parsed.data.organizationId,
       note: parsed.data.note,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {
@@ -191,7 +230,9 @@ export async function approveJobModerationAction(
   input: ApproveJobModerationInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = approveJobModerationSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -204,6 +245,8 @@ export async function approveJobModerationAction(
       actorUserId: session.user.id,
       jobId: parsed.data.jobId,
       note: parsed.data.note,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {
@@ -221,7 +264,9 @@ export async function rejectJobModerationAction(
   input: RejectJobModerationInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = rejectJobModerationSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -234,6 +279,8 @@ export async function rejectJobModerationAction(
       actorUserId: session.user.id,
       jobId: parsed.data.jobId,
       reason: parsed.data.reason,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {
@@ -251,7 +298,9 @@ export async function adminHideJobAction(
   input: AdminHideJobInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = adminHideJobSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -264,6 +313,8 @@ export async function adminHideJobAction(
       actorUserId: session.user.id,
       jobId: parsed.data.jobId,
       reason: parsed.data.reason,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {
@@ -281,7 +332,9 @@ export async function adminRestoreJobAction(
   input: AdminRestoreJobInput
 ): Promise<AdminActionResult> {
   try {
-    const session = await requirePlatformAdmin();
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = adminRestoreJobSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -294,6 +347,8 @@ export async function adminRestoreJobAction(
       actorUserId: session.user.id,
       jobId: parsed.data.jobId,
       note: parsed.data.note,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
     });
 
     if (!result.ok) {

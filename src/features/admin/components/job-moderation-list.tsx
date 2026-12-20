@@ -9,18 +9,21 @@ import {
   Briefcase,
   Building2,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   EyeOff,
   FileText,
   Info,
   MapPin,
   PauseCircle,
   RotateCcw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,6 +55,11 @@ export interface JobModerationListProps {
   jobs: AdminJobListItem[];
   activeStatus: NonNullable<JobStatusFilter>;
   pendingCount: number;
+  query?: string;
+  targetId?: string | null;
+  total?: number;
+  page?: number;
+  pageSize?: number;
 }
 
 type JobReasonMode = "reject" | "hide";
@@ -135,16 +143,51 @@ function getScamBadgeInfo(assessment: AdminJobScamSummary): {
   }
 }
 
+function buildJobsHref(params: {
+  status: NonNullable<JobStatusFilter>;
+  query?: string;
+  page?: number;
+}): string {
+  const qs = new URLSearchParams();
+  qs.set("status", params.status);
+  if (params.query?.trim()) {
+    qs.set("q", params.query.trim());
+  }
+  if (params.page && params.page > 1) {
+    qs.set("page", String(params.page));
+  }
+  return `/admin/jobs?${qs.toString()}`;
+}
+
 export function JobModerationList({
   jobs,
   activeStatus,
   pendingCount,
+  query = "",
+  targetId = null,
+  total,
+  page = 1,
+  pageSize = 20,
 }: JobModerationListProps) {
   const router = useRouter();
+  const [searchInput, setSearchInput] = React.useState(query);
   const [busyJobId, setBusyJobId] = React.useState<string | null>(null);
   const [reasonDraft, setReasonDraft] = React.useState<JobReasonDraft | null>(null);
   const [feedbackByJob, setFeedbackByJob] = React.useState<Record<string, RowFeedback>>({});
   const [previewJob, setPreviewJob] = React.useState<AdminJobListItem | null>(null);
+
+  const effectiveTotal = total ?? jobs.length;
+  const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize));
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    router.push(buildJobsHref({ status: activeStatus, query: searchInput, page: 1 }));
+  }
+
+  function handleResetSearch() {
+    setSearchInput("");
+    router.push(buildJobsHref({ status: activeStatus, page: 1 }));
+  }
 
   async function executeAction(
     jobId: string,
@@ -223,34 +266,87 @@ export function JobModerationList({
         </p>
       </div>
 
-      <nav
-        aria-label="Lọc trạng thái tin tuyển dụng"
-        className="flex flex-wrap items-center gap-2 border-b border-[var(--border-default)] pb-3"
-      >
-        {JOB_FILTER_TABS.map((tab) => {
-          const isActive = activeStatus === tab.value;
-          return (
-            <Link
-              key={tab.value}
-              href={`/admin/jobs?status=${tab.value}`}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
-                isActive
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
-                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              )}
-            >
-              <span>{tab.label}</span>
-              {tab.value === "pending_moderation" ? (
-                <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
-                  {pendingCount}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="flex flex-col gap-3 border-b border-[var(--border-default)] pb-3">
+        <nav
+          aria-label="Lọc trạng thái tin tuyển dụng"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {JOB_FILTER_TABS.map((tab) => {
+            const isActive = activeStatus === tab.value;
+            return (
+              <Link
+                key={tab.value}
+                href={buildJobsHref({ status: tab.value, query })}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+                  isActive
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
+                    : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <span>{tab.label}</span>
+                {tab.value === "pending_moderation" ? (
+                  <span className="rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-coral-text)] tabular-nums">
+                    {pendingCount}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-md">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label={t("adminOps.searchJobsPlaceholder")}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder={t("adminOps.searchJobsPlaceholder")}
+              className="pl-9"
+            />
+          </div>
+          <Button type="submit" size="sm">
+            <span>Tìm kiếm</span>
+          </Button>
+          {query ? (
+            <Button type="button" size="sm" variant="ghost" onClick={handleResetSearch}>
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Đặt lại</span>
+            </Button>
+          ) : null}
+          <span className="ml-auto text-xs text-[var(--text-muted)] tabular-nums">
+            {t("adminOps.paginationSummary", {
+              page,
+              totalPages,
+              total: effectiveTotal,
+            })}
+          </span>
+        </form>
+      </div>
+
+      {targetId ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fed7aa] bg-[var(--accent-coral-soft)]/70 px-4 py-2.5 text-sm text-[var(--accent-coral-text)]"
+        >
+          <span className="font-medium">
+            {t("adminOps.filteredByTargetIdNotice", { id: targetId.slice(0, 8) })}
+          </span>
+          <Link
+            href={buildJobsHref({ status: activeStatus, query })}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {t("adminOps.clearTargetFilterAction")}
+          </Link>
+        </div>
+      ) : null}
 
       {jobs.length === 0 ? (
         <Card>
@@ -284,8 +380,16 @@ export function JobModerationList({
             const activeReasonForm = reasonDraft?.jobId === job.id ? reasonDraft : null;
             const feedback = feedbackByJob[job.id];
 
+            const isTargeted = Boolean(targetId && job.id === targetId);
+
             return (
-              <Card key={job.id} className="transition-colors duration-150 hover:border-[var(--border-strong)]">
+              <Card
+                key={job.id}
+                className={cn(
+                  "transition-colors duration-150 hover:border-[var(--border-strong)]",
+                  isTargeted ? "border-[var(--accent-coral)] ring-2 ring-[var(--accent-coral)]/25" : undefined
+                )}
+              >
                 <CardContent className="flex flex-col gap-4 p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div className="flex flex-col gap-2">
@@ -533,6 +637,45 @@ export function JobModerationList({
           })}
         </div>
       )}
+
+      {totalPages > 1 ? (
+        <nav
+          aria-label="Phân trang tin tuyển dụng"
+          className="flex items-center justify-between gap-2"
+        >
+          <Link
+            href={buildJobsHref({ status: activeStatus, query, page: Math.max(1, page - 1) })}
+            aria-disabled={page <= 1}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page <= 1 ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("adminOps.paginationPrev")}</span>
+          </Link>
+
+          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+            {t("adminOps.paginationSummary", { page, totalPages, total: effectiveTotal })}
+          </span>
+
+          <Link
+            href={buildJobsHref({
+              status: activeStatus,
+              query,
+              page: Math.min(totalPages, page + 1),
+            })}
+            aria-disabled={page >= totalPages}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              page >= totalPages ? "pointer-events-none opacity-50" : undefined
+            )}
+          >
+            <span>{t("adminOps.paginationNext")}</span>
+            <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </nav>
+      ) : null}
 
       <Sheet
         open={previewJob !== null}

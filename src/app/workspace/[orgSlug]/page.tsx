@@ -302,7 +302,12 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
             barColor,
             hoverBorderClass,
           }) => {
-            const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+            const isExceeded = (limit === 0 && used > 0) || (limit > 0 && used > limit);
+            const pct =
+              limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : used > 0 ? 100 : 0;
+            const ariaMax = Math.max(1, limit);
+            const ariaNow = limit === 0 && used > 0 ? ariaMax : Math.min(used, ariaMax);
+            const resolvedBarColor = isExceeded ? "bg-[var(--status-danger)]" : barColor;
             return (
               <Link
                 key={label}
@@ -329,13 +334,13 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
                     <div
                       role="progressbar"
                       aria-label={label}
-                      aria-valuenow={used}
+                      aria-valuenow={ariaNow}
                       aria-valuemin={0}
-                      aria-valuemax={limit}
+                      aria-valuemax={ariaMax}
                       className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
                     >
                       <div
-                        className={`h-full rounded-full ${barColor}`}
+                        className={`h-full rounded-full ${resolvedBarColor}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>

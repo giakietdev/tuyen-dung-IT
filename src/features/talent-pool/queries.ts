@@ -8,6 +8,7 @@ import {
   inArray,
   isNull,
   lte,
+  or,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -28,13 +29,17 @@ import {
   type DbLike,
 } from "@/features/candidate/privacy/matcher";
 import {
+  getInFlightFreezeStatus,
+  type InFlightFreezeReasonCode,
+} from "@/features/moderation/in-flight-guard";
+import {
   TALENT_POOL_ROLES,
   TalentPoolServiceError,
   talentPoolSearchSchema,
   type AnonymizedTalentCard,
   type AnonymizedTalentOrgInviteState,
   type AnonymizedTalentSkill,
-  type CandidateTalentInviteItem,
+  type CandidateTalentInviteItem as BaseCandidateTalentInviteItem,
   type DailyTalentInviteQuota,
   type OrgSentTalentInviteItem,
   type TalentPoolRole,
@@ -45,12 +50,17 @@ import { COOLDOWN_DAYS, DAILY_TALENT_INVITE_CAP } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { redactCvPii } from "@/lib/pii-redactor";
 
+export interface CandidateTalentInviteItem extends BaseCandidateTalentInviteItem {
+  isFrozenByModeration: boolean;
+  moderationFreezeReasonCode: InFlightFreezeReasonCode | null;
+  moderationFreezeMessage: string | null;
+}
+
 export { TALENT_POOL_ROLES, TalentPoolServiceError };
 export type {
   AnonymizedTalentCard,
   AnonymizedTalentOrgInviteState,
   AnonymizedTalentSkill,
-  CandidateTalentInviteItem,
   DailyTalentInviteQuota,
   OrgSentTalentInviteItem,
   TalentPoolSearchInput,
@@ -333,12 +343,55 @@ export async function searchAnonymizedTalentPool(
     conditions.push(gte(candidateProfiles.yearsOfExperience, filters.minYearsOfExperience));
   }
   if (filters.skill) {
-    const normalizedSkill = filters.skill;
+    const normalizedSkill = filters.skill.trim().toLowerCase();
+    const matchedSkillRows = await db
+      .select({
+        canonicalSlug: skills.canonicalSlug,
+        name: skills.name,
+        aliases: skills.aliases,
+      })
+      .from(skills)
+      .where(
+        or(
+          sql`lower(${skills.canonicalSlug}) = ${normalizedSkill}`,
+          sql`lower(${skills.name}) = ${normalizedSkill}`,
+          sql`EXISTS (
+            SELECT 1
+            FROM unnest(${skills.aliases}) AS alias_val
+            WHERE lower(alias_val) = ${normalizedSkill}
+          )`
+        )
+      );
+
+    const expandedTerms = new Set<string>([normalizedSkill]);
+    for (const skillRow of matchedSkillRows) {
+      const slugNorm = skillRow.canonicalSlug.trim().toLowerCase();
+      if (slugNorm) {
+        expandedTerms.add(slugNorm);
+      }
+      const nameNorm = skillRow.name.trim().toLowerCase();
+      if (nameNorm) {
+        expandedTerms.add(nameNorm);
+      }
+      for (const alias of skillRow.aliases ?? []) {
+        const aliasNorm = alias.trim().toLowerCase();
+        if (aliasNorm) {
+          expandedTerms.add(aliasNorm);
+        }
+      }
+    }
+
+    const termListSql = sql.join(
+      Array.from(expandedTerms).map((term) => sql`${term}`),
+      sql`, `
+    );
     conditions.push(
       sql`EXISTS (
         SELECT 1
         FROM jsonb_array_elements(coalesce(${candidateProfiles.skillsJson}, '[]'::jsonb)) AS elem
-        WHERE lower(coalesce(elem->>'slug', elem->>'canonicalSlug', elem->>'name', '')) = ${normalizedSkill}
+        WHERE lower(coalesce(elem->>'slug', elem->>'canonicalSlug', elem->>'name', '')) IN (${termListSql})
+           OR lower(coalesce(elem->>'canonicalSlug', '')) IN (${termListSql})
+           OR lower(coalesce(elem->>'name', '')) IN (${termListSql})
       )`
     );
   }
@@ -620,6 +673,7 @@ export async function listCandidateTalentInvites(
       jobSalaryMax: jobs.salaryMax,
       jobIsNegotiable: jobs.isNegotiable,
       jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
       jobDeadlineAt: jobs.deadlineAt,
       jobDeletedAt: jobs.deletedAt,
       jobHeadcount: jobs.headcount,
@@ -657,7 +711,17 @@ export async function listCandidateTalentInvites(
   const inviterNameById = new Map(inviterRows.map((u) => [u.id, u.name]));
 
   return rows.map((row) => {
+    const freeze = getInFlightFreezeStatus({
+      orgVerificationStatus: row.orgVerificationStatus,
+      orgBannedAt: row.orgBannedAt,
+      orgDeletedAt: row.orgDeletedAt,
+      jobStatus: row.jobStatus,
+      jobPausedByEmployer: row.jobPausedByEmployer,
+      jobDeletedAt: row.jobDeletedAt,
+    });
+
     const isAcceptingApplications =
+      !freeze.isFrozen &&
       row.jobStatus === "published" &&
       row.jobDeletedAt === null &&
       (row.jobDeadlineAt === null || row.jobDeadlineAt > now) &&
@@ -675,6 +739,9 @@ export async function listCandidateTalentInvites(
       expiresAt: row.expiresAt,
       respondedAt: row.respondedAt,
       createdAt: row.createdAt,
+      isFrozenByModeration: freeze.isFrozen,
+      moderationFreezeReasonCode: freeze.reasonCode,
+      moderationFreezeMessage: freeze.message,
       organization: {
         id: row.orgId,
         name: row.orgName,

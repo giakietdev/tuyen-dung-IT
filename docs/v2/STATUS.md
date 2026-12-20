@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`b50e2c6` — v2.8 Company Map & Verified Anonymous Reviews + Red-Team Option A 16/16) · **Production Live:** `main` (`1aa2009`, **v2.8 LIVE**, deploy `dpl_9AyoacMN9b87NoH7yUhRfHzcgmes`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.8 — Company Map & Verified Anonymous Company Reviews LIVE trên `https://vnitjobs.me`**
+- **Nhánh đang phát triển:** `v2` (`bda53be` — v2.8.2 Admin Full Audit Remediation Option A-A-A) · **Production Live:** `main` (`fa3ed61`, **v2.8 + Auto-Load Google Maps LIVE**, deploy `dpl_AR4FZm4ZDoE3DasiHEQVkXHQgQcb`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.8.2 — Admin Full Audit Remediation đã hoàn tất & PASS 100% Release Gate trên `v2` (chờ duyệt merge/deploy Production)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -302,3 +302,29 @@ Triển khai toàn diện tính năng **Bản đồ công ty zero-billing** và 
   - Supabase Cloud (`hfgtywnktevcdicyhosr`): đã chạy `0004_company_reviews_and_rls` + đồng bộ `drizzle.__drizzle_migrations` (`5/5`), kiểm chứng **`42/42` RLS**, `gin_remaining: 0`, `2/2` CHECK `VALID`.
   - Live Smoke `https://vnitjobs.me`: `/api/health` `200` (`database: connected, redis: upstash`), `/companies` `200` (4 Google Maps hosts trong CSP `frame-src`, `robots: null`), `/companies/vng-corporation` & `/companies/momo` `200` (Map Facade 0 eager `<iframe>`, Q4 Demo Lock hiện, `AggregateRating` ẩn), `/candidate/reviews` & `/admin/reviews` `307` → `/auth/sign-in` + `X-Robots-Tag: noindex, nofollow`, `/search` & `/jobs/viettel-middle-ai-llm-python` `200`, `POST /api/ai/copilot` `200` (`ok: true`).
   - Vercel Runtime Logs (`error`/`fatal`): **`0` lỗi**.
+
+---
+
+## v2.8.2 Admin Full Audit Remediation (`v2`, Option `A · A · A` — `0` DB Migration) — `DONE (RELEASE GATE PASS)`
+
+Xử lý dứt điểm toàn bộ **`2 P0 · 6 P1 · 5 P2 · 1 P3`** từ phiên Audit Toàn diện Luồng Quản trị (`/admin/*`, 3 phân luồng + Ma trận Tác động Chéo 15 hành động) qua `/swarm` 3 giai đoạn (`14` atomic commits `4d849eb..bda53be` trên `v2`, `0` xung đột merge):
+
+- **`2 P0`:**
+  - `P0-01`: `getPublicJobBySlug` loại trừ tin bị Admin tạm ẩn (`status = 'paused' AND paused_by_employer = false`), đóng đồng loạt `/jobs/[slug]` (`404`), AI Copilot `get_job_details`, và MCP `get_job_details`.
+  - `P0-02`: `unbanOrganization` chỉ gọi `reactivateEligibleOrgJobs` khi `restoredStatus === "verified"`, giới hạn số tin mở lại theo `GREATEST(0, free_active_job_limit - active_count)`.
+- **`6 P1`:**
+  - `P1-01` & `P2-02b`: Khóa chặt state-machine và thứ tự khóa toàn cục `organizations FOR UPDATE` → `jobs FOR UPDATE` (`ORDER BY id ASC`, tuần tự PM-011) trên cả 8 hàm `moderation.ts`; xóa `moderationReason` khi duyệt tin (`note` nội bộ chỉ lưu `audit_logs.metadataJson`); tự pause tin `published` khi hạ `verified` → `rejected`.
+  - `P1-02` & `P2-06d`: Khóa cứng `submitContactFeedbackSchema` đúng 5 loại góp ý `/contact` (bỏ `targetType`/`targetId`), tách `insertReportFeedbackRecord` nội bộ cho `reportWrongCompanyLocationAction` kèm `requireSession` chặn `users.bannedAt`, chuẩn hóa `extractTrustedClientIp`.
+  - `P1-03` (Soft Freeze): Đóng băng 8 luồng In-Flight (`respondToOffer("accept")`, `selectInterviewSlotOption`, `requestRescheduleInterviewRound`, cron `claimAndSendReminderWindow` có rollback PM-004, `GET /api/interviews/[roundId]/ics`, `sendCandidateApplicationMessage` trước DB & Realtime broadcast, `swapApplicationCv` trước `copyPrivateObject`, `generateCandidateInterviewPrep`) trong khi vẫn giữ mở `withdraw` & `decline`; thêm banner Soft Freeze cho Ứng viên và hiển thị `banReason` cho HR trên `/workspace` + màn `403`.
+  - `P1-04` (Transactional Email): Gửi email tiếng Việt qua Resend (`await Promise.allSettled` hậu commit) cho cả 8 quyết định kiểm duyệt org/job; mở rộng thông báo `suspendOrganization` tới cả `recruiter`/`hiring_manager` với `actionUrl: "/workspace"`.
+  - `P1-05` (Alias-Aware Skills): Mở rộng `buildSearchWhereConditions` (`/search`, `/api/v1/jobs/search`, `job_alerts`), `getSkillBySlug`, và `searchAnonymizedTalentPool` khớp `aliases`; trả `308 permanentRedirect` trên `/viec-lam-it/[slug]` & `/viec-lam-it/[slug]/[city]`; `updateSkill` tự đẩy slug/tên cũ vào `aliases`.
+  - `P1-06` & `P2-06a`: Chặn `updateWorkspaceJob` trên tin `closed_*`; cho HR sửa và bấm `"Gửi kiểm duyệt lại"` (`pending_moderation`) đối với tin bị Admin ẩn; `adminRestoreJob` & `reactivateEligibleOrgJobs` quét lại scam khi `contentHash` thay đổi; ẩn nút `"Mở lại tin"` trên tin bị Admin ẩn.
+- **`5 P2` & `1 P3`:** `React.cache` cho `getAdminModerationSummary`, bắt PG `23505` trong skill ops, phân trang & tìm kiếm server-side cho `/admin/organizations`, `/admin/jobs` (`DISTINCT ON (job_id)`), `/admin/skills`, hiển thị `ipHash`/`userAgent` forensics + 4 action tiếng Việt (`job.publish`...) + lọc tiếng Việt + `+07:00` trên `/admin/audit-logs`, đồng bộ `skills.jobs_count_cached` & `revalidatePath`, tự đóng report `review_violation` khi `reject`/`hide` review + không lộ `moderationNotePlain` khi `approve`/`restore`, sửa quota bar `limit = 0`, chuẩn hóa `base32:` cho `SEED_ADMIN_TOTP_SECRET`, và dọn sạch 5 điểm UI/copy `P3-01`.
+
+### Bằng Chứng Nghiệm Thu Full Release Gate v2.8.2 (`v2 @ bda53be`)
+- `pnpm lint:ci`: **PASS** (`0` errors, `0` warnings)
+- `pnpm typecheck`: **PASS** (`0` errors)
+- `pnpm db:seed`: **PASS** (idempotent với `base32:` TOTP secret)
+- `pnpm test:ci`: **PASS** (**63/63 test files · 484/484 tests**, `0` failed, `0` flakes — gồm `11` unit + `9` PostgreSQL integration tests mới cho `v2.8.2`)
+- `pnpm build`: **PASS** (`5.0s`, `12/12` static pages, `0` errors)
+- Live Playwright Local (`http://localhost:3000`): Đăng nhập Admin 2FA thật bằng RFC 6238 `OTPAuth.Secret.fromBase32(SEED_ADMIN_TOTP_SECRET)` PASS; `7/7` trang Admin × `3` viewport (`1440×900`, `1280×720`, `390×844`) đạt `0` console/page/network errors & `0` overflow; xác minh sống `P0-01` (`404`), `P1-03` (Soft Freeze banner + HR `banReason`), `P1-05` (`308` `/viec-lam-it/golang` → `/viec-lam-it/go`), `P1-06` (`Gửi kiểm duyệt lại`), `P2-04` (`0` badge `job publish` + forensics `IP Hash`/`User-Agent`).

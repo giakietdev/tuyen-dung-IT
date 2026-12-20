@@ -57,10 +57,22 @@ const optionalTrimmedString = (maxLength: number) =>
     .optional()
     .transform((value) => (value && value.length > 0 ? value : undefined));
 
+export const PUBLIC_CONTACT_FEEDBACK_TYPES = [
+  "bug_report",
+  "feature_feedback",
+  "scam_job",
+  "spam_company",
+  "abuse_message",
+] as const;
+
+export type PublicContactFeedbackType = (typeof PUBLIC_CONTACT_FEEDBACK_TYPES)[number];
+
 export const listSkillsAdminFilterSchema = z.object({
   query: optionalTrimmedString(100),
   category: z.enum([...SKILL_CATEGORIES, "all"]).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(200),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(30),
 });
 
 export const createSkillSchema = z.object({
@@ -169,7 +181,7 @@ export const updateReportStatusSchema = z.object({
 });
 
 export const submitContactFeedbackSchema = z.object({
-  type: z.enum(REPORT_FEEDBACK_TYPES).default("feature_feedback"),
+  type: z.enum(PUBLIC_CONTACT_FEEDBACK_TYPES).default("feature_feedback"),
   title: optionalTrimmedString(150),
   descriptionPlain: z
     .string()
@@ -180,8 +192,6 @@ export const submitContactFeedbackSchema = z.object({
     .union([z.literal(""), z.string().trim().email("Email liên hệ không hợp lệ.").max(255)])
     .optional()
     .transform((value) => (value && value.length > 0 ? value.toLowerCase() : undefined)),
-  targetType: optionalTrimmedString(60),
-  targetId: z.uuid("ID đối tượng không hợp lệ.").optional(),
 });
 
 export type ListSkillsAdminFilterInput = z.input<typeof listSkillsAdminFilterSchema>;

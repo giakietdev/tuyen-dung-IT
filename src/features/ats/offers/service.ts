@@ -32,6 +32,7 @@ import {
   type WithdrawOfferResult,
 } from "@/features/ats/offers/schemas";
 import { ForbiddenError, type OrgAccessContext } from "@/features/auth/guards";
+import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import {
   renderOfferRespondedEmail,
   renderOfferSentEmail,
@@ -630,11 +631,13 @@ export async function respondToOffer(
         organizationId: jobs.organizationId,
         title: jobs.title,
         status: jobs.status,
+        pausedByEmployer: jobs.pausedByEmployer,
+        deletedAt: jobs.deletedAt,
         headcount: jobs.headcount,
         hiredCount: jobs.hiredCount,
       })
       .from(jobs)
-      .where(and(eq(jobs.id, lookup.jobId), isNull(jobs.deletedAt)))
+      .where(eq(jobs.id, lookup.jobId))
       .for("update");
 
     if (!lockedJob) {
@@ -711,8 +714,15 @@ export async function respondToOffer(
       );
     }
 
+    // Plain non-locking SELECT on organizations (preserves jobs -> applications -> offers lock hierarchy)
     const [orgMeta] = await tx
-      .select({ name: organizations.name, slug: organizations.slug })
+      .select({
+        name: organizations.name,
+        slug: organizations.slug,
+        verificationStatus: organizations.verificationStatus,
+        bannedAt: organizations.bannedAt,
+        deletedAt: organizations.deletedAt,
+      })
       .from(organizations)
       .where(eq(organizations.id, lockedApp.organizationId))
       .limit(1);
@@ -751,6 +761,23 @@ export async function respondToOffer(
     const responseNote = input.note ?? null;
 
     if (input.decision === "accept") {
+      const freeze = getInFlightFreezeStatus({
+        orgVerificationStatus: orgMeta ? orgMeta.verificationStatus : "pending",
+        orgBannedAt: orgMeta ? orgMeta.bannedAt : null,
+        orgDeletedAt: orgMeta ? orgMeta.deletedAt : new Date(0),
+        jobStatus: lockedJob.status,
+        jobPausedByEmployer: lockedJob.pausedByEmployer,
+        jobDeletedAt: lockedJob.deletedAt,
+      });
+      if (freeze.isFrozen) {
+        throw new OfferServiceError(
+          freeze.message ??
+            "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể chấp nhận Offer.",
+          403,
+          "OFFER_FROZEN_BY_MODERATION"
+        );
+      }
+
       if (lockedJob.hiredCount >= lockedJob.headcount) {
         throw new OfferServiceError(
           "Vị trí này đã tuyển đủ số lượng nhân sự (headcount).",

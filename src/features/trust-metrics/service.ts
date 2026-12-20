@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type DbInstance } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
 import {
   applications,
@@ -39,6 +39,10 @@ export interface RefreshSkillJobCountsResult {
   totalSkills: number;
   updatedSkillsCount: number;
 }
+
+export type TrustMetricsDbExecutor =
+  | DbInstance
+  | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Recomputes 90-day company response SLA metrics from `applications`, excluding
@@ -270,4 +274,115 @@ export async function refreshSkillJobCounts(
     totalSkills: allSkills.length,
     updatedSkillsCount,
   };
+}
+
+/**
+ * Recomputes `skills.jobs_count_cached` for a specific list of skill IDs using
+ * the SSOT `activeJobWhere(now)` filter.
+ *
+ * Updates rows strictly sequentially in deterministic ID order inside `for...of`
+ * so callers passing a Drizzle `tx` stay compliant with Supavisor `:6543` (PM-011)
+ * and avoid row-lock deadlocks across concurrent moderation transactions.
+ */
+export async function refreshSkillJobCountsForIds(
+  txOrDb: TrustMetricsDbExecutor,
+  skillIds: readonly string[],
+  now: Date = new Date()
+): Promise<RefreshSkillJobCountsResult> {
+  const uniqueSkillIds = Array.from(
+    new Set(skillIds.map((id) => id.trim()).filter((id) => id.length > 0))
+  );
+  if (uniqueSkillIds.length === 0) {
+    return {
+      totalSkills: 0,
+      updatedSkillsCount: 0,
+    };
+  }
+
+  const existingSkills = await txOrDb
+    .select({
+      id: skills.id,
+      jobsCountCached: skills.jobsCountCached,
+    })
+    .from(skills)
+    .where(inArray(skills.id, uniqueSkillIds));
+
+  if (existingSkills.length === 0) {
+    return {
+      totalSkills: 0,
+      updatedSkillsCount: 0,
+    };
+  }
+
+  existingSkills.sort((a, b) => a.id.localeCompare(b.id));
+  const targetSkillIds = existingSkills.map((row) => row.id);
+
+  const activeCounts = await txOrDb
+    .select({
+      skillId: jobSkills.skillId,
+      cnt: sql<number>`count(distinct ${jobSkills.jobId})::int`,
+    })
+    .from(jobSkills)
+    .innerJoin(jobs, eq(jobSkills.jobId, jobs.id))
+    .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
+    .where(and(inArray(jobSkills.skillId, targetSkillIds), activeJobWhere(now)))
+    .groupBy(jobSkills.skillId);
+
+  const countBySkillId = new Map(activeCounts.map((row) => [row.skillId, row.cnt]));
+  let updatedSkillsCount = 0;
+
+  // PM-011: strictly sequential UPDATEs on txOrDb (zero Promise.all on a tx client).
+  for (const skill of existingSkills) {
+    const nextCount = countBySkillId.get(skill.id) ?? 0;
+    if (skill.jobsCountCached !== nextCount) {
+      await txOrDb
+        .update(skills)
+        .set({ jobsCountCached: nextCount })
+        .where(eq(skills.id, skill.id));
+      updatedSkillsCount += 1;
+    }
+  }
+
+  return {
+    totalSkills: existingSkills.length,
+    updatedSkillsCount,
+  };
+}
+
+/**
+ * Looks up all `skill_id`s attached to `jobIds` and synchronizes their
+ * `skills.jobs_count_cached` via `refreshSkillJobCountsForIds`.
+ */
+export async function refreshSkillJobCountsForJobs(
+  txOrDb: TrustMetricsDbExecutor,
+  jobIds: readonly string[],
+  now: Date = new Date()
+): Promise<RefreshSkillJobCountsResult> {
+  const uniqueJobIds = Array.from(
+    new Set(jobIds.map((id) => id.trim()).filter((id) => id.length > 0))
+  );
+  if (uniqueJobIds.length === 0) {
+    return {
+      totalSkills: 0,
+      updatedSkillsCount: 0,
+    };
+  }
+
+  const linkedRows = await txOrDb
+    .select({ skillId: jobSkills.skillId })
+    .from(jobSkills)
+    .where(inArray(jobSkills.jobId, uniqueJobIds));
+
+  if (linkedRows.length === 0) {
+    return {
+      totalSkills: 0,
+      updatedSkillsCount: 0,
+    };
+  }
+
+  return refreshSkillJobCountsForIds(
+    txOrDb,
+    linkedRows.map((row) => row.skillId),
+    now
+  );
 }

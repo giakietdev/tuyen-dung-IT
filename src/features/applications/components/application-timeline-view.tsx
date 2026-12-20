@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  ShieldAlert,
   Loader2,
   CircleDot,
 } from "lucide-react";
@@ -50,9 +51,11 @@ import type {
   WithdrawApplicationInput,
 } from "@/features/applications/schemas";
 import type { ApplicationMessagesThreadResult } from "@/features/ats/messages/schemas";
+import { respondToOfferAction } from "@/features/ats/offers/actions";
 import type { OfferDto } from "@/features/ats/offers/schemas";
 import type { CandidateInterviewRoundItem } from "@/features/ats/scheduling/schemas";
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
+import type { InFlightFreezeReasonCode } from "@/features/moderation/in-flight-guard";
 import { formatVnDateTime } from "@/lib/datetime";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
@@ -211,6 +214,24 @@ function formatEventSubtitle(
   return null;
 }
 
+function resolveSoftFreezeBodyText(
+  reasonCode: InFlightFreezeReasonCode | null | undefined,
+  fallbackMessage: string | null | undefined,
+): string {
+  switch (reasonCode) {
+    case "ORG_SUSPENDED":
+      return t("applications.softFreezeOrgSuspended");
+    case "ORG_UNVERIFIED":
+      return t("applications.softFreezeOrgUnverified");
+    case "JOB_ADMIN_HIDDEN":
+      return t("applications.softFreezeJobHidden");
+    case "JOB_DELETED":
+      return t("applications.softFreezeJobDeleted");
+    default:
+      return fallbackMessage ?? t("applications.softFreezeOrgSuspended");
+  }
+}
+
 export function ApplicationTimelineView({
   application,
   availableCvs,
@@ -241,13 +262,23 @@ export function ApplicationTimelineView({
   } | null>(null);
   const [isPending, startTransition] = React.useTransition();
 
-  // Strictly enforce In-Place CV Swap rule: active + applied stage only
+  const moderationFreeze = application.moderationFreeze;
+  const isFrozenByModeration = Boolean(moderationFreeze?.isFrozen);
+  const softFreezeBodyText = isFrozenByModeration
+    ? resolveSoftFreezeBodyText(moderationFreeze?.reasonCode, moderationFreeze?.message)
+    : null;
+
+  // Strictly enforce In-Place CV Swap rule: active + applied stage + not frozen by moderation
   const canSwapCv =
-    lifecycleState === "active" && application.currentStageType === "applied";
+    !isFrozenByModeration &&
+    lifecycleState === "active" &&
+    application.currentStageType === "applied";
+  // Candidate escape hatch: always allow withdrawing an active application even when frozen
   const canWithdraw = lifecycleState === "active";
 
-  // Post-Invite Interview Prep unlocks only when active AND in interview stage or has eligible round
+  // Post-Invite Interview Prep unlocks only when active, not frozen, AND in interview stage or has eligible round
   const canShowInterviewPrep =
+    !isFrozenByModeration &&
     lifecycleState === "active" &&
     (application.currentStageType === "interview" ||
       (interviewRounds ?? []).some((round) =>
@@ -255,6 +286,23 @@ export function ApplicationTimelineView({
           round.status,
         ),
       ));
+
+  const effectiveChatThread = React.useMemo<ApplicationMessagesThreadResult | undefined>(() => {
+    if (!chatThread) {
+      return undefined;
+    }
+    if (!isFrozenByModeration) {
+      return chatThread;
+    }
+    if (chatThread.isReadOnly && chatThread.readOnlyReason !== null) {
+      return chatThread;
+    }
+    return {
+      ...chatThread,
+      isReadOnly: true,
+      readOnlyReason: chatThread.readOnlyReason ?? "moderation_frozen",
+    };
+  }, [chatThread, isFrozenByModeration]);
 
   // Double-guard: strictly render candidate_visible events only
   const visibleEvents = React.useMemo(
@@ -378,6 +426,26 @@ export function ApplicationTimelineView({
         </CardContent>
       </Card>
 
+      {/* Moderation Soft Freeze Alert Banner */}
+      {isFrozenByModeration && softFreezeBodyText ? (
+        <div
+          role="alert"
+          data-testid="application-soft-freeze-banner"
+          className="flex items-start gap-3 rounded-xl border border-[var(--status-danger)]/35 bg-[var(--status-danger-soft)] p-4 text-sm text-[var(--status-danger-text)]"
+        >
+          <ShieldAlert
+            className="mt-0.5 h-5 w-5 shrink-0"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="font-semibold">{t("applications.softFreezeBannerTitle")}</p>
+            <p className="leading-relaxed">{softFreezeBodyText}</p>
+            <p className="text-xs opacity-90">{t("applications.softFreezeEscapeHatchHint")}</p>
+          </div>
+        </div>
+      ) : null}
+
       {feedback ? (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
@@ -402,6 +470,23 @@ export function ApplicationTimelineView({
       {offers && offers.length > 0 ? (
         <CandidateOfferCard
           offers={offers}
+          onRespond={
+            isFrozenByModeration
+              ? async (input) => {
+                  if (input.decision === "accept") {
+                    return {
+                      ok: false,
+                      error:
+                        softFreezeBodyText ??
+                        "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên tạm thời không thể chấp nhận Offer.",
+                      code: "OFFER_FROZEN_BY_MODERATION",
+                      statusCode: 403,
+                    };
+                  }
+                  return respondToOfferAction(input);
+                }
+              : undefined
+          }
           onLifecycleChange={(nextState) => setLifecycleState(nextState)}
         />
       ) : null}
@@ -410,7 +495,35 @@ export function ApplicationTimelineView({
         {/* Left 8 cols: Interviews, Transparent Vertical Timeline, Chat & Summaries */}
         <div className="flex flex-col gap-6 lg:col-span-8">
           {interviewRounds && interviewRounds.length > 0 ? (
-            <CandidateInterviewPicker rounds={interviewRounds} />
+            <fieldset disabled={isFrozenByModeration} className="m-0 min-w-0 border-0 p-0">
+              <CandidateInterviewPicker
+                rounds={interviewRounds}
+                onSelectSlot={
+                  isFrozenByModeration
+                    ? async () => ({
+                        ok: false,
+                        error:
+                          softFreezeBodyText ??
+                          "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể chọn lịch phỏng vấn.",
+                        code: "INTERVIEW_FROZEN_BY_MODERATION",
+                        statusCode: 403,
+                      })
+                    : undefined
+                }
+                onRequestReschedule={
+                  isFrozenByModeration
+                    ? async () => ({
+                        ok: false,
+                        error:
+                          softFreezeBodyText ??
+                          "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể yêu cầu đổi lịch phỏng vấn.",
+                        code: "INTERVIEW_FROZEN_BY_MODERATION",
+                        statusCode: 403,
+                      })
+                    : undefined
+                }
+              />
+            </fieldset>
           ) : null}
 
           {canShowInterviewPrep ? (
@@ -470,10 +583,10 @@ export function ApplicationTimelineView({
           </Card>
 
           {/* 1-1 Realtime Chat Panel */}
-          {chatThread ? (
+          {effectiveChatThread ? (
             <CandidateChatPanel
               applicationId={application.id}
-              initialThread={chatThread}
+              initialThread={effectiveChatThread}
               organizationName={application.organizationName}
             />
           ) : null}
@@ -588,7 +701,11 @@ export function ApplicationTimelineView({
                   <span>{t("applications.swapCvAction")}</span>
                 </Button>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  {canSwapCv ? t("applications.swapCvHint") : t("applications.swapCvDisabled")}
+                  {isFrozenByModeration
+                    ? t("applications.softFreezeBannerTitle")
+                    : canSwapCv
+                      ? t("applications.swapCvHint")
+                      : t("applications.swapCvDisabled")}
                 </p>
               </div>
 

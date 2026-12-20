@@ -214,7 +214,7 @@ describe("SkillsManager", () => {
 
     render(<SkillsManager skills={SAMPLE_SKILLS} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Gộp kỹ năng \(Atomic Merge\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Gộp kỹ năng$/i }));
     const dialog = screen.getByRole("dialog");
 
     expect(within(dialog).getByText(/tin tuyển dụng đang gắn kỹ năng này/i)).toBeInTheDocument();

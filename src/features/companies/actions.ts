@@ -5,9 +5,14 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db";
 import { organizations } from "@/db/schema";
-import { submitContactFeedback } from "@/features/admin/ops-service";
-import { auth } from "@/lib/auth";
+import { insertReportFeedbackRecord } from "@/features/admin/report-feedback-internal";
+import {
+  AuthGuardError,
+  UnauthorizedError,
+  requireSession,
+} from "@/features/auth/guards";
 import { logger } from "@/lib/logger";
+import { extractTrustedClientIp } from "@/lib/request-ip";
 
 const reportWrongCompanyLocationSchema = z.object({
   organizationId: z.uuid("ID doanh nghiệp không hợp lệ."),
@@ -36,31 +41,10 @@ async function resolveRequestHeaders(): Promise<Headers | undefined> {
   }
 }
 
-function extractClientIp(reqHeaders?: Headers): string | undefined {
-  if (!reqHeaders) {
-    return undefined;
-  }
-  const vercelForwarded = reqHeaders.get("x-vercel-forwarded-for");
-  if (vercelForwarded) {
-    const firstIp = vercelForwarded.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
-    }
-  }
-  const forwardedFor = reqHeaders.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
-    }
-  }
-  const realIp = reqHeaders.get("x-real-ip")?.trim();
-  return realIp || undefined;
-}
-
 /**
  * Allows guests or signed-in users to report an incorrect company/branch map location.
- * Reuses `submitContactFeedback` with `type: "wrong_company_location"` and awaits all I/O.
+ * Validates session via `requireSession` (blocking banned users), validates `organizationId`,
+ * and calls the internal `insertReportFeedbackRecord` helper with `type: "wrong_company_location"`.
  */
 export async function reportWrongCompanyLocationAction(
   rawInput: ReportWrongCompanyLocationInput
@@ -72,6 +56,22 @@ export async function reportWrongCompanyLocationAction(
         ok: false,
         error: parsed.error.issues[0]?.message ?? "Thông tin báo cáo vị trí không hợp lệ.",
       };
+    }
+
+    const reqHeaders = await resolveRequestHeaders();
+    let userId: string | null = null;
+    let fallbackEmail: string | null = null;
+
+    if (reqHeaders) {
+      try {
+        const session = await requireSession({ headers: reqHeaders });
+        userId = session.user.id;
+        fallbackEmail = session.user.email ?? null;
+      } catch (authError) {
+        if (!(authError instanceof UnauthorizedError)) {
+          throw authError;
+        }
+      }
     }
 
     const [org] = await db
@@ -87,23 +87,7 @@ export async function reportWrongCompanyLocationAction(
       };
     }
 
-    const reqHeaders = await resolveRequestHeaders();
-    let userId: string | null = null;
-    let fallbackEmail: string | null = null;
-
-    if (reqHeaders) {
-      try {
-        const session = await auth.api.getSession({ headers: reqHeaders });
-        if (session?.user) {
-          userId = session.user.id;
-          fallbackEmail = session.user.email ?? null;
-        }
-      } catch (sessionError) {
-        logger.warn({ err: sessionError }, "Optional session lookup failed in reportWrongCompanyLocationAction");
-      }
-    }
-
-    const result = await submitContactFeedback(
+    const result = await insertReportFeedbackRecord(
       {
         type: "wrong_company_location",
         targetType: "organization",
@@ -114,7 +98,7 @@ export async function reportWrongCompanyLocationAction(
       {
         userId,
         fallbackEmail,
-        clientKey: extractClientIp(reqHeaders),
+        clientKey: extractTrustedClientIp(reqHeaders),
       }
     );
 
@@ -130,6 +114,12 @@ export async function reportWrongCompanyLocationAction(
       reportId: result.reportId,
     };
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return {
+        ok: false,
+        error: error.message,
+      };
+    }
     logger.error({ err: error }, "reportWrongCompanyLocationAction failed");
     return {
       ok: false,

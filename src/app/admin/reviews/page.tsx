@@ -24,10 +24,12 @@ export const metadata: Metadata = {
   },
 };
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default async function AdminReviewsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ status?: string; flag?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; flag?: string; id?: string; page?: string }>;
 }>) {
   try {
     await requirePlatformAdmin({ allowRedirect: true });
@@ -58,17 +60,39 @@ export default async function AdminReviewsPage({
         pageSize: 25,
       };
 
+  const rawId = rawParams.id?.trim() || "";
+  const targetId = UUID_REGEX.test(rawId) ? rawId : null;
+
   const [reviewsResult, summary] = await Promise.all([
     listReviewsForAdmin(activeFilter),
     getAdminModerationSummary(),
   ]);
 
+  let displayedItems = reviewsResult.items;
+  let displayedTotal = reviewsResult.total;
+  let displayedPage = reviewsResult.page;
+
+  if (targetId) {
+    let matched = reviewsResult.items.find((item) => item.id === targetId);
+    if (!matched) {
+      const allFallback = await listReviewsForAdmin({
+        status: "all",
+        page: 1,
+        pageSize: 100,
+      });
+      matched = allFallback.items.find((item) => item.id === targetId);
+    }
+    displayedItems = matched ? [matched] : [];
+    displayedTotal = displayedItems.length;
+    displayedPage = 1;
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="inline-flex items-center gap-2 font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+        <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
           <MessageSquareText
-            className="h-6 w-6 text-[var(--accent-coral)]"
+            className="mt-0.5 h-6 w-6 shrink-0 text-[var(--accent-coral)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -81,12 +105,13 @@ export default async function AdminReviewsPage({
       </div>
 
       <ReviewModerationList
-        items={reviewsResult.items}
+        items={displayedItems}
         activeStatus={activeFilter.status}
         activeFlag={activeFilter.flag ?? null}
+        targetId={targetId}
         pendingCount={summary.pendingReviewsCount}
-        total={reviewsResult.total}
-        page={reviewsResult.page}
+        total={displayedTotal}
+        page={displayedPage}
         pageSize={reviewsResult.pageSize}
       />
     </div>

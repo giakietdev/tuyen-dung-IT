@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   applicationEvents,
@@ -21,6 +21,7 @@ import {
 } from "@/db/schema";
 import type { OrgAccessContext } from "@/features/auth/guards";
 import type { InterviewRoundIcsRecord } from "@/features/ats/scheduling/queries";
+import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import {
   ATS_HR_ROLES,
   cancelAvailabilitySlotSchema,
@@ -1136,13 +1137,24 @@ export async function selectInterviewSlotOption(
     }
 
     const [jobMeta] = await tx
-      .select({ title: jobs.title })
+      .select({
+        title: jobs.title,
+        status: jobs.status,
+        pausedByEmployer: jobs.pausedByEmployer,
+        deletedAt: jobs.deletedAt,
+      })
       .from(jobs)
       .where(eq(jobs.id, lockedApp.jobId))
       .limit(1);
 
     const [orgMeta] = await tx
-      .select({ name: organizations.name, slug: organizations.slug })
+      .select({
+        name: organizations.name,
+        slug: organizations.slug,
+        verificationStatus: organizations.verificationStatus,
+        bannedAt: organizations.bannedAt,
+        deletedAt: organizations.deletedAt,
+      })
       .from(organizations)
       .where(eq(organizations.id, lockedApp.organizationId))
       .limit(1);
@@ -1158,6 +1170,23 @@ export async function selectInterviewSlotOption(
         "Bạn không có quyền chọn lịch cho vòng phỏng vấn này.",
         403,
         "FORBIDDEN"
+      );
+    }
+
+    const freeze = getInFlightFreezeStatus({
+      orgVerificationStatus: orgMeta.verificationStatus,
+      orgBannedAt: orgMeta.bannedAt,
+      orgDeletedAt: orgMeta.deletedAt,
+      jobStatus: jobMeta.status,
+      jobPausedByEmployer: jobMeta.pausedByEmployer,
+      jobDeletedAt: jobMeta.deletedAt,
+    });
+    if (freeze.isFrozen) {
+      throw new SchedulingServiceError(
+        freeze.message ??
+          "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể chọn lịch phỏng vấn.",
+        403,
+        "INTERVIEW_FROZEN_BY_MODERATION"
       );
     }
 
@@ -2096,6 +2125,47 @@ export async function requestRescheduleInterviewRound(
   const now = options.now ?? new Date();
 
   const txResult = await db.transaction(async (tx) => {
+    // 1. Light unlocked lookup for parent applicationId to lock parent -> child (matches selectInterviewSlotOption)
+    const [roundLookup] = await tx
+      .select({ applicationId: interviewRounds.applicationId })
+      .from(interviewRounds)
+      .where(eq(interviewRounds.id, input.roundId))
+      .limit(1);
+
+    if (!roundLookup) {
+      throw new SchedulingServiceError("Không tìm thấy vòng phỏng vấn.", 404, "ROUND_NOT_FOUND");
+    }
+
+    // 2. Lock applications FOR UPDATE FIRST (deadlock-free global lock hierarchy)
+    const [lockedApp] = await tx
+      .select({
+        id: applications.id,
+        jobId: applications.jobId,
+        organizationId: applications.organizationId,
+        candidateUserId: applications.candidateUserId,
+        lifecycleState: applications.lifecycleState,
+      })
+      .from(applications)
+      .where(eq(applications.id, roundLookup.applicationId))
+      .for("update");
+
+    if (!lockedApp || lockedApp.candidateUserId !== userId) {
+      throw new SchedulingServiceError(
+        "Bạn không có quyền gửi yêu cầu đổi lịch cho vòng phỏng vấn này.",
+        403,
+        "FORBIDDEN"
+      );
+    }
+
+    if (lockedApp.lifecycleState !== "active") {
+      throw new SchedulingServiceError(
+        "Đơn ứng tuyển không còn hoạt động.",
+        409,
+        "APPLICATION_NOT_ACTIVE"
+      );
+    }
+
+    // 3. Lock interview_rounds FOR UPDATE SECOND
     const [lockedRound] = await tx
       .select({
         id: interviewRounds.id,
@@ -2106,31 +2176,45 @@ export async function requestRescheduleInterviewRound(
         createdByUserId: interviewRounds.createdByUserId,
       })
       .from(interviewRounds)
-      .where(eq(interviewRounds.id, input.roundId))
+      .where(
+        and(eq(interviewRounds.id, input.roundId), eq(interviewRounds.applicationId, lockedApp.id))
+      )
       .for("update");
 
     if (!lockedRound) {
       throw new SchedulingServiceError("Không tìm thấy vòng phỏng vấn.", 404, "ROUND_NOT_FOUND");
     }
 
-    const [appMeta] = await tx
+    // Plain non-locking sequential reads (PM-011 compliant)
+    const [jobMeta] = await tx
       .select({
-        id: applications.id,
-        organizationId: applications.organizationId,
-        candidateUserId: applications.candidateUserId,
-        lifecycleState: applications.lifecycleState,
-        jobTitle: jobs.title,
-        orgSlug: organizations.slug,
-        candidateName: users.name,
+        title: jobs.title,
+        status: jobs.status,
+        pausedByEmployer: jobs.pausedByEmployer,
+        deletedAt: jobs.deletedAt,
       })
-      .from(applications)
-      .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .innerJoin(organizations, eq(applications.organizationId, organizations.id))
-      .innerJoin(users, eq(applications.candidateUserId, users.id))
-      .where(eq(applications.id, lockedRound.applicationId))
+      .from(jobs)
+      .where(eq(jobs.id, lockedApp.jobId))
       .limit(1);
 
-    if (!appMeta || appMeta.candidateUserId !== userId) {
+    const [orgMeta] = await tx
+      .select({
+        slug: organizations.slug,
+        verificationStatus: organizations.verificationStatus,
+        bannedAt: organizations.bannedAt,
+        deletedAt: organizations.deletedAt,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, lockedApp.organizationId))
+      .limit(1);
+
+    const [candidateUser] = await tx
+      .select({ name: users.name })
+      .from(users)
+      .where(eq(users.id, lockedApp.candidateUserId))
+      .limit(1);
+
+    if (!jobMeta || !orgMeta || !candidateUser) {
       throw new SchedulingServiceError(
         "Bạn không có quyền gửi yêu cầu đổi lịch cho vòng phỏng vấn này.",
         403,
@@ -2138,13 +2222,32 @@ export async function requestRescheduleInterviewRound(
       );
     }
 
-    if (appMeta.lifecycleState !== "active") {
+    const freeze = getInFlightFreezeStatus({
+      orgVerificationStatus: orgMeta.verificationStatus,
+      orgBannedAt: orgMeta.bannedAt,
+      orgDeletedAt: orgMeta.deletedAt,
+      jobStatus: jobMeta.status,
+      jobPausedByEmployer: jobMeta.pausedByEmployer,
+      jobDeletedAt: jobMeta.deletedAt,
+    });
+    if (freeze.isFrozen) {
       throw new SchedulingServiceError(
-        "Đơn ứng tuyển không còn hoạt động.",
-        409,
-        "APPLICATION_NOT_ACTIVE"
+        freeze.message ??
+          "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể yêu cầu đổi lịch phỏng vấn.",
+        403,
+        "INTERVIEW_FROZEN_BY_MODERATION"
       );
     }
+
+    const appMeta = {
+      id: lockedApp.id,
+      organizationId: lockedApp.organizationId,
+      candidateUserId: lockedApp.candidateUserId,
+      lifecycleState: lockedApp.lifecycleState,
+      jobTitle: jobMeta.title,
+      orgSlug: orgMeta.slug,
+      candidateName: candidateUser.name,
+    };
 
     if (lockedRound.status !== "scheduled") {
       throw new SchedulingServiceError(
@@ -2410,13 +2513,22 @@ async function claimAndSendReminderWindow(
   const dueRounds = await db
     .select({ id: interviewRounds.id })
     .from(interviewRounds)
+    .innerJoin(applications, eq(interviewRounds.applicationId, applications.id))
+    .innerJoin(jobs, eq(applications.jobId, jobs.id))
+    .innerJoin(organizations, eq(applications.organizationId, organizations.id))
     .where(
       and(
         eq(interviewRounds.status, "scheduled"),
         isNotNull(interviewRounds.scheduledStartAt),
         gte(interviewRounds.scheduledStartAt, windowStart),
         lte(interviewRounds.scheduledStartAt, windowEnd),
-        isNull(sentAtCol)
+        isNull(sentAtCol),
+        eq(applications.lifecycleState, "active"),
+        eq(organizations.verificationStatus, "verified"),
+        isNull(organizations.bannedAt),
+        isNull(organizations.deletedAt),
+        isNull(jobs.deletedAt),
+        or(ne(jobs.status, "paused"), eq(jobs.pausedByEmployer, true))
       )
     )
     .orderBy(asc(interviewRounds.scheduledStartAt), asc(interviewRounds.id))
@@ -2462,9 +2574,16 @@ async function claimAndSendReminderWindow(
           .select({
             id: applications.id,
             candidateUserId: applications.candidateUserId,
+            lifecycleState: applications.lifecycleState,
             jobTitle: jobs.title,
+            jobStatus: jobs.status,
+            jobPausedByEmployer: jobs.pausedByEmployer,
+            jobDeletedAt: jobs.deletedAt,
             orgName: organizations.name,
             orgSlug: organizations.slug,
+            orgVerificationStatus: organizations.verificationStatus,
+            orgBannedAt: organizations.bannedAt,
+            orgDeletedAt: organizations.deletedAt,
             candidateName: users.name,
             candidateEmail: users.email,
           })
@@ -2486,7 +2605,24 @@ async function claimAndSendReminderWindow(
           .orderBy(asc(users.name)),
       ]);
 
-      if (!appMeta) {
+      // PM-004 re-verification after atomic claim: rollback claim timestamp if org/job was frozen or app closed
+      const freeze = appMeta
+        ? getInFlightFreezeStatus({
+            orgVerificationStatus: appMeta.orgVerificationStatus,
+            orgBannedAt: appMeta.orgBannedAt,
+            orgDeletedAt: appMeta.orgDeletedAt,
+            jobStatus: appMeta.jobStatus,
+            jobPausedByEmployer: appMeta.jobPausedByEmployer,
+            jobDeletedAt: appMeta.jobDeletedAt,
+          })
+        : null;
+
+      if (!appMeta || appMeta.lifecycleState !== "active" || freeze?.isFrozen) {
+        await db
+          .update(interviewRounds)
+          .set(config.kind === "24h" ? { reminder24hSentAt: null } : { reminder2hSentAt: null })
+          .where(and(eq(interviewRounds.id, claimed.id), eq(sentAtCol, now)));
+        claimedCount -= 1;
         continue;
       }
 

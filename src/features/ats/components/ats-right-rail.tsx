@@ -1339,9 +1339,11 @@ function ChatTab({
         >
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
           <span>
-            {readOnlyReason === "archived_14d"
-              ? t("chat.readOnlyArchivedNotice")
-              : t("chat.readOnlyHiringManagerNotice")}
+            {readOnlyReason === "moderation_frozen"
+              ? t("chat.readOnlyModerationFrozenNotice")
+              : readOnlyReason === "archived_14d"
+                ? t("chat.readOnlyArchivedNotice")
+                : t("chat.readOnlyHiringManagerNotice")}
           </span>
         </div>
       ) : (

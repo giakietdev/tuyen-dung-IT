@@ -29,6 +29,10 @@ import {
   setCandidateAiCvConsent,
 } from "@/features/candidate/privacy/ai-consent";
 import {
+  getInFlightFreezeStatus,
+  type InFlightFreezeStatus,
+} from "@/features/moderation/in-flight-guard";
+import {
   redactCvPii,
   scrubAiOutput,
   stripUntrustedTag,
@@ -227,6 +231,7 @@ interface LoadedCandidateInterviewPrepContext {
     requirementType: JobSkillRequirementType;
   }>;
   rounds: PublicInterviewRoundSummary[];
+  moderationFreeze: InFlightFreezeStatus;
 }
 
 const focusAreaSchema = z.object({
@@ -797,8 +802,14 @@ async function loadCandidateInterviewPrepContext(
       jobWorkingForm: jobs.workingForm,
       jobDescriptionHtml: jobs.descriptionHtml,
       jobContentHash: jobs.contentHash,
+      jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
+      jobDeletedAt: jobs.deletedAt,
       orgName: organizations.name,
       orgModel: organizations.companyModel,
+      orgVerificationStatus: organizations.verificationStatus,
+      orgBannedAt: organizations.bannedAt,
+      orgDeletedAt: organizations.deletedAt,
       candidateName: users.name,
     })
     .from(applications)
@@ -811,6 +822,47 @@ async function loadCandidateInterviewPrepContext(
 
   if (!appRow) {
     return null;
+  }
+
+  const moderationFreeze = getInFlightFreezeStatus({
+    orgVerificationStatus: appRow.orgVerificationStatus,
+    orgBannedAt: appRow.orgBannedAt,
+    orgDeletedAt: appRow.orgDeletedAt,
+    jobStatus: appRow.jobStatus,
+    jobPausedByEmployer: appRow.jobPausedByEmployer,
+    jobDeletedAt: appRow.jobDeletedAt,
+  });
+
+  if (moderationFreeze.isFrozen) {
+    return {
+      application: {
+        id: appRow.id,
+        jobId: appRow.jobId,
+        lifecycleState: appRow.lifecycleState,
+        cvVersionNo: appRow.cvVersionNo,
+        cvExtractedTextSnapshot: appRow.cvExtractedTextSnapshot,
+        cvPurgedAt: appRow.cvPurgedAt,
+      },
+      currentStageType: appRow.currentStageType ?? null,
+      currentStageName: appRow.currentStageName ?? null,
+      job: {
+        id: appRow.jobId,
+        title: appRow.jobTitle,
+        level: appRow.jobLevel,
+        workingForm: appRow.jobWorkingForm,
+        descriptionHtml: appRow.jobDescriptionHtml,
+        contentHash: appRow.jobContentHash,
+      },
+      organization: {
+        name: appRow.orgName,
+        companyModel: appRow.orgModel ?? null,
+      },
+      candidateName: appRow.candidateName,
+      candidateProfile: null,
+      jobSkillsList: [],
+      rounds: [],
+      moderationFreeze,
+    };
   }
 
   // Strictly public/candidate-owned queries only — zero HR internal fields
@@ -884,6 +936,7 @@ async function loadCandidateInterviewPrepContext(
     candidateProfile: profileRows[0] ?? null,
     jobSkillsList: jobSkillsRows,
     rounds: roundRows,
+    moderationFreeze,
   };
 }
 
@@ -946,7 +999,7 @@ export async function getCachedInterviewPrep(
 ): Promise<CandidateInterviewPrepResult | null> {
   const now = options.now ?? new Date();
   const ctx = await loadCandidateInterviewPrepContext(userId, applicationId);
-  if (!ctx) {
+  if (!ctx || ctx.moderationFreeze.isFrozen) {
     return null;
   }
 
@@ -994,6 +1047,15 @@ export async function generateCandidateInterviewPrep(
       "Không tìm thấy hồ sơ ứng tuyển.",
       404,
       "APPLICATION_NOT_FOUND"
+    );
+  }
+
+  if (ctx.moderationFreeze.isFrozen) {
+    throw new InterviewPrepError(
+      ctx.moderationFreeze.message ??
+        "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên tạm thời không thể tạo bộ ôn tập phỏng vấn AI.",
+      403,
+      "INTERVIEW_PREP_FROZEN"
     );
   }
 

@@ -110,6 +110,26 @@ const STATUS_TABS: readonly { key: StatusTabKey; label: string }[] = [
   { key: "closed", label: "Đã đóng / Từ chối" },
 ];
 
+const CLOSED_READ_ONLY_STATUSES = new Set<JobStatus>([
+  "closed_filled",
+  "closed_expired",
+  "closed_manual",
+]);
+
+function computeQuotaProgress(used: number, limit: number): {
+  pct: number;
+  isExceeded: boolean;
+  ariaNow: number;
+  ariaMax: number;
+} {
+  const isExceeded = (limit === 0 && used > 0) || (limit > 0 && used > limit);
+  const pct =
+    limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : used > 0 ? 100 : 0;
+  const ariaMax = Math.max(1, limit);
+  const ariaNow = limit === 0 && used > 0 ? ariaMax : Math.min(used, ariaMax);
+  return { pct, isExceeded, ariaNow, ariaMax };
+}
+
 function matchesTab(status: JobStatus, tab: StatusTabKey): boolean {
   if (tab === "all") {
     return true;
@@ -194,14 +214,11 @@ export function WorkspaceJobsTable({
     });
   }, [jobsList, activeTab, searchQuery]);
 
-  const activePct =
-    quota.activeJobsLimit > 0
-      ? Math.min(100, Math.round((quota.activeJobsUsed / quota.activeJobsLimit) * 100))
-      : 0;
-  const monthlyPct =
-    quota.monthlyPublishesCap > 0
-      ? Math.min(100, Math.round((quota.monthlyPublishesUsed / quota.monthlyPublishesCap) * 100))
-      : 0;
+  const activeProgress = computeQuotaProgress(quota.activeJobsUsed, quota.activeJobsLimit);
+  const monthlyProgress = computeQuotaProgress(
+    quota.monthlyPublishesUsed,
+    quota.monthlyPublishesCap
+  );
 
   const updateJobStatusLocal = (
     jobId: string,
@@ -323,19 +340,28 @@ export function WorkspaceJobsTable({
               <div
                 role="progressbar"
                 aria-label="Hạn mức tin đang mở"
-                aria-valuenow={quota.activeJobsUsed}
+                aria-valuenow={activeProgress.ariaNow}
                 aria-valuemin={0}
-                aria-valuemax={quota.activeJobsLimit}
+                aria-valuemax={activeProgress.ariaMax}
                 className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
               >
                 <div
                   className={cn(
                     "h-full rounded-full transition-colors duration-200",
-                    activePct >= 100 ? "bg-[var(--status-warning)]" : "bg-[var(--accent-primary)]"
+                    activeProgress.isExceeded
+                      ? "bg-[var(--status-danger)]"
+                      : activeProgress.pct >= 100
+                        ? "bg-[var(--status-warning)]"
+                        : "bg-[var(--accent-primary)]"
                   )}
-                  style={{ width: `${activePct}%` }}
+                  style={{ width: `${activeProgress.pct}%` }}
                 />
               </div>
+              {activeProgress.isExceeded ? (
+                <p className="text-xs font-medium text-[var(--status-danger-text)]">
+                  {t("workspace.quotaExceededNotice")}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -351,17 +377,21 @@ export function WorkspaceJobsTable({
               <div
                 role="progressbar"
                 aria-label="Hạn mức lượt đăng 30 ngày"
-                aria-valuenow={quota.monthlyPublishesUsed}
+                aria-valuenow={monthlyProgress.ariaNow}
                 aria-valuemin={0}
-                aria-valuemax={quota.monthlyPublishesCap}
+                aria-valuemax={monthlyProgress.ariaMax}
                 className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
               >
                 <div
                   className={cn(
                     "h-full rounded-full transition-colors duration-200",
-                    monthlyPct >= 100 ? "bg-[var(--status-warning)]" : "bg-[var(--accent-primary)]"
+                    monthlyProgress.isExceeded
+                      ? "bg-[var(--status-danger)]"
+                      : monthlyProgress.pct >= 100
+                        ? "bg-[var(--status-warning)]"
+                        : "bg-[var(--accent-primary)]"
                   )}
-                  style={{ width: `${monthlyPct}%` }}
+                  style={{ width: `${monthlyProgress.pct}%` }}
                 />
               </div>
             </div>
@@ -481,9 +511,12 @@ export function WorkspaceJobsTable({
                   isNegotiable: job.isNegotiable,
                 });
                 const isBusy = pendingJobId === job.id;
+                const isAdminHidden = job.status === "paused" && !job.pausedByEmployer;
+                const isClosedReadOnly = CLOSED_READ_ONLY_STATUSES.has(job.status);
                 const canPublish = job.status === "draft" || job.status === "rejected_moderation";
+                const canResubmitAfterHide = isAdminHidden;
                 const canPause = job.status === "published";
-                const canResume = job.status === "paused";
+                const canResume = job.status === "paused" && job.pausedByEmployer;
                 const canClose =
                   job.status === "published" ||
                   job.status === "paused" ||
@@ -530,6 +563,11 @@ export function WorkspaceJobsTable({
                             {formatCityLabel(job.citySlug)}
                           </span>
                         </div>
+                        {isAdminHidden ? (
+                          <p className="mt-0.5 text-xs font-medium text-[var(--status-warning-text)]">
+                            {t("jobs.adminHiddenNotice")}
+                          </p>
+                        ) : null}
                         {job.moderationReason ? (
                           <p className="mt-0.5 text-xs text-[var(--status-warning-text)]">
                             Ghi chú kiểm duyệt: {job.moderationReason}
@@ -542,8 +580,8 @@ export function WorkspaceJobsTable({
                       <span className="text-xs font-medium text-[var(--text-muted)] md:hidden">
                         Trạng thái
                       </span>
-                      <Badge variant={STATUS_BADGE_VARIANT[job.status]}>
-                        {t(STATUS_LABEL_KEYS[job.status])}
+                      <Badge variant={isAdminHidden ? "warning" : STATUS_BADGE_VARIANT[job.status]}>
+                        {isAdminHidden ? t("jobs.adminHiddenBadge") : t(STATUS_LABEL_KEYS[job.status])}
                       </Badge>
                     </td>
 
@@ -585,13 +623,15 @@ export function WorkspaceJobsTable({
                     {canWrite ? (
                       <td className="mt-3 block border-t border-[var(--border-default)] pt-3 md:mt-0 md:table-cell md:border-0 md:px-4 md:py-3.5 md:align-top md:text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <Link
-                            href={`/workspace/${orgSlug}/jobs/${job.id}/edit`}
-                            className={buttonVariants({ variant: "outline", size: "sm" })}
-                          >
-                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Sửa</span>
-                          </Link>
+                          {!isClosedReadOnly ? (
+                            <Link
+                              href={`/workspace/${orgSlug}/jobs/${job.id}/edit`}
+                              className={buttonVariants({ variant: "outline", size: "sm" })}
+                            >
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>Sửa</span>
+                            </Link>
+                          ) : null}
 
                           {canPublish ? (
                             <Button
@@ -601,6 +641,17 @@ export function WorkspaceJobsTable({
                             >
                               <Send className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                               <span>{t("jobs.publishJob")}</span>
+                            </Button>
+                          ) : null}
+
+                          {canResubmitAfterHide ? (
+                            <Button
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handlePublish(job)}
+                            >
+                              <Send className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>{t("jobs.resubmitJob")}</span>
                             </Button>
                           ) : null}
 

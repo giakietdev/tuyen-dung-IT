@@ -24,6 +24,7 @@ import {
   type SendApplicationMessageResult,
 } from "@/features/ats/messages/schemas";
 import { ForbiddenError, type OrgAccessContext } from "@/features/auth/guards";
+import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { broadcastRealtimeEvent } from "@/lib/realtime";
 
@@ -68,7 +69,13 @@ export async function sendCandidateApplicationMessage(
       organizationId: applications.organizationId,
       closedAt: applications.closedAt,
       jobTitle: jobs.title,
+      jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
+      jobDeletedAt: jobs.deletedAt,
       orgSlug: organizations.slug,
+      orgVerificationStatus: organizations.verificationStatus,
+      orgBannedAt: organizations.bannedAt,
+      orgDeletedAt: organizations.deletedAt,
       candidateName: users.name,
     })
     .from(applications)
@@ -88,6 +95,24 @@ export async function sendCandidateApplicationMessage(
       "Không tìm thấy đơn ứng tuyển.",
       404,
       "APPLICATION_NOT_FOUND"
+    );
+  }
+
+  const precheckFreeze = getInFlightFreezeStatus({
+    orgVerificationStatus: app.orgVerificationStatus,
+    orgBannedAt: app.orgBannedAt,
+    orgDeletedAt: app.orgDeletedAt,
+    jobStatus: app.jobStatus,
+    jobPausedByEmployer: app.jobPausedByEmployer,
+    jobDeletedAt: app.jobDeletedAt,
+  });
+  if (precheckFreeze.isFrozen) {
+    throw new AtsMessageServiceError(
+      precheckFreeze.message ??
+        "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể gửi tin nhắn.",
+      403,
+      "CHAT_FROZEN_BY_MODERATION",
+      { reasonCode: precheckFreeze.reasonCode }
     );
   }
 
@@ -116,6 +141,34 @@ export async function sendCandidateApplicationMessage(
   }
 
   const messageDto = await db.transaction(async (tx) => {
+    // Re-check moderation Soft Freeze inside TX before insert & post-commit Realtime broadcast
+    const [txModerationState] = await tx
+      .select({
+        orgVerificationStatus: organizations.verificationStatus,
+        orgBannedAt: organizations.bannedAt,
+        orgDeletedAt: organizations.deletedAt,
+        jobStatus: jobs.status,
+        jobPausedByEmployer: jobs.pausedByEmployer,
+        jobDeletedAt: jobs.deletedAt,
+      })
+      .from(jobs)
+      .innerJoin(organizations, eq(jobs.organizationId, organizations.id))
+      .where(and(eq(jobs.id, app.jobId), eq(organizations.id, app.organizationId)))
+      .limit(1);
+
+    if (txModerationState) {
+      const txFreeze = getInFlightFreezeStatus(txModerationState);
+      if (txFreeze.isFrozen) {
+        throw new AtsMessageServiceError(
+          txFreeze.message ??
+            "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể gửi tin nhắn.",
+          403,
+          "CHAT_FROZEN_BY_MODERATION",
+          { reasonCode: txFreeze.reasonCode }
+        );
+      }
+    }
+
     const [inserted] = await tx
       .insert(applicationMessages)
       .values({

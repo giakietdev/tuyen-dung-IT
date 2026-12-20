@@ -15,6 +15,7 @@ export type AtsChatEmployerSendRole = (typeof ATS_CHAT_EMPLOYER_SEND_ROLES)[numb
 export const CHAT_READ_ONLY_REASONS = [
   "archived_14d",
   "hiring_manager_readonly",
+  "moderation_frozen",
 ] as const;
 export type ChatReadOnlyReason = (typeof CHAT_READ_ONLY_REASONS)[number];
 

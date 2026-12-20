@@ -12,6 +12,8 @@ import {
   jobs,
   organizations,
   users,
+  type JobStatus,
+  type OrgVerificationStatus,
 } from "@/db/schema";
 import type { JobAccessContext, OrgAccessContext } from "@/features/auth/guards";
 import {
@@ -483,7 +485,13 @@ export interface InterviewRoundIcsRecord {
   organizationId: string;
   orgSlug: string;
   orgName: string;
+  orgVerificationStatus: OrgVerificationStatus;
+  orgBannedAt: Date | null;
+  orgDeletedAt: Date | null;
   jobTitle: string;
+  jobStatus: JobStatus;
+  jobPausedByEmployer: boolean;
+  jobDeletedAt: Date | null;
   candidateUserId: string;
   candidateName: string;
   candidateEmail: string;
@@ -519,7 +527,13 @@ export async function getInterviewRoundIcsRecord(
       organizationId: applications.organizationId,
       orgSlug: organizations.slug,
       orgName: organizations.name,
+      orgVerificationStatus: organizations.verificationStatus,
+      orgBannedAt: organizations.bannedAt,
+      orgDeletedAt: organizations.deletedAt,
       jobTitle: jobs.title,
+      jobStatus: jobs.status,
+      jobPausedByEmployer: jobs.pausedByEmployer,
+      jobDeletedAt: jobs.deletedAt,
       candidateUserId: applications.candidateUserId,
       candidateName: users.name,
       candidateEmail: users.email,
