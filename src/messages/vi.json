@@ -265,7 +265,7 @@
     "verifyDomain": "Xác minh tên miền",
     "verifiedDomainsList": "Tên miền đã xác minh",
     "noVerifiedDomains": "Chưa có tên miền doanh nghiệp nào được xác minh.",
-    "freeWebmailBlocked": "Không chấp nhận dịch vụ email miễn phí. Vui lòng sử dụng email tên miền riêng của công ty.",
+    "freeWebmailBlocked": "Không chấp nhận dịch vụ email miễn phí hoặc email tạm thời (dùng 1 lần). Vui lòng sử dụng email tên miền riêng của công ty.",
     "domainAlreadyClaimed": "Tên miền này đã được xác minh bởi một workspace khác. Vui lòng liên hệ Company Admin của tổ chức hiện hữu để được mời vào nhóm.",
     "taxCodeOptionalLabel": "Mã số thuế (không bắt buộc)",
     "verifiedTrustNote": "Công ty đã xác thực và có tên miền doanh nghiệp sẽ được xuất bản tin trực tiếp nếu vượt qua bộ kiểm tra an toàn."
@@ -926,6 +926,29 @@
     "forensicsIpHashLabel": "IP Hash",
     "forensicsUserAgentLabel": "Trình duyệt / Thiết bị (User-Agent)",
     "forensicsEmpty": "Không ghi nhận"
+  },
+  "adminAi": {
+    "presetsLabel": "Mẫu lý do nhanh (0 token)",
+    "draftReasonAction": "AI soạn lý do chuẩn mực",
+    "draftingReason": "Đang soạn lý do...",
+    "insertReasonAction": "Chèn vào ô lý do",
+    "draftPreviewTitle": "Bản nháp lý do gợi ý (Kiểm duyệt trước khi gửi)",
+    "sourceGemini": "Phân tích AI",
+    "sourceCache": "Bộ nhớ đệm",
+    "sourceFallback": "Bản mẫu tất định",
+    "promptInjectionWarning": "Phát hiện dấu hiệu thao túng AI (Prompt Injection)",
+    "reportTriageAction": "Phân tích AI đối chiếu",
+    "reportTriageRunning": "Đang đối chiếu AI...",
+    "insertResolutionNoteAction": "Chèn ghi chú xử lý",
+    "bulkCloseReportsAction": "Đóng tất cả ({count}) báo cáo cùng mục tiêu",
+    "orgKybAction": "Phân tích KYB AI",
+    "orgKybRunning": "Đang phân tích KYB...",
+    "jdQualityReferenceLabel": "Chất lượng JD (tham khảo)",
+    "rescanJobAiAction": "Quét lại AI an toàn",
+    "rescanJobAiRunning": "Đang quét lại AI...",
+    "rescanReviewAiAction": "Quét lại AI văn bản",
+    "rescanReviewAiRunning": "Đang quét lại AI...",
+    "rateLimitedError": "Bạn đã vượt hạn mức trợ lý AI quản trị (40 lượt/giờ). Vui lòng thử lại sau."
   },
   "privacyOps": {
     "sectionTitle": "Quyền dữ liệu cá nhân (Luật 91/2025/QH15)",

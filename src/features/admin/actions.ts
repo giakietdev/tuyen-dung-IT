@@ -59,6 +59,7 @@ function revalidateAdminAndDiscoveryPaths(options?: {
   safeRevalidatePath("/admin");
   safeRevalidatePath("/admin/organizations");
   safeRevalidatePath("/admin/jobs");
+  safeRevalidatePath("/admin/reports");
   safeRevalidatePath("/admin/audit-logs");
   safeRevalidatePath("/workspace");
   safeRevalidatePath("/");

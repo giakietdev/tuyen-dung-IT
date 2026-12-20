@@ -8,10 +8,12 @@ import {
   members,
   notifications,
   organizations,
+  reportsFeedbacks,
   users,
   type JobStatus,
   type OrgRole,
   type OrgVerificationStatus,
+  type ReportFeedbackType,
 } from "@/db/schema";
 import type { AdminAuditContext } from "@/features/admin/ops-service";
 import {
@@ -62,6 +64,97 @@ const ALL_ORG_MEMBER_ROLES: readonly OrgRole[] = [
   "recruiter",
   "hiring_manager",
 ];
+
+/**
+ * Q2 = A Auto-Close Scope: ONLY auto-resolve open/in_review scam/spam reports
+ * when a job is rejected/hidden or an organization is suspended.
+ * NEVER auto-close `bug_report`, `feature_feedback`, `wrong_company_location`,
+ * `review_violation`, or `abuse_message`.
+ */
+const AUTO_CLOSE_JOB_ORG_REPORT_TYPES: readonly ReportFeedbackType[] = [
+  "scam_job",
+  "spam_company",
+];
+
+async function autoResolveOpenJobReports(params: {
+  tx: ModerationTx;
+  jobId: string;
+  actorUserId: string;
+  actionVerb: string;
+  reason: string;
+  now: Date;
+}): Promise<string[]> {
+  const resolved = await params.tx
+    .update(reportsFeedbacks)
+    .set({
+      status: "resolved",
+      resolvedByUserId: params.actorUserId,
+      resolvedAt: params.now,
+      resolutionNotePlain: `Tự động đóng khi quản trị viên ${params.actionVerb} tin tuyển dụng: ${params.reason}`,
+    })
+    .where(
+      and(
+        eq(reportsFeedbacks.targetType, "job"),
+        eq(reportsFeedbacks.targetId, params.jobId),
+        inArray(reportsFeedbacks.status, ["open", "in_review"]),
+        inArray(reportsFeedbacks.type, [...AUTO_CLOSE_JOB_ORG_REPORT_TYPES])
+      )
+    )
+    .returning({ id: reportsFeedbacks.id });
+
+  return resolved.map((row) => row.id);
+}
+
+async function autoResolveOpenOrgAndJobReports(params: {
+  tx: ModerationTx;
+  organizationId: string;
+  actorUserId: string;
+  reason: string;
+  now: Date;
+}): Promise<string[]> {
+  // Strictly sequential on `tx` (PM-011)
+  const orgJobRows = await params.tx
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(eq(jobs.organizationId, params.organizationId));
+  const orgJobIds = orgJobRows.map((row) => row.id);
+
+  const targetPredicate =
+    orgJobIds.length > 0
+      ? or(
+          and(
+            eq(reportsFeedbacks.targetType, "organization"),
+            eq(reportsFeedbacks.targetId, params.organizationId)
+          ),
+          and(
+            eq(reportsFeedbacks.targetType, "job"),
+            inArray(reportsFeedbacks.targetId, orgJobIds)
+          )
+        )
+      : and(
+          eq(reportsFeedbacks.targetType, "organization"),
+          eq(reportsFeedbacks.targetId, params.organizationId)
+        );
+
+  const resolved = await params.tx
+    .update(reportsFeedbacks)
+    .set({
+      status: "resolved",
+      resolvedByUserId: params.actorUserId,
+      resolvedAt: params.now,
+      resolutionNotePlain: `Tự động đóng khi quản trị viên tạm khóa doanh nghiệp: ${params.reason}`,
+    })
+    .where(
+      and(
+        targetPredicate,
+        inArray(reportsFeedbacks.status, ["open", "in_review"]),
+        inArray(reportsFeedbacks.type, [...AUTO_CLOSE_JOB_ORG_REPORT_TYPES])
+      )
+    )
+    .returning({ id: reportsFeedbacks.id });
+
+  return resolved.map((row) => row.id);
+}
 
 /**
  * Inserts plain-text in-app notifications and collects active member emails inside `tx`.
@@ -775,6 +868,14 @@ export async function suspendOrganization(
     const pausedJobIds = await pausePublishedOrgJobs(tx, org.id, params.reason, now);
     await refreshSkillJobCountsForJobs(tx, pausedJobIds, now);
 
+    const autoResolvedReportIds = await autoResolveOpenOrgAndJobReports({
+      tx,
+      organizationId: org.id,
+      actorUserId: params.actorUserId,
+      reason: params.reason,
+      now,
+    });
+
     await tx.insert(auditLogs).values({
       actorUserId: params.actorUserId,
       organizationId: org.id,
@@ -787,6 +888,7 @@ export async function suspendOrganization(
         previousStatus: org.verificationStatus,
         reason: params.reason,
         pausedJobIds,
+        autoResolvedReportIds,
       },
     });
 
@@ -1297,6 +1399,15 @@ export async function rejectJobModeration(
       })
       .where(eq(jobs.id, row.id));
 
+    const autoResolvedReportIds = await autoResolveOpenJobReports({
+      tx,
+      jobId: row.id,
+      actorUserId: params.actorUserId,
+      actionVerb: "từ chối",
+      reason: params.reason,
+      now,
+    });
+
     await tx.insert(auditLogs).values({
       actorUserId: params.actorUserId,
       organizationId: row.organizationId,
@@ -1308,6 +1419,7 @@ export async function rejectJobModeration(
       metadataJson: {
         previousStatus: row.status,
         reason: params.reason,
+        autoResolvedReportIds,
       },
     });
 
@@ -1452,6 +1564,15 @@ export async function adminHideJob(
 
     await refreshSkillJobCountsForJobs(tx, [row.id], now);
 
+    const autoResolvedReportIds = await autoResolveOpenJobReports({
+      tx,
+      jobId: row.id,
+      actorUserId: params.actorUserId,
+      actionVerb: "tạm ẩn",
+      reason: params.reason,
+      now,
+    });
+
     await tx.insert(auditLogs).values({
       actorUserId: params.actorUserId,
       organizationId: row.organizationId,
@@ -1463,6 +1584,7 @@ export async function adminHideJob(
       metadataJson: {
         previousStatus: row.status,
         reason: params.reason,
+        autoResolvedReportIds,
       },
     });
 
