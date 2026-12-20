@@ -5,12 +5,18 @@ import { headers } from "next/headers";
 import type { AdminOpsResult } from "@/features/admin/ops-service";
 import {
   moderateReview,
+  rescanReviewAiSchema,
+  rescanReviewWithAdminAi,
   type ModerateReviewInput,
   type ModerateReviewSuccessData,
+  type RescanReviewAiInput,
+  type RescanReviewAiSuccessData,
 } from "@/features/admin/reviews-service";
 import { AuthGuardError, requirePlatformAdmin } from "@/features/auth/guards";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
+import { t } from "@/lib/i18n";
 import { logger } from "@/lib/logger";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 async function resolveRequestHeaders(): Promise<Headers | undefined> {
   try {
@@ -82,5 +88,51 @@ export async function moderateReviewAction(
     return result;
   } catch (error) {
     return handleReviewActionError(error, "moderateReviewAction");
+  }
+}
+
+export async function rescanReviewAiAction(
+  input: RescanReviewAiInput
+): Promise<AdminOpsResult<RescanReviewAiSuccessData>> {
+  try {
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+
+    const parsed = rescanReviewAiSchema.safeParse({ reviewId: input?.reviewId });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        statusCode: 400,
+        error: parsed.error.issues[0]?.message ?? "ID đánh giá không hợp lệ.",
+      };
+    }
+
+    const rateLimit = await checkRateLimit("ai_admin_assist", `admin:${session.user.id}`);
+    if (!rateLimit.allowed) {
+      return {
+        ok: false,
+        code: "RATE_LIMITED",
+        statusCode: 429,
+        error: t("adminAi.rateLimitedError"),
+      };
+    }
+
+    const meta = extractRequestConsentMeta(reqHeaders);
+    const result = await rescanReviewWithAdminAi({
+      reviewId: parsed.data.reviewId,
+      actorUserId: session.user.id,
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
+
+    if (result.ok) {
+      safeRevalidatePath("/admin/reviews");
+      safeRevalidatePath("/admin/audit-logs");
+    }
+
+    return result;
+  } catch (error) {
+    return handleReviewActionError(error, "rescanReviewAiAction");
   }
 }
