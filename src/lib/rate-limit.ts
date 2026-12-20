@@ -34,7 +34,9 @@ export type RateLimitBucket =
   | "review_edit"
   | "review_vote"
   | "review_reply"
-  | "review_report";
+  | "review_report"
+  | "ai_admin_assist"
+  | "job_report";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -76,6 +78,8 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   review_vote: { limit: 30, windowMs: 3_600_000, upstashWindow: "3600 s" },
   review_reply: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
   review_report: { limit: 10, windowMs: 86_400_000, upstashWindow: "86400 s" },
+  ai_admin_assist: { limit: 40, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  job_report: { limit: 5, windowMs: 3_600_000, upstashWindow: "3600 s" },
 };
 
 const inMemoryWindows = new Map<string, number[]>();
