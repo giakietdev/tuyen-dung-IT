@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`bda53be` — v2.8.2 Admin Full Audit Remediation Option A-A-A) · **Production Live:** `main` (`fa3ed61`, **v2.8 + Auto-Load Google Maps LIVE**, deploy `dpl_AR4FZm4ZDoE3DasiHEQVkXHQgQcb`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.8.2 — Admin Full Audit Remediation đã hoàn tất & PASS 100% Release Gate trên `v2` (chờ duyệt merge/deploy Production)**
+- **Nhánh đang phát triển:** `v2` (`8e8f5ee` — v2.8.2 Admin Full Audit Remediation Option A-A-A + Soft Freeze Chat Polish) · **Production Live:** `main` (`8fed6e2`, **v2.8.2 Admin Full Audit Remediation LIVE**, deploy `dpl_CKhCQNPK5zWXuMT38xKmgSAHCQ6g`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Phase 1 Free Beta v2.8.2 — Admin Full Audit Remediation LIVE tại `https://vnitjobs.me`**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -305,9 +305,9 @@ Triển khai toàn diện tính năng **Bản đồ công ty zero-billing** và 
 
 ---
 
-## v2.8.2 Admin Full Audit Remediation (`v2`, Option `A · A · A` — `0` DB Migration) — `DONE (RELEASE GATE PASS)`
+## v2.8.2 Admin Full Audit Remediation (`v2` → `main` LIVE, Option `A · A · A` — `0` DB Migration) — `DONE (LIVE)`
 
-Xử lý dứt điểm toàn bộ **`2 P0 · 6 P1 · 5 P2 · 1 P3`** từ phiên Audit Toàn diện Luồng Quản trị (`/admin/*`, 3 phân luồng + Ma trận Tác động Chéo 15 hành động) qua `/swarm` 3 giai đoạn (`14` atomic commits `4d849eb..bda53be` trên `v2`, `0` xung đột merge):
+Xử lý dứt điểm toàn bộ **`2 P0 · 6 P1 · 5 P2 · 1 P3`** từ phiên Audit Toàn diện Luồng Quản trị (`/admin/*`, 3 phân luồng + Ma trận Tác động Chéo 15 hành động) qua `/swarm` 3 giai đoạn + polish trạng thái `moderation_frozen` cho cả 2 khung chat read-only (`16` atomic commits `4d849eb..8e8f5ee` trên `v2`, `0` xung đột merge):
 
 - **`2 P0`:**
   - `P0-01`: `getPublicJobBySlug` loại trừ tin bị Admin tạm ẩn (`status = 'paused' AND paused_by_employer = false`), đóng đồng loạt `/jobs/[slug]` (`404`), AI Copilot `get_job_details`, và MCP `get_job_details`.
@@ -321,10 +321,13 @@ Xử lý dứt điểm toàn bộ **`2 P0 · 6 P1 · 5 P2 · 1 P3`** từ phiên
   - `P1-06` & `P2-06a`: Chặn `updateWorkspaceJob` trên tin `closed_*`; cho HR sửa và bấm `"Gửi kiểm duyệt lại"` (`pending_moderation`) đối với tin bị Admin ẩn; `adminRestoreJob` & `reactivateEligibleOrgJobs` quét lại scam khi `contentHash` thay đổi; ẩn nút `"Mở lại tin"` trên tin bị Admin ẩn.
 - **`5 P2` & `1 P3`:** `React.cache` cho `getAdminModerationSummary`, bắt PG `23505` trong skill ops, phân trang & tìm kiếm server-side cho `/admin/organizations`, `/admin/jobs` (`DISTINCT ON (job_id)`), `/admin/skills`, hiển thị `ipHash`/`userAgent` forensics + 4 action tiếng Việt (`job.publish`...) + lọc tiếng Việt + `+07:00` trên `/admin/audit-logs`, đồng bộ `skills.jobs_count_cached` & `revalidatePath`, tự đóng report `review_violation` khi `reject`/`hide` review + không lộ `moderationNotePlain` khi `approve`/`restore`, sửa quota bar `limit = 0`, chuẩn hóa `base32:` cho `SEED_ADMIN_TOTP_SECRET`, và dọn sạch 5 điểm UI/copy `P3-01`.
 
-### Bằng Chứng Nghiệm Thu Full Release Gate v2.8.2 (`v2 @ bda53be`)
+### Bằng Chứng Nghiệm Thu Full Release Gate & Production LIVE v2.8.2 (`v2 @ 8e8f5ee` → `main @ 8fed6e2`)
 - `pnpm lint:ci`: **PASS** (`0` errors, `0` warnings)
 - `pnpm typecheck`: **PASS** (`0` errors)
 - `pnpm db:seed`: **PASS** (idempotent với `base32:` TOTP secret)
-- `pnpm test:ci`: **PASS** (**63/63 test files · 484/484 tests**, `0` failed, `0` flakes — gồm `11` unit + `9` PostgreSQL integration tests mới cho `v2.8.2`)
-- `pnpm build`: **PASS** (`5.0s`, `12/12` static pages, `0` errors)
+- `pnpm test:ci`: **PASS** (**63/63 test files · 485/485 tests**, `0` failed, `0` flakes — gồm `12` unit + `9` PostgreSQL integration tests mới cho `v2.8.2`, gồm test `readOnlyReason: "moderation_frozen"`)
+- `pnpm build`: **PASS** (`2.3s` compile, `12/12` static pages, `0` errors)
 - Live Playwright Local (`http://localhost:3000`): Đăng nhập Admin 2FA thật bằng RFC 6238 `OTPAuth.Secret.fromBase32(SEED_ADMIN_TOTP_SECRET)` PASS; `7/7` trang Admin × `3` viewport (`1440×900`, `1280×720`, `390×844`) đạt `0` console/page/network errors & `0` overflow; xác minh sống `P0-01` (`404`), `P1-03` (Soft Freeze banner + HR `banReason`), `P1-05` (`308` `/viec-lam-it/golang` → `/viec-lam-it/go`), `P1-06` (`Gửi kiểm duyệt lại`), `P2-04` (`0` badge `job publish` + forensics `IP Hash`/`User-Agent`).
+- **Production Cutover LIVE (`main @ 8fed6e2`, `dpl_CKhCQNPK5zWXuMT38xKmgSAHCQ6g`, `READY`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**9/9 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` `200`, `/search?skill=golang` `200`, `/viec-lam-it/golang` **`308`** → `/viec-lam-it/go`, `/companies` `200`, `/companies/vng-corporation` `200`, `/contact` `200`, `/admin` `307` → `/auth/sign-in?next=%2Fadmin` + `X-Robots-Tag: noindex, nofollow`, `POST /api/ai/copilot` (`"Tìm việc Golang ở TP.HCM"`) `200` (`ok: true`, trả đúng job Go của MoMo qua alias search).
+  - Vercel Runtime Logs (`error`/`fatal` trên `dpl_CKhCQNPK5zWXuMT38xKmgSAHCQ6g`): **`0` lỗi**.
