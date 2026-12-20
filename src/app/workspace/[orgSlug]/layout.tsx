@@ -9,12 +9,13 @@ import { WorkspaceShell } from "@/components/layouts/workspace-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
 import { members, organizations } from "@/db/schema";
-import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/auth/guards";
+import { ForbiddenError, requireOrgMember, requireSession, UnauthorizedError } from "@/features/auth/guards";
 import {
   isHrOfficeTrackedRole,
   recordWorkspaceHrIpHash,
 } from "@/features/reviews/office-ip-guard";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
+import { t } from "@/lib/i18n";
 import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const metadata: Metadata = {
@@ -41,6 +42,86 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
       redirect(`/auth/sign-in?next=${encodeURIComponent(`/workspace/${orgSlug}`)}`);
     }
     if (error instanceof ForbiddenError) {
+      let suspendedOrgInfo: {
+        organizationName: string;
+        banReason: string | null;
+      } | null = null;
+
+      try {
+        const session = await requireSession();
+        const [membership] = await db
+          .select({
+            organizationName: organizations.name,
+            bannedAt: organizations.bannedAt,
+            banReason: organizations.banReason,
+          })
+          .from(organizations)
+          .innerJoin(members, eq(members.organizationId, organizations.id))
+          .where(
+            and(
+              eq(organizations.slug, orgSlug),
+              isNull(organizations.deletedAt),
+              eq(members.userId, session.user.id)
+            )
+          )
+          .limit(1);
+
+        if (membership && membership.bannedAt !== null) {
+          suspendedOrgInfo = {
+            organizationName: membership.organizationName,
+            banReason: membership.banReason,
+          };
+        }
+      } catch {
+        // Non-authenticated, banned user, or non-member -> fall back to generic 403 without leaking org data.
+      }
+
+      if (suspendedOrgInfo) {
+        return (
+          <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-4 px-4 text-center">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] text-[var(--status-danger)]">
+              <ShieldAlert className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="text-xl font-bold text-[var(--text-primary)]">
+                {t("workspace.suspendedBannerTitle")}
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Workspace{" "}
+                <span className="font-semibold text-[var(--text-primary)]">
+                  {suspendedOrgInfo.organizationName}
+                </span>{" "}
+                tạm thời ngừng truy cập trong thời gian tạm khóa.
+              </p>
+            </div>
+            <div
+              role="alert"
+              className="w-full rounded-xl border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-4 text-left text-sm text-[var(--status-danger-text)]"
+            >
+              <p className="font-semibold">{t("workspace.suspendedReasonLabel")}</p>
+              <p className="mt-1 whitespace-pre-wrap leading-relaxed">
+                {suspendedOrgInfo.banReason?.trim() || t("workspace.suspendedDefaultReason")}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href="/contact"
+                className={buttonVariants({ variant: "default", size: "sm" })}
+              >
+                <span>{t("workspace.suspendedContactSupport")}</span>
+              </Link>
+              <Link
+                href="/workspace"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Quay lại danh sách Workspace</span>
+              </Link>
+            </div>
+          </main>
+        );
+      }
+
       return (
         <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-4 px-4 text-center">
           <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] text-[var(--status-danger)]">

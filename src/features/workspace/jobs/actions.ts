@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { AuthGuardError, requireOrgMember } from "@/features/auth/guards";
 import type {
   CreateWorkspaceJobInput,
@@ -19,6 +20,7 @@ import {
   type MutatedJobSummary,
   type PublishWorkspaceJobResult,
 } from "@/features/workspace/jobs/service";
+import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
 
 export type JobActionErrorResult = {
@@ -43,6 +45,14 @@ export type PublishWorkspaceJobActionResult =
 export type JobTransitionActionResult =
   | { ok: true; result: JobStatusTransitionResult }
   | JobActionErrorResult;
+
+async function resolveRequestHeaders(): Promise<Headers | undefined> {
+  try {
+    return await headers();
+  } catch {
+    return undefined;
+  }
+}
 
 function handleJobActionError(error: unknown, actionName: string): JobActionErrorResult {
   if (error instanceof AuthGuardError) {
@@ -70,12 +80,20 @@ function handleJobActionError(error: unknown, actionName: string): JobActionErro
   };
 }
 
+function safeRevalidatePath(path: string): void {
+  try {
+    revalidatePath(path);
+  } catch {
+    // No-op outside Next.js request context (e.g. integration tests)
+  }
+}
+
 function revalidateWorkspaceJobPaths(orgSlug: string, jobSlug?: string): void {
-  revalidatePath(`/workspace/${orgSlug}/jobs`);
-  revalidatePath("/");
-  revalidatePath("/search");
+  safeRevalidatePath(`/workspace/${orgSlug}/jobs`);
+  safeRevalidatePath("/");
+  safeRevalidatePath("/search");
   if (jobSlug) {
-    revalidatePath(`/jobs/${jobSlug}`);
+    safeRevalidatePath(`/jobs/${jobSlug}`);
   }
 }
 
@@ -84,8 +102,13 @@ export async function createWorkspaceJobAction(
   input: CreateWorkspaceJobInput
 ): Promise<CreateWorkspaceJobActionResult> {
   try {
-    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES);
-    const job = await createWorkspaceJob(ctx, input);
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES, { headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
+    const job = await createWorkspaceJob(ctx, input, {
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
     revalidateWorkspaceJobPaths(orgSlug, job.slug);
     return { ok: true, job };
   } catch (error) {
@@ -99,10 +122,15 @@ export async function updateWorkspaceJobAction(
   input: UpdateWorkspaceJobInput
 ): Promise<UpdateWorkspaceJobActionResult> {
   try {
-    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES);
-    const job = await updateWorkspaceJob(ctx, jobId, input);
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES, { headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
+    const job = await updateWorkspaceJob(ctx, jobId, input, {
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
     revalidateWorkspaceJobPaths(orgSlug, job.slug);
-    revalidatePath(`/workspace/${orgSlug}/jobs/${jobId}/edit`);
+    safeRevalidatePath(`/workspace/${orgSlug}/jobs/${jobId}/edit`);
     return { ok: true, job };
   } catch (error) {
     return handleJobActionError(error, "updateWorkspaceJobAction");
@@ -114,10 +142,15 @@ export async function publishWorkspaceJobAction(
   jobId: string
 ): Promise<PublishWorkspaceJobActionResult> {
   try {
-    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES);
-    const result = await publishWorkspaceJob(ctx, jobId);
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES, { headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
+    const result = await publishWorkspaceJob(ctx, jobId, {
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
     revalidateWorkspaceJobPaths(orgSlug, result.slug);
-    revalidatePath("/admin/jobs");
+    safeRevalidatePath("/admin/jobs");
     return { ok: true, result };
   } catch (error) {
     return handleJobActionError(error, "publishWorkspaceJobAction");
@@ -129,8 +162,13 @@ export async function pauseWorkspaceJobAction(
   jobId: string
 ): Promise<JobTransitionActionResult> {
   try {
-    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES);
-    const result = await pauseWorkspaceJob(ctx, jobId);
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES, { headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
+    const result = await pauseWorkspaceJob(ctx, jobId, {
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
     revalidateWorkspaceJobPaths(orgSlug);
     return { ok: true, result };
   } catch (error) {
@@ -143,8 +181,13 @@ export async function resumeWorkspaceJobAction(
   jobId: string
 ): Promise<JobTransitionActionResult> {
   try {
-    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES);
-    const result = await resumeWorkspaceJob(ctx, jobId);
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES, { headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
+    const result = await resumeWorkspaceJob(ctx, jobId, {
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
     revalidateWorkspaceJobPaths(orgSlug);
     return { ok: true, result };
   } catch (error) {
@@ -157,8 +200,13 @@ export async function closeWorkspaceJobAction(
   jobId: string
 ): Promise<JobTransitionActionResult> {
   try {
-    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES);
-    const result = await closeWorkspaceJob(ctx, jobId);
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(orgSlug, JOB_WRITE_ROLES, { headers: reqHeaders });
+    const meta = extractRequestConsentMeta(reqHeaders);
+    const result = await closeWorkspaceJob(ctx, jobId, {
+      ipHash: meta.ipHash,
+      userAgent: meta.userAgent,
+    });
     revalidateWorkspaceJobPaths(orgSlug);
     return { ok: true, result };
   } catch (error) {
