@@ -40,6 +40,7 @@ export type CopilotIntentHint =
   | "company_trust"
   | "career_cv"
   | "platform_help"
+  | "greeting_help"
   | "blocked";
 
 export interface CopilotDomainClassification {
@@ -103,6 +104,17 @@ const EXPLICIT_JOB_SEARCH_VERB_PATTERN =
 
 const EXPLICIT_SALARY_CALC_PATTERN =
   /\b(tinh\s*luong|doi\s*luong|quy\s*doi\s*luong|chuyen\s*luong|gross|net|thue\s*tncn|bhxh|bhyt|bhtn|bao\s*hiem|thuc\s*nhan|giam\s*tru\s*gia\s*canh|nguoi\s*phu\s*thuoc|luong\s*toi\s*thieu|luong\s*co\s*so|tax\s*2026|15[.,]5\s*tr|50[.,]6\s*tr|46[.,]8\s*tr)\b/i;
+
+const GREETING_AND_CAPABILITY_MAX_CHARS = 120;
+
+const GREETING_AND_CAPABILITY_PATTERNS: readonly RegExp[] = [
+  // Pure greetings only (anchored so casual off-topic like "xin chào bạn ăn cơm chưa" stays blocked)
+  /^(?:xin\s*chao|chao(?:\s*(?:ban|ad|admin|bot|tro\s*ly|ai|moi\s*nguoi))?|hi|hello|hey|alo|good\s*(?:morning|afternoon|evening))[\s,!?.]*$/i,
+  // Assistant capability / identity / usage inquiries (runs only AFTER security + off-topic + IT intent checks)
+  /\b(?:ban|bot|tro\s*ly|ai|he\s*thong|web(?:\s*nay)?|trang\s*nay)\s*(?:co\s*the\s*)?(?:giup|ho\s*tro|lam\s*duoc|lam\s*gi|tra\s*loi\s*duoc)\b.{0,40}\b(?:gi|nhung\s*gi|duoc\s*gi|the\s*nao|sao|khong)\b/i,
+  /\b(?:co\s*the\s*giup\s*(?:toi|minh|em|ban)?\s*(?:nhung\s*)?gi|giup\s*(?:toi|minh|em)\s*(?:duoc\s*)?(?:nhung\s*)?gi|ban\s*la\s*ai|gioi\s*thieu\s*ve\s*(?:ban|tro\s*ly)|huong\s*dan\s*(?:su\s*dung|dung)|cach\s*(?:dung|su\s*dung))\b/i,
+  /^(?:help|what\s+can\s+you\s+do|how\s+can\s+you\s+help(?:\s+me)?|who\s+are\s+you|how\s+do\s+i\s+use\s+this)[\s?!.]*$/i,
+];
 
 const INTENT_PATTERNS: ReadonlyArray<{
   intent: Exclude<CopilotIntentHint, "blocked">;
@@ -354,6 +366,20 @@ export function classifyCopilotDomain(
         quickActions: COPILOT_QUICK_ACTIONS,
       };
     }
+  }
+
+  // Handle pure greetings and concise capability/help questions deterministically (0 LLM tokens)
+  if (
+    ascii.length <= GREETING_AND_CAPABILITY_MAX_CHARS &&
+    GREETING_AND_CAPABILITY_PATTERNS.some((p) => p.test(normalized) || p.test(ascii))
+  ) {
+    return {
+      inDomain: true,
+      reason: "in_domain",
+      intentHint: "greeting_help",
+      refusalReply: null,
+      quickActions: COPILOT_QUICK_ACTIONS,
+    };
   }
 
   // Allow short contextual follow-ups once all hard security checks have passed

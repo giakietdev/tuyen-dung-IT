@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.10 Hardening, Concurrency Resilience & HR Portfolio Release DONE — chờ duyệt merge lên `main`**) · **Production Live:** `main` (`50651e8`, **v2.9-B Admin Users, `superadmin` RBAC & Notification Bell LIVE**, deploy `dpl_Aaf3gN9L4er2LNDsvpDCesjUvSy5`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.9-B LIVE tại `https://vnitjobs.me` · v2.10 Hardening & Portfolio Release `DONE (v2)` — sẵn sàng Release Cutover (`0` DB migrations)**
+- **Nhánh đang phát triển:** `v2` (**v2.10 Hardening, Concurrency Resilience & HR Portfolio Release LIVE**) · **Production Live:** `main` (`57a47df`, **v2.10 Hardening, Concurrency Resilience & HR Portfolio Release LIVE**, deploy `dpl_5HefunVyzvBprFymH1M1ZhniQpGU`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.10 LIVE tại `https://vnitjobs.me` (`0` DB migrations · `0` lỗi Runtime Logs · `README.md` + 4 ảnh v2 live trên `main`)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -413,7 +413,7 @@ Triển khai qua `/swarm` 3 Wave không xung đột + bản vá CSS `<select>` b
 
 ---
 
-## v2.10 Hardening, Concurrency Resilience & HR Portfolio Release (`v2` — `0` DB Migrations) — `DONE (v2)`
+## v2.10 Hardening, Concurrency Resilience & HR Portfolio Release (`v2` → `main` LIVE — `0` DB Migrations) — `DONE (LIVE)`
 
 Triển khai toàn bộ **4/4 `P1` · 16/16 `P2` · 7/9 `P3`** từ phiên Thanh tra Độc lập 360° qua `/swarm` 4 track song song không trùng file (`v210-security-ai`, `v210-concurrency-cron`, `v210-ui-a11y`, `v210-portfolio-docs` + `v210-verifier`, `0` DB migrations):
 
@@ -430,10 +430,13 @@ Triển khai toàn bộ **4/4 `P1` · 16/16 `P2` · 7/9 `P3`** từ phiên Thanh
 - **Track 4 — Portfolio Facade, Docs & Guardrails (`9f0e7d7..289a5cf` + fresh v2 screenshots):**
   - Viết lại `README.md` (112 dòng, 100% Engineering English, `./public/icon.svg`, 4 ảnh v2 chụp mới) & `SECURITY.md`, xóa 4 docs v1 & 5 ảnh v1 (`P1-04`); đồng bộ `AGENTS.md` (`42` bảng), `docs/v2/*`, bỏ Redis TCP thừa ở `docker-compose.yml` & bổ sung `.env.example` (`P2-09/15`); xóa rò rỉ đường dẫn local khỏi `architecture.guard.test.ts` & siết đủ 5 rule (`P2-07/11`).
 
-### Bằng Chứng Nghiệm Thu Full Local Gate v2.10 (Trên `v2`)
+### Bằng Chứng Nghiệm Thu Full Local Gate & Production LIVE v2.10 (`v2 @ 22c8925` → `main @ 57a47df`)
 - `pnpm lint:ci`: **PASS** (`0` errors, `0` warnings)
 - `pnpm typecheck`: **PASS** (`0` errors)
 - `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**73/73 test files · 552/552 tests**, `0` failed, `0` flakes — gồm `v210-security-ai-hardening.test.ts` `8/8`, `v210-concurrency-cron-hardening.test.ts` `4/4`, `rate-limit-redis-resilience.test.ts` `7/7`, `architecture.guard.test.ts` `10/10`, `v29b-admin-users-rbac.test.ts` `5/5` với live `cookieCache`)
 - `pnpm build`: **PASS** (`1.8s` compile, `94` routes, `12/12` static pages)
 - `pnpm audit --prod`: **PASS** (`0` vulnerabilities)
 - Playwright Live QA (`http://localhost:3000`, Desktop `1440×900` & Mobile `390×844`): **15/15 PASS** (`0` console/page/HTTP `>= 400` errors) + chụp mới & nghiệm thu trực tiếp 4 ảnh `docs/screenshots/01..04-v2.png`.
+- **Production Cutover LIVE (`main @ 57a47df`, `dpl_5HefunVyzvBprFymH1M1ZhniQpGU`, `READY` trong `100s`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**14/14 PASS** + subpage `og:url` clean): `/api/health` `200` (`database: connected, redis: upstash`), `/` `200`, `/search` & `/companies` `200` (`og:url=none` — PM-001 sạch), `/auth/sign-in` & `/auth/sign-up` `200` (`title="Đăng nhập | VN.ITJobs"` / `"Tạo tài khoản | VN.ITJobs"`, `h1=true`), `/admin` & `/admin/users` `307` → `/auth/sign-in`, `GET /api/notifications` `401`, `POST /api/notifications/read-all` cross-origin `403`, `POST /api/ai/copilot` `> 16 KB` → `413 PAYLOAD_TOO_LARGE` & forged `previousInteractionId` + off-topic → `200 pre_router_blocked` (`interactionId: null`), `GET /api/alerts/unsubscribe` `private, no-store`, `POST /api/auth/update-user` unauth `401`.
+  - Vercel Runtime Logs (`error`/`fatal` trên `dpl_5HefunVyzvBprFymH1M1ZhniQpGU`): **`0` lỗi**.
