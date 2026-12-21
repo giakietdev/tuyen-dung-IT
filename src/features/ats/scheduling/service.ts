@@ -21,6 +21,7 @@ import {
 } from "@/db/schema";
 import type { OrgAccessContext } from "@/features/auth/guards";
 import type { InterviewRoundIcsRecord } from "@/features/ats/scheduling/queries";
+import { releaseBookedSlotsOrdered } from "@/features/ats/scheduling/slot-release";
 import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
 import {
   ATS_HR_ROLES,
@@ -1756,20 +1757,8 @@ export async function cancelInterviewRound(
       })
       .where(eq(interviewRounds.id, lockedRound.id));
 
-    // Strictly release ONLY slots booked by THIS round (never touch other rounds' booked slots)
-    const releasedSlots = await tx
-      .update(interviewerAvailabilitySlots)
-      .set({
-        status: "open",
-        bookedByRoundId: null,
-      })
-      .where(
-        and(
-          eq(interviewerAvailabilitySlots.bookedByRoundId, lockedRound.id),
-          eq(interviewerAvailabilitySlots.status, "booked")
-        )
-      )
-      .returning({ id: interviewerAvailabilitySlots.id });
+    // Strictly release ONLY slots booked by THIS round using deterministic ORDER BY id ASC FOR UPDATE
+    const releasedSlotIds = await releaseBookedSlotsOrdered(tx, [lockedRound.id]);
 
     await tx
       .update(interviewSlotOptions)
@@ -1791,7 +1780,7 @@ export async function cancelInterviewRound(
         roundNumber: lockedRound.roundNumber,
         title: lockedRound.title,
         reason: input.reason ?? null,
-        releasedSlotsCount: releasedSlots.length,
+        releasedSlotsCount: releasedSlotIds.length,
         icsSequence: nextIcsSequence,
       },
       createdAt: now,
@@ -1852,7 +1841,7 @@ export async function cancelInterviewRound(
       scheduledEndAt: lockedRound.scheduledEndAt,
       icsUid: lockedRound.icsUid,
       icsSequence: nextIcsSequence,
-      releasedSlotIds: releasedSlots.map((slot) => slot.id),
+      releasedSlotIds,
       orgName: appMeta.orgName,
       orgSlug: appMeta.orgSlug,
       jobTitle: appMeta.jobTitle,
