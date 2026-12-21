@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (`f8dd88e` — v2.9-B Admin Users Management, Superadmin RBAC & Zero-Polling Notification Bell, Option `A · A`) · **Production Live:** `main` (`50651e8`, **v2.9-B Admin Users, `superadmin` RBAC & Notification Bell LIVE**, deploy `dpl_Aaf3gN9L4er2LNDsvpDCesjUvSy5`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.9-B Admin Users, `superadmin` RBAC & Zero-Polling Notification Bell (`Option A · A`, `0` DB migrations) LIVE tại `https://vnitjobs.me`**
+- **Nhánh đang phát triển:** `v2` (từ `5df5236` — đang triển khai **v2.10 Hardening, Concurrency Resilience & HR Portfolio Release**) · **Production Live:** `main` (`50651e8`, **v2.9-B Admin Users, `superadmin` RBAC & Notification Bell LIVE**, deploy `dpl_Aaf3gN9L4er2LNDsvpDCesjUvSy5`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.9-B LIVE tại `https://vnitjobs.me` · v2.10 Hardening & Portfolio Release `in-progress` trên nhánh `v2` (`0` DB migrations)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -396,7 +396,7 @@ Triển khai qua `/swarm` 3 Wave không xung đột + bản vá CSS `<select>` b
   - `/admin/users`: bảng quản lý người dùng gọn 5 cột (Desktop) / thẻ (Mobile) + `UserDetailDrawer` (`layout="fixed-chrome"`), khóa chống tự thao tác (`400`), khóa `admin` không được khóa/đổi quyền `admin`/`superadmin` (`403`), bảo vệ **Last Active Superadmin** (`409`) bằng khóa đơn `ORDER BY id ASC FOR UPDATE` (tuần tự PM-011), thu hồi phiên tức thì (`await revokeUserSecondarySessions`), gửi email thông báo & ghi `audit_logs`.
   - `/admin/skills`: khóa 2 thao tác SEO phá hủy (`deleteSkillAction`, `mergeSkillsAction`) chỉ dành cho `superadmin`, vẫn mở tạo/sửa kỹ năng cho `admin` thường.
 - **Zero-Polling Notification Bell (`971c8c4` — Option `Q1 = A`):**
-  - API `GET /api/notifications`, `POST /api/notifications/[id]/read`, `POST /api/notifications/read-all`: `requireSession()`, rate-limit `notifications_api`, khóa IDOR `WHERE id = $1 AND user_id = $2`, CSRF `isOriginAllowed` cho mutation, `Cache-Control: private, no-store`, keyset pagination & `sanitizeNotificationActionUrl` chống open-redirect/XSS.
+  - API `GET /api/notifications`, `PATCH /api/notifications/[id]/read`, `POST /api/notifications/read-all`: `requireSession()`, rate-limit `notifications_api`, khóa IDOR `WHERE id = $1 AND user_id = $2`, CSRF `isOriginAllowed` cho mutation, `Cache-Control: private, no-store`, keyset pagination & `sanitizeNotificationActionUrl` chống open-redirect/XSS.
   - `<NotificationBell />` gắn đồng bộ vào 3 shell (`CandidateShell`, `WorkspaceShell`, `AdminLayout` tuần tự sau `getAdminModerationSummary()`): SSR `unreadCount`, lazy fetch khi mở popover, `visibilitychange` throttle `60_000ms`, **0 `setInterval`**, đóng `Escape` & trả focus về nút chuông, responsive Mobile `390px` không tràn ngang.
 - **Fix-the-Class Native `<select>` (`efd7785`):** đổi `block` → `flex items-center` trên 3 hằng số `ADMIN_FILTER_SELECT_CLASS` / `SELECT_CLASS` (`admin-queue-primitives.tsx`, `job-form.tsx`, `company-settings-form.tsx`) sửa triệt để lỗi rớt mũi tên `▼` xuống mép dưới trên Chromium.
 
