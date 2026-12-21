@@ -290,7 +290,7 @@ async function fetchAdminModerationSummary(now: Date): Promise<AdminModerationSu
         )})`,
       })
       .from(reportsFeedbacks)
-      .where(eq(reportsFeedbacks.status, "open")),
+      .where(inArray(reportsFeedbacks.status, ["open", "in_review"])),
   ]);
 
   return {
