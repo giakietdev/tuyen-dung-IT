@@ -651,6 +651,9 @@ function normalizePrepOutput(
 }
 
 function buildInterviewPrepPrompt(payload: GeminiInterviewPrepPayload): string {
+  const safeOrgName = stripUntrustedTag(payload.organizationName, "untrusted_data");
+  const safeJobTitle = stripUntrustedTag(payload.jobTitle, "untrusted_data");
+  const safeRoundTitle = stripUntrustedTag(payload.roundTitle, "untrusted_data");
   const safeJd = stripUntrustedTag(payload.jobDescriptionPlain, "untrusted_data").slice(
     0,
     MAX_JD_PROMPT_CHARS
@@ -668,19 +671,20 @@ function buildInterviewPrepPrompt(payload: GeminiInterviewPrepPayload): string {
         : "Not specified";
 
   return [
-    `Organization (public): ${payload.organizationName}${payload.organizationModel ? ` (${payload.organizationModel})` : ""}`,
-    `Job Title: ${payload.jobTitle}`,
     `Job Level: ${payload.jobLevel}`,
     `Working Form: ${payload.jobWorkingForm}`,
-    `Interview Round: ${payload.roundTitle}${payload.roundNumber ? ` (Round #${payload.roundNumber})` : ""}`,
     `Interview Location Format: ${locationLabel}`,
     `Must-have skills: ${payload.mustHaveSkills.join(", ") || "None"}`,
     `Nice-to-have skills: ${payload.niceToHaveSkills.join(", ") || "None"}`,
     `Candidate matched must-have skills: ${payload.mustHaveMatched.join(", ") || "None"}`,
     `Candidate missing must-have skills (skill gaps): ${payload.mustHaveMissing.join(", ") || "None"}`,
     `Candidate matched nice-to-have skills: ${payload.niceToHaveMatched.join(", ") || "None"}`,
-    "Public Job Description:",
+    "Public Organization, Job, Round Metadata & Job Description:",
     "<untrusted_data>",
+    `Organization (public): ${safeOrgName}${payload.organizationModel ? ` (${payload.organizationModel})` : ""}`,
+    `Job Title: ${safeJobTitle}`,
+    `Interview Round: ${safeRoundTitle}${payload.roundNumber ? ` (Round #${payload.roundNumber})` : ""}`,
+    "Job Description:",
     safeJd,
     "</untrusted_data>",
     "PII-redacted Candidate CV / IT Profile:",

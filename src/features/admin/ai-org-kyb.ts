@@ -37,6 +37,7 @@ import { stripHtmlToPlainText } from "@/lib/sanitize-html";
 const ORG_KYB_CACHE_TTL_SECONDS = 86_400;
 const MAX_PREVIOUS_NAMES = 5;
 const MAX_DESCRIPTION_CHARS = 5_000;
+const KYB_SCRUB_OPTIONS = { stripExternalUrls: true } as const;
 
 const geminiOrgKybResponseSchema = z.object({
   riskLevel: z.enum(ADMIN_AI_RISK_LEVELS),
@@ -404,14 +405,27 @@ export async function analyzeOrganizationKybBrief(
     .update(JSON.stringify({ organizationId: org.id, promptPayload }))
     .digest("hex");
 
-  // Step 3: 24h Redis cache lookup (unless forceRefresh)
+  // Step 3: 24h Redis cache lookup (unless forceRefresh) — re-scrub cached strings on hit
   if (!options.forceRefresh) {
     const cached = await getAdminAiCache("org_kyb", contentHash, orgKybAiBriefResultSchema);
     if (cached) {
+      const rescrubbedSummary = scrubAdminAiOutput(cached.summary, KYB_SCRUB_OPTIONS).trim();
+      const rescrubbedInconsistencies = cached.inconsistencies
+        .map((item) => scrubAdminAiOutput(item, KYB_SCRUB_OPTIONS).trim())
+        .filter((item) => item.length > 0)
+        .slice(0, 6);
+      const rescrubbedQuestions = cached.verificationQuestions
+        .map((item) => scrubAdminAiOutput(item, KYB_SCRUB_OPTIONS).trim())
+        .filter((item) => item.length > 0)
+        .slice(0, 4);
+
       return {
         ok: true,
         data: {
           ...cached,
+          summary: rescrubbedSummary,
+          inconsistencies: rescrubbedInconsistencies,
+          verificationQuestions: rescrubbedQuestions,
           deterministicFloor,
           riskLevel: maxAdminRiskLevel(deterministicFloor, cached.riskLevel),
           impersonationMatches: tier0.impersonationMatches,
@@ -442,13 +456,13 @@ export async function analyzeOrganizationKybBrief(
     const raw = await client.analyze(prompt);
     const parsed = geminiOrgKybResponseSchema.parse(raw);
 
-    const scrubbedSummary = scrubAdminAiOutput(parsed.summary).trim();
+    const scrubbedSummary = scrubAdminAiOutput(parsed.summary, KYB_SCRUB_OPTIONS).trim();
     const scrubbedInconsistencies = parsed.inconsistencies
-      .map((item) => scrubAdminAiOutput(item).trim())
+      .map((item) => scrubAdminAiOutput(item, KYB_SCRUB_OPTIONS).trim())
       .filter((item) => item.length > 0)
       .slice(0, 6);
     const scrubbedQuestions = parsed.verificationQuestions
-      .map((item) => scrubAdminAiOutput(item).trim())
+      .map((item) => scrubAdminAiOutput(item, KYB_SCRUB_OPTIONS).trim())
       .filter((item) => item.length > 0)
       .slice(0, 4);
 

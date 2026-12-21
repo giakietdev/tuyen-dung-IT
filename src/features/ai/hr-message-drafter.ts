@@ -409,28 +409,40 @@ export function buildDeterministicTalentInviteDraft(params: {
 }
 
 function buildRejectionPrompt(payload: GeminiRejectionDraftPayload): string {
+  const safeOrgName = stripUntrustedTag(payload.organizationName, "untrusted_data");
+  const safeJobTitle = stripUntrustedTag(payload.jobTitle, "untrusted_data");
+  const safeStageName = stripUntrustedTag(payload.currentStageName, "untrusted_data");
   const lines = [
-    `Organization: ${payload.organizationName}`,
-    `Job Title: ${payload.jobTitle}`,
     `Job Level: ${LEVEL_LABELS[payload.jobLevel]}`,
-    `Current Stage: ${payload.currentStageName}`,
     `Rejection Reason: ${payload.rejectionReasonLabel} (${payload.rejectionReasonCode})`,
     `Requested Tone: ${payload.tone}`,
     `Tone Guidance: ${REJECTION_TONE_GUIDANCE[payload.tone]}`,
+    "Organization, job, stage metadata & optional HR context (already PII-redacted):",
+    "<untrusted_data>",
+    `Organization: ${safeOrgName}`,
+    `Job Title: ${safeJobTitle}`,
+    `Current Stage: ${safeStageName}`,
   ];
   if (payload.redactedHrHint) {
-    lines.push("Optional HR context (already PII-redacted):");
-    lines.push("<untrusted_data>");
-    lines.push(payload.redactedHrHint);
-    lines.push("</untrusted_data>");
+    lines.push(
+      `Optional HR Hint: ${stripUntrustedTag(payload.redactedHrHint, "untrusted_data")}`
+    );
   }
+  lines.push("</untrusted_data>");
   return lines.join("\n");
 }
 
 function buildTalentInvitePrompt(payload: GeminiTalentInviteDraftPayload): string {
+  const safeOrgName = stripUntrustedTag(payload.organizationName, "untrusted_data");
+  const safeJobTitle = stripUntrustedTag(payload.jobTitle, "untrusted_data");
+  const safeHeadline = payload.candidateHeadline
+    ? stripUntrustedTag(payload.candidateHeadline, "untrusted_data")
+    : "N/A";
+  const safeTopSkills = payload.candidateTopSkills
+    .map((skill) => stripUntrustedTag(skill, "untrusted_data").trim())
+    .filter((skill) => skill.length > 0);
+
   return [
-    `Organization: ${payload.organizationName}`,
-    `Job Title: ${payload.jobTitle}`,
     `Job Level: ${LEVEL_LABELS[payload.jobLevel]}`,
     `Working Form: ${WORKING_FORM_LABELS[payload.workingForm]}`,
     `City: ${payload.cityLabel}`,
@@ -439,13 +451,15 @@ function buildTalentInvitePrompt(payload: GeminiTalentInviteDraftPayload): strin
     `Matched Skills: ${payload.matchedSkills.join(", ") || "N/A"}`,
     `Requested Tone: ${payload.tone}`,
     `Tone Guidance: ${TALENT_INVITE_TONE_GUIDANCE[payload.tone]}`,
-    "Anonymized Candidate Profile Summary (already in Talent Pool, ZERO PII):",
+    "Organization, job metadata & anonymized Candidate Profile Summary (already in Talent Pool, ZERO PII):",
     "<untrusted_data>",
-    `Headline: ${payload.candidateHeadline ?? "N/A"}`,
+    `Organization: ${safeOrgName}`,
+    `Job Title: ${safeJobTitle}`,
+    `Headline: ${safeHeadline}`,
     `Level: ${payload.candidateLevel ?? "N/A"}`,
     `Years of Experience: ${payload.candidateYearsOfExperience ?? "N/A"}`,
     `Preferred Working Form: ${payload.candidatePreferredWorkingForm ?? "N/A"}`,
-    `Top Skills: ${payload.candidateTopSkills.join(", ") || "N/A"}`,
+    `Top Skills: ${safeTopSkills.join(", ") || "N/A"}`,
     "</untrusted_data>",
   ].join("\n");
 }
@@ -519,7 +533,7 @@ function extractCandidateTopSkills(skillsJson: Record<string, unknown>[] | null)
           : typeof entry.canonicalSlug === "string"
             ? entry.canonicalSlug
             : "";
-    const cleaned = scrubAiOutput(raw).trim();
+    const cleaned = stripUntrustedTag(scrubAiOutput(raw), "untrusted_data").trim();
     const key = cleaned.toLowerCase();
     if (cleaned.length >= 1 && !seen.has(key)) {
       seen.add(key);
@@ -740,14 +754,14 @@ export async function draftTalentInviteMessage(
     })
     .from(users)
     .innerJoin(candidateProfiles, eq(candidateProfiles.userId, users.id))
-    .where(and(eq(users.id, input.candidateUserId), isNull(users.deletedAt)))
+    .where(and(eq(users.id, input.candidateUserId), isNull(users.deletedAt), isNull(users.bannedAt)))
     .limit(1);
 
   const blockCheck = candidateRow
     ? await checkCandidateBlocksOrganization(input.candidateUserId, ctx.organization.id)
     : { blocked: false };
 
-  // Anti-oracle 404: identical response for missing, deleted, closed-to-work, or blocked candidate
+  // Anti-oracle 404: identical response for missing, deleted, banned, closed-to-work, or blocked candidate
   if (!candidateRow || !candidateRow.openToWork || blockCheck.blocked) {
     throw new HrMessageDrafterError(
       "Ứng viên hiện không khả dụng trong Talent Pool.",
