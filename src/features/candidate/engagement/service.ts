@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { and, count, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   companyFollows,
@@ -43,6 +43,7 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * ONE_DAY_MS;
 const MAX_DIGEST_JOBS_PER_ALERT = 10;
+const DEFAULT_MAX_JOB_ALERTS_SCAN_PER_RUN = 100;
 const JOB_ALERT_CONFIRM_IDENTIFIER_PREFIX = "job_alert_confirm:";
 
 export class EngagementServiceError extends Error {
@@ -86,6 +87,10 @@ export type ConfirmJobAlertResult =
 export interface ToggleJobAlertResult {
   id: string;
   isActive: boolean;
+}
+
+export interface DispatchDueJobAlertsOptions {
+  maxChecked?: number;
 }
 
 export interface DispatchDueJobAlertsResult {
@@ -601,17 +606,50 @@ export async function unsubscribeJobAlertByToken(
   return { ok: true, alertId: matched.id };
 }
 
+async function rollbackJobAlertClaim(
+  alertId: string,
+  claimedAt: Date,
+  previousLastSentAt: Date | null
+): Promise<void> {
+  try {
+    await db
+      .update(jobAlerts)
+      .set({ lastSentAt: previousLastSentAt })
+      .where(and(eq(jobAlerts.id, alertId), eq(jobAlerts.lastSentAt, claimedAt)));
+  } catch (rollbackError) {
+    logger.error(
+      { err: rollbackError, alertId },
+      "Failed to rollback job alert claim after email delivery error"
+    );
+  }
+}
+
 /**
- * Daily cron job: dispatches email digests for all due active `job_alerts`
- * (`lastSentAt IS NULL`, `daily` >= 24h, or `weekly` >= 7d).
- * Matches active jobs strictly via `searchPublicJobs` (which enforces `activeJobWhere(now)`),
- * awaits every email delivery and DB timestamp update sequentially.
+ * Daily cron job (PM-004 compliant): dispatches email digests for due active `job_alerts`
+ * (`lastSentAt IS NULL`, `daily` >= 24h, or `weekly` >= 7d) in a deterministic bounded batch.
+ * - Matches active jobs strictly via `searchPublicJobs` (which enforces `activeJobWhere(now)`).
+ * - Atomically claims each due alert BEFORE calling `sendEmail` so overlapping cron runs
+ *   can never deliver duplicate emails; rolls back `lastSentAt` if `sendEmail` fails.
  */
 export async function dispatchDueJobAlerts(
-  now: Date = new Date()
+  now: Date = new Date(),
+  options: DispatchDueJobAlertsOptions = {}
 ): Promise<DispatchDueJobAlertsResult> {
   const dailyCutoff = new Date(now.getTime() - ONE_DAY_MS);
   const weeklyCutoff = new Date(now.getTime() - SEVEN_DAYS_MS);
+  const maxChecked = Math.max(
+    1,
+    Math.trunc(options.maxChecked ?? DEFAULT_MAX_JOB_ALERTS_SCAN_PER_RUN)
+  );
+
+  const dueCondition = and(
+    eq(jobAlerts.isActive, true),
+    or(
+      isNull(jobAlerts.lastSentAt),
+      and(eq(jobAlerts.frequency, "daily"), lte(jobAlerts.lastSentAt, dailyCutoff)),
+      and(eq(jobAlerts.frequency, "weekly"), lte(jobAlerts.lastSentAt, weeklyCutoff))
+    )
+  );
 
   const dueAlerts = await db
     .select({
@@ -624,16 +662,12 @@ export async function dispatchDueJobAlerts(
       createdAt: jobAlerts.createdAt,
     })
     .from(jobAlerts)
-    .where(
-      and(
-        eq(jobAlerts.isActive, true),
-        or(
-          isNull(jobAlerts.lastSentAt),
-          and(eq(jobAlerts.frequency, "daily"), lte(jobAlerts.lastSentAt, dailyCutoff)),
-          and(eq(jobAlerts.frequency, "weekly"), lte(jobAlerts.lastSentAt, weeklyCutoff))
-        )
-      )
-    );
+    .where(dueCondition)
+    .orderBy(
+      asc(sql`coalesce(${jobAlerts.lastSentAt}, ${jobAlerts.createdAt})`),
+      asc(jobAlerts.id)
+    )
+    .limit(maxChecked);
 
   const appUrl = getServerEnv().APP_URL.replace(/\/+$/, "");
   let sentCount = 0;
@@ -646,6 +680,7 @@ export async function dispatchDueJobAlerts(
       break;
     }
 
+    let claimedForDelivery = false;
     try {
       const normalizedFilters = normalizeJobSearchFilters({
         ...(alert.filtersJson as Partial<JobSearchFilters>),
@@ -699,18 +734,28 @@ export async function dispatchDueJobAlerts(
         unsubscribeUrl,
       });
 
+      // Atomic conditional claim BEFORE external email I/O prevents duplicate sends on overlapping cron runs.
+      const [claimed] = await db
+        .update(jobAlerts)
+        .set({ lastSentAt: now })
+        .where(and(eq(jobAlerts.id, alert.id), dueCondition))
+        .returning({ id: jobAlerts.id });
+
+      if (!claimed) {
+        continue;
+      }
+      claimedForDelivery = true;
+
       await sendEmail({
         to: alert.email,
         ...rendered,
       });
 
-      await db
-        .update(jobAlerts)
-        .set({ lastSentAt: now })
-        .where(eq(jobAlerts.id, alert.id));
-
       sentCount += 1;
     } catch (error) {
+      if (claimedForDelivery) {
+        await rollbackJobAlertClaim(alert.id, now, alert.lastSentAt);
+      }
       failedCount += 1;
       logger.error(
         { err: error, alertId: alert.id },
