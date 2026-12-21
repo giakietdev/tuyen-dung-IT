@@ -1428,6 +1428,35 @@ export async function runCareerCopilot(
     };
   }
 
+  // Deterministic 0-token friendly introduction for pure greetings and capability inquiries
+  if (classification.intentHint === "greeting_help") {
+    const greetingReply = [
+      "Chào bạn! Tôi là **Trợ lý nghề nghiệp AI** chuyên biệt cho lĩnh vực IT Việt Nam trên **VN.ITJobs**.",
+      "",
+      "Tôi có thể hỗ trợ bạn ngay với 4 việc chính:",
+      "• **Tìm việc làm IT đang mở** theo kỹ năng, cấp bậc, mức lương hoặc Remote/Hybrid — hoặc xem trực tiếp tại [Tìm việc IT](/search).",
+      "• **Tính lương Gross ↔ Net chuẩn Luật Thuế 2026** (Vùng I–IV, người phụ thuộc, BHXH/BHYT/BHTN) — hoặc dùng [Tính lương 2026](/salary).",
+      "• **Kiểm tra độ minh bạch công ty** (Verified Domain, tỷ lệ & thời gian phản hồi SLA 90 ngày, đánh giá ẩn danh) tại [Danh sách công ty](/companies).",
+      "• **Tư vấn tối ưu CV & chuẩn bị phỏng vấn IT** (hoặc chạy So khớp JD–CV trong [Kho CV](/candidate/cvs)).",
+      "",
+      "Bạn thử hỏi ví dụ: *\"Tìm việc Backend Node.js/Go Remote lương trên 35 triệu\"* hoặc *\"Lương Gross 40 triệu Vùng I, 1 người phụ thuộc thực nhận Net 2026 bao nhiêu?\"*",
+    ].join("\n");
+
+    return {
+      blocked: false,
+      blockReason: "in_domain",
+      reply: scrubAiOutput(greetingReply),
+      interactionId: null,
+      quickActions: [...COPILOT_QUICK_ACTIONS],
+      jobs: [],
+      salarySummary: null,
+      companies: [],
+      toolsUsed: [],
+      source: "deterministic_tool_fallback",
+      redactedPiiApplied: true,
+    };
+  }
+
   if (
     !verifiedPageContext &&
     (parsed.pageContext?.jobSlug || parsed.pageContext?.companySlug)
