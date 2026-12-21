@@ -8,7 +8,7 @@
 
 [![Live](https://img.shields.io/badge/Live-vnitjobs.me-059669?style=for-the-badge&logo=vercel&logoColor=white)](https://vnitjobs.me)
 [![CI](https://img.shields.io/github/actions/workflow/status/giakietdev/tuyen-dung-IT/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/giakietdev/tuyen-dung-IT/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-526%2B_Vitest_%2B_25_Playwright_E2E-0284c7?style=for-the-badge&logo=vitest&logoColor=white)](./docs/v2/STATUS.md)
+[![Tests](https://img.shields.io/badge/Tests-552_Vitest_%2B_25_Playwright_E2E-0284c7?style=for-the-badge&logo=vitest&logoColor=white)](./docs/v2/STATUS.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ea580c?style=for-the-badge)](./LICENSE)
 
 </div>
