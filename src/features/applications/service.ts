@@ -9,7 +9,6 @@ import {
   candidateCvs,
   candidateProfiles,
   dataConsentLogs,
-  interviewerAvailabilitySlots,
   interviewRounds,
   interviewSlotOptions,
   jobPipelineStages,
@@ -23,6 +22,7 @@ import {
   type ApplicationLifecycleState,
   type ScreeningAnswerType,
 } from "@/db/schema";
+import { releaseBookedSlotsOrdered } from "@/features/ats/scheduling/slot-release";
 import {
   submitDirectApplicationSchema,
   swapApplicationCvSchema,
@@ -356,8 +356,8 @@ export async function submitDirectApplication(
     );
   }
 
-  // 2. Verify candidate user, Vault CV ownership, and profile completeness
-  const [[candidateUser], [cvRow], [profileRow], screeningRows, blockCheck] = await Promise.all([
+  // 2. Verify candidate user, Vault CV ownership, and profile completeness (PM-011 <= 4 concurrency)
+  const [[candidateUser], [cvRow], [profileRow]] = await Promise.all([
     db
       .select({ id: users.id, name: users.name, email: users.email })
       .from(users)
@@ -380,6 +380,20 @@ export async function submitDirectApplication(
       .from(candidateProfiles)
       .where(eq(candidateProfiles.userId, userId))
       .limit(1),
+  ]);
+
+  if (!candidateUser) {
+    throw new ApplicationServiceError("Không tìm thấy tài khoản ứng viên.", 404, "USER_NOT_FOUND");
+  }
+  if (!cvRow) {
+    throw new ApplicationServiceError(
+      "Không tìm thấy CV đã chọn trong Kho CV của bạn.",
+      404,
+      "CV_NOT_FOUND"
+    );
+  }
+
+  const [screeningRows, blockCheck] = await Promise.all([
     db
       .select({
         id: jobScreeningQuestions.id,
@@ -395,17 +409,6 @@ export async function submitDirectApplication(
       .orderBy(asc(jobScreeningQuestions.sortOrder)),
     checkCandidateBlocksOrganization(userId, jobRow.organizationId),
   ]);
-
-  if (!candidateUser) {
-    throw new ApplicationServiceError("Không tìm thấy tài khoản ứng viên.", 404, "USER_NOT_FOUND");
-  }
-  if (!cvRow) {
-    throw new ApplicationServiceError(
-      "Không tìm thấy CV đã chọn trong Kho CV của bạn.",
-      404,
-      "CV_NOT_FOUND"
-    );
-  }
 
   // 3. Privacy Guard: require explicit confirmation when applying to a blocked company/domain
   if (blockCheck.blocked && !input.confirmApplyToBlockedCompany) {
@@ -1082,20 +1085,8 @@ export async function withdrawApplication(
     let releasedSlotsCount = 0;
     if (cancelledRounds.length > 0) {
       const roundIds = cancelledRounds.map((r) => r.id);
-      const releasedSlots = await tx
-        .update(interviewerAvailabilitySlots)
-        .set({
-          status: "open",
-          bookedByRoundId: null,
-        })
-        .where(
-          and(
-            inArray(interviewerAvailabilitySlots.bookedByRoundId, roundIds),
-            eq(interviewerAvailabilitySlots.status, "booked")
-          )
-        )
-        .returning({ id: interviewerAvailabilitySlots.id });
-      releasedSlotsCount = releasedSlots.length;
+      const releasedSlotIds = await releaseBookedSlotsOrdered(tx, roundIds);
+      releasedSlotsCount = releasedSlotIds.length;
 
       await tx
         .update(interviewSlotOptions)

@@ -29,21 +29,11 @@ export default async function CandidateApplicationDetailPage({
   const { applicationId } = await params;
   const session = await requireSession();
 
-  const [
-    detail,
-    availableCvs,
-    interviewRounds,
-    offersResult,
-    chatThread,
-    cachedInterviewPrep,
-    aiConsentStatus,
-  ] = await Promise.all([
+  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch):
+  // Batch 1 validates detail ownership early before loading secondary panels.
+  const [detail, availableCvs, aiConsentStatus] = await Promise.all([
     getCandidateApplicationDetail(session.user.id, applicationId),
     listCandidateCvs(session.user.id),
-    listCandidateInterviewRounds(session.user.id, applicationId).catch(() => []),
-    listCandidateOffers(session.user.id, applicationId).catch(() => null),
-    listCandidateApplicationMessages(session.user.id, applicationId).catch(() => null),
-    getCachedInterviewPrep(session.user.id, applicationId).catch(() => null),
     getCandidateAiCvConsentStatus(session.user.id).catch(() => ({
       granted: false,
       updatedAt: null,
@@ -54,6 +44,13 @@ export default async function CandidateApplicationDetailPage({
   if (!detail) {
     notFound();
   }
+
+  const [interviewRounds, offersResult, chatThread, cachedInterviewPrep] = await Promise.all([
+    listCandidateInterviewRounds(session.user.id, applicationId).catch(() => []),
+    listCandidateOffers(session.user.id, applicationId).catch(() => null),
+    listCandidateApplicationMessages(session.user.id, applicationId).catch(() => null),
+    getCachedInterviewPrep(session.user.id, applicationId).catch(() => null),
+  ]);
 
   return (
     <div className="flex flex-col gap-5">

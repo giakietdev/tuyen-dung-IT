@@ -4,7 +4,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { TwoFactorChallengeForm } from "@/features/auth/components/two-factor-challenge-form";
 import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
@@ -27,7 +26,9 @@ export default async function TwoFactorPage({ searchParams }: TwoFactorPageProps
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em]">{t("auth.twoFactorTitle")}</CardTitle>
+        <h1 className="font-display text-2xl font-bold leading-none tracking-[-0.01em] text-[var(--text-primary)]">
+          {t("auth.twoFactorTitle")}
+        </h1>
         <CardDescription>
           Mở ứng dụng Authenticator trên điện thoại và nhập mã 6 chữ số để hoàn tất đăng nhập.
         </CardDescription>

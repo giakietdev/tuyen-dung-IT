@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
 import { markAllNotificationsRead } from "@/features/notifications/service";
-import { getServerEnv } from "@/lib/env";
+import { isOriginAllowed } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -10,31 +10,6 @@ export const dynamic = "force-dynamic";
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store",
 } as const;
-
-function isOriginAllowed(request: NextRequest): boolean {
-  const allowedOrigins = new Set<string>([request.nextUrl.origin]);
-  try {
-    allowedOrigins.add(new URL(getServerEnv().APP_URL).origin);
-  } catch {
-    // Fallback to request origin only
-  }
-
-  const originHeader = request.headers.get("origin")?.trim();
-  if (originHeader) {
-    try {
-      return allowedOrigins.has(new URL(originHeader).origin);
-    } catch {
-      return false;
-    }
-  }
-
-  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
-  if (secFetchSite === "cross-site") {
-    return false;
-  }
-
-  return true;
-}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {

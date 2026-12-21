@@ -212,7 +212,7 @@ describe("SkillsManager", () => {
       },
     });
 
-    render(<SkillsManager skills={SAMPLE_SKILLS} />);
+    render(<SkillsManager skills={SAMPLE_SKILLS} canManageDestructiveSkills />);
 
     fireEvent.click(screen.getByRole("button", { name: /^Gộp kỹ năng$/i }));
     const dialog = screen.getByRole("dialog");
@@ -238,7 +238,7 @@ describe("SkillsManager", () => {
   it("enables delete only for unused skills and calls deleteSkillAction", async () => {
     mockDeleteSkill.mockResolvedValue({ ok: true, deletedSkillId: SKILL_ZIG.id });
 
-    render(<SkillsManager skills={SAMPLE_SKILLS} />);
+    render(<SkillsManager skills={SAMPLE_SKILLS} canManageDestructiveSkills />);
 
     const deleteButtons = screen.getAllByRole("button", { name: /^Xóa$/i });
     expect(deleteButtons).toHaveLength(3);

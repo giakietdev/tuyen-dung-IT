@@ -188,14 +188,6 @@
     outline-color: var(--accent-signal-bright);
   }
 
-  /* Ensure custom-chevron native <select> controls suppress UA arrows consistently. */
-  select.appearance-none {
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
-    background-image: none;
-  }
-
   /* Visually hide horizontal sub-nav scrollbars while preserving touch/wheel scrolling. */
   .vn-no-scrollbar {
     scrollbar-width: none;

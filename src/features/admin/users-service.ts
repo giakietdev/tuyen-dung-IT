@@ -35,7 +35,7 @@ import {
   type UnbanUserInput,
   type UpdateUserPlatformRoleInput,
 } from "@/features/admin/users-schemas";
-import { clearUserSessionRevocationStamp, revokeUserSecondarySessions } from "@/lib/auth";
+import { revokeUserSecondarySessions } from "@/lib/auth";
 import {
   renderUserModerationEmail,
   type RenderUserModerationEmailParams,
@@ -632,7 +632,6 @@ export async function unbanUser(
   }
 
   // Post-commit awaited side effects (Serverless-safe)
-  await clearUserSessionRevocationStamp(targetUserId);
   await deliverUserModerationEmailSafe({
     targetUserId,
     to: txResult.targetEmail,

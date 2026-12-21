@@ -163,21 +163,25 @@ export function CandidateShell({
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             <Link
               href="/"
+              aria-label={t("common.brand")}
               className="inline-flex shrink-0 items-center gap-2.5 text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
             >
               <BrandMark variant="light" size={30} animated={false} />
-              <BrandWordmark className="text-[17px]" />
+              <BrandWordmark className="hidden text-[17px] sm:inline" />
             </Link>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               /
             </span>
             <Link href="/candidate" className="inline-flex min-w-0 items-center">
-              <Badge variant="sky" className="truncate font-medium transition-colors hover:border-[#7dd3fc]">
-                {t("nav.candidate")}
+              <Badge
+                variant="sky"
+                className="max-w-full whitespace-nowrap px-2 text-[11px] font-medium transition-colors hover:border-[#7dd3fc] sm:px-2.5 sm:text-xs"
+              >
+                <span className="truncate">{t("nav.candidate")}</span>
               </Badge>
             </Link>
           </div>

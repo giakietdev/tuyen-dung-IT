@@ -14,7 +14,7 @@ import {
   organizations,
   users,
 } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { auth, getUserSessionRevocationStamp } from "@/lib/auth";
 
 export class AuthGuardError extends Error {
   readonly statusCode: number;
@@ -138,6 +138,7 @@ export async function requireSession(options?: GuardHeaderOptions): Promise<Veri
       twoFactorEnabled: users.twoFactorEnabled,
       bannedAt: users.bannedAt,
       deletedAt: users.deletedAt,
+      updatedAt: users.updatedAt,
     })
     .from(users)
     .where(eq(users.id, result.user.id))
@@ -151,6 +152,42 @@ export async function requireSession(options?: GuardHeaderOptions): Promise<Veri
     throw new ForbiddenError("Account has been suspended");
   }
 
+  // Zero-migration stale cookieCache defense: if role drifted, user row changed near/after
+  // session creation (ban/unban/demote/delete), or Redis revocation stamp covers this session,
+  // verify authoritatively against secondaryStorage (bypassing 5m cookieCache).
+  const cookiePlatformRole =
+    typeof (result.user as Record<string, unknown>).platformRole === "string"
+      ? ((result.user as Record<string, unknown>).platformRole as string)
+      : null;
+  const sessionCreatedAtMs = result.session.createdAt
+    ? new Date(result.session.createdAt).getTime()
+    : Number.NaN;
+
+  let needsAuthoritativeCheck =
+    cookiePlatformRole !== dbUser.platformRole ||
+    !Number.isFinite(sessionCreatedAtMs) ||
+    dbUser.updatedAt.getTime() >= sessionCreatedAtMs - 1_000;
+
+  if (!needsAuthoritativeCheck) {
+    const revokedBefore = await getUserSessionRevocationStamp(dbUser.id);
+    if (revokedBefore !== null && sessionCreatedAtMs <= revokedBefore) {
+      needsAuthoritativeCheck = true;
+    }
+  }
+
+  if (needsAuthoritativeCheck) {
+    const authCheck = await auth.api.getSession({
+      headers: reqHeaders,
+      query: { disableCookieCache: true },
+    });
+    if (!authCheck?.session) {
+      throw new UnauthorizedError("Session has been revoked");
+    }
+  }
+
+  const { updatedAt: _updatedAt, ...verifiedUser } = dbUser;
+  void _updatedAt;
+
   return {
     session: {
       id: result.session.id,
@@ -158,7 +195,7 @@ export async function requireSession(options?: GuardHeaderOptions): Promise<Veri
       expiresAt: new Date(result.session.expiresAt),
       token: result.session.token,
     },
-    user: dbUser,
+    user: verifiedUser,
   };
 }
 

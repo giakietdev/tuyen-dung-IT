@@ -6,7 +6,6 @@ import {
   Bell,
   Building2,
   Calculator,
-  ChevronDown,
   Clock,
   Columns3,
   FileText,
@@ -282,7 +281,7 @@ export default async function HomePage() {
                   name="city"
                   aria-label={t("jobs.cityLabel")}
                   defaultValue=""
-                  className="h-12 w-full cursor-pointer appearance-none whitespace-nowrap truncate rounded-xl border-t border-[var(--border-default)] bg-transparent pl-10 pr-9 text-sm leading-normal text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 sm:rounded-l-none sm:border-l sm:border-t-0 [&>option]:bg-white [&>option]:text-[var(--text-primary)]"
+                  className="flex h-12 w-full cursor-pointer items-center whitespace-nowrap truncate rounded-xl border-t border-[var(--border-default)] bg-transparent pl-9 pr-3 text-sm leading-normal text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 sm:rounded-l-none sm:border-l sm:border-t-0 [&>option]:bg-white [&>option]:text-[var(--text-primary)]"
                 >
                   <option value="">{t("jobs.allCities")}</option>
                   {VN_LOCATIONS.map((loc) => (
@@ -291,11 +290,6 @@ export default async function HomePage() {
                     </option>
                   ))}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
               </div>
 
               <button

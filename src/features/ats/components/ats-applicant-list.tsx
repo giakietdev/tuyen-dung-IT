@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   AlertTriangle,
   Calendar,
-  ChevronDown,
   FileCheck2,
   Search,
   UserCheck,
@@ -142,34 +141,27 @@ export function AtsApplicantList({
           <Label htmlFor="ats-stage-filter" className="sr-only">
             Lọc theo vòng tuyển dụng
           </Label>
-          <div className="relative">
-            <select
-              id="ats-stage-filter"
-              aria-label="Lọc theo vòng tuyển dụng"
-              value={selectedStageId ?? ""}
-              onChange={(event) => onSelectStage(event.target.value || null)}
-              className="h-9 w-full cursor-pointer appearance-none overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
-            >
-              <option value="" data-testid="stage-count-all" className="tabular-nums">
-                Tất cả vòng ({totalStageCount})
+          <select
+            id="ats-stage-filter"
+            aria-label="Lọc theo vòng tuyển dụng"
+            value={selectedStageId ?? ""}
+            onChange={(event) => onSelectStage(event.target.value || null)}
+            className="flex h-9 w-full cursor-pointer items-center overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
+          >
+            <option value="" data-testid="stage-count-all" className="tabular-nums">
+              Tất cả vòng ({totalStageCount})
+            </option>
+            {stagesWithCounts.map((stage) => (
+              <option
+                key={stage.id}
+                value={stage.id}
+                data-testid={`stage-count-${stage.id}`}
+                className="tabular-nums"
+              >
+                {stage.name} ({stage.applicantCount})
               </option>
-              {stagesWithCounts.map((stage) => (
-                <option
-                  key={stage.id}
-                  value={stage.id}
-                  data-testid={`stage-count-${stage.id}`}
-                  className="tabular-nums"
-                >
-                  {stage.name} ({stage.applicantCount})
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </div>
+            ))}
+          </select>
         </div>
 
         <div

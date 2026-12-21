@@ -10,8 +10,8 @@
 
 - **Product:** Nền tảng tuyển dụng IT minh bạch lương Gross/Net 2026, xác minh tên miền, đo SLA phản hồi 90 ngày và Mini-ATS 3 cột cho kỹ sư & doanh nghiệp công nghệ Việt Nam.
 - **Character:** Sắc lẹm, giàu năng lượng kỹ sư, sinh động có kiểm soát (`engineered, tactile, kinetic`).
-- **World:** Sân khấu Carbon-Slate sâu hiện đại có ánh sáng khí quyển đa cực dịu (Emerald + Electric Sky + Warm Coral) kết hợp bề mặt Zinc sáng sắc nét, avatar công ty đa sắc theo tên và tag kỹ năng phân nhóm rõ ràng.
-- **Moments:** (1) Hero Carbon-Slate liền mép trên `y = 0` với H1 nhấn màu sống động + Thanh Command Search + **Sân khấu 3-Tab Product Preview tương tác thật**, (2) **Dual-Row Horizontal Kinetic Marquee** phân màu theo hệ sinh thái công nghệ, (3) **Auth Split-Screen** với 2 cột thẻ chạy dọc ngược chiều mang đủ sắc thái semantic.
+- **World:** Nền sáng **Playful Startup Craft Daylight** (`#FFFFFF` / `#F8FAFC`) phủ dải **Tri-Tone Daylight Mesh** dịu tươi (Emerald + Electric Sky + Warm Coral) chuyển tiếp mượt xuống bề mặt Architectural Zinc sáng sắc nét (`#FAFAFA`), avatar công ty đa sắc theo tên và tag kỹ năng phân nhóm rõ ràng.
+- **Moments:** (1) **Playful Daylight Hero 2 cột lệch nhịp** (`.vn-daylight-hero`) với chữ động + nét gạch highlight vẽ tay + sticker nghiêng rAF parallax + Thanh Command Search, (2) **4-Tile Interactive Pastel Bento Grid** (slider Gross→Net 2026 thật, chọn lịch `.ics`, AI Copilot `⌘K`, Blind Scorecard), (3) **Dual-Row Horizontal Kinetic Marquee** (dừng mượt khi hover/focus) & **Auth Split-Screen Daylight** với 2 cột thẻ chạy dọc ngược chiều.
 - **Signature:** Biểu tượng **Logo SVG độc bản `<BrandMark />`** (dấu nhắc kỹ sư `>_` + nút tín hiệu Emerald vẽ nét có hoạt ảnh khi vào trang/hover), phím tắt nổi 3D mảnh `⌘K`, thanh tiến trình chuyển trang gradient **Emerald → Sky → Coral** `2px` ở mép trên cùng, và hệ thẻ tín hiệu Tri-Tone rõ ràng.
 
 **Kỷ luật chống AI-Slop tuyệt đối:** Cấm dải màu tím–xanh neon đại trà, cấm glow lòe loẹt mờ đục, cấm dùng emoji thay icon chức năng (`100%` `lucide-react` nét `1.75px` + `<BrandMark />` SVG), cấm nhồi thẻ lồng trong thẻ vô nghĩa, cấm giữ các ô KPI số `0` trống rỗng làm tụt mood khi mới launch.
@@ -32,12 +32,10 @@ Mọi cặp chữ/nền đều bảo đảm tương phản tối thiểu **WCAG 
 - **Zinc Body Ink (`#3F3F46`):** Nội dung JD, tin nhắn chat, mô tả chi tiết.
 - **Muted Metadata Zinc (`#52525B`):** Nhãn phụ, thời gian đăng, địa điểm, gợi ý form (tương phản > 7.2:1 trên `#FFFFFF` và > 6.5:1 trên `#F4F4F5`).
 
-### 2.2. Deep Carbon-Slate Dark Stage Surfaces (Hero Trang chủ, Cột trái Auth Split-Screen, CTA Band, Header `/salary` & `/companies`)
-- **Carbon-Slate Canvas (`#0B101B`):** Nền sân khấu tối hiện đại, tươi và có chiều sâu hơn đen tuyền `#09090B` khi phối cùng ánh sáng khí quyển đa cực (`.vn-focus-light`: Emerald góc trái-trên + Electric Sky góc phải-trên + Warm Coral tâm dưới mờ dịu).
-- **Stage Surface (`#111827`):** Bề mặt thẻ nổi, Command Bar và khung Product Preview trên nền tối.
-- **Stage Elevated (`#1A2234`):** Nền tab đang chọn, phím keycap 3D tối và bề mặt hover.
-- **Stage Hairline (`rgba(255, 255, 255, 0.10)`):** Viền mảnh `1px` sắc nét trên nền tối (`rgba(255, 255, 255, 0.20)` khi hover).
-- **Stage Text Primary (`#FAFAFA`) / Secondary (`#A1A1AA`) / Muted (`#71717A`):** Phân cấp chữ chuẩn trên nền tối *(chỉ dùng `#A1A1AA` trở lên cho chữ đọc được trên `#0B101B` để đạt WCAG AA > 7:1)*.
+### 2.2. Playful Daylight Hero & Pastel Bento Surfaces (Hero Trang chủ, Cột trái Auth Split-Screen, CTA Band, Header `/salary` & `/companies`)
+- **Daylight Canvas (`#FFFFFF` / `#F8FAFC`):** Nền sáng trong trẻo phủ dải ánh sáng **Tri-Tone Daylight Mesh** (`.vn-daylight-mesh`: Emerald góc trái-trên + Electric Sky góc phải-trên + Warm Coral điểm nhấn mờ dịu — tuyệt đối không dùng nền lưới đen caro).
+- **Elevated Daylight Card (`#FFFFFF` + Hairline `#E4E4E7`):** Bề mặt thẻ nổi Hero, Command Search Bar và 4 ô Interactive Pastel Bento Grid với viền tint semantic (`Emerald #ECFDF5`, `Sky #E0F2FE`, `Coral #FFF7ED`, `Amber #FFFBEB`).
+- **Dark Accent Components (`#09090B` / `#18181B`):** Chỉ dùng cục bộ cho `<BrandMark />`, nút hành động thứ cấp Monochrome Obsidian và keycap `⌘K` tương phản cao trên nền sáng.
 
 ### 2.3. Kinetic Tri-Tone Semantic Accents (Phá Đơn Sắc — Mỗi Màu Đúng 1 Vai Nghiệp Vụ)
 > **Kỷ luật phân vai (Anti-Monochrome Rule):** Tuyệt đối KHÔNG dồn Signal Emerald cho cả 5 vai (CTA + Lương + Verified + SLA + Tech pill). Chia rõ 3 trụ màu hài hòa có đối nhiệt Lạnh–Ấm:
@@ -75,7 +73,7 @@ Mọi cặp chữ/nền đều bảo đảm tương phản tối thiểu **WCAG 
   --text-secondary: #3f3f46;
   --text-muted: #52525b;
 
-  /* Deep Carbon-Slate Dark Stage Tokens */
+  /* Dark Accent Surface Tokens (BrandMark / Secondary Obsidian Controls) */
   --stage-bg: #0b101b;
   --stage-surface: #111827;
   --stage-elevated: #1a2234;
@@ -203,15 +201,15 @@ Toàn bộ hoạt ảnh chạy trên **GPU compositor (`transform`, `opacity`, `
 
 ### 5.1. Public Flagship Layout (Trang chủ, `/search`, `/jobs/[slug]`, `/companies`, `/salary`)
 - **Top Header (`PublicShell`):**
-  - Ở trang chủ (`/`), Header gắn liền mượt vào nền Obsidian `y = 0` (chữ sáng, đường viền mờ `rgba(255,255,255,0.08)`), khi cuộn qua Hero hoặc ở các trang nội dung (`/search`, `/jobs/*`, `/companies`, `/salary`) chuyển nền kính sáng sạch `bg-white/90 backdrop-blur-md border-b border-[var(--border-default)]`.
+  - Toàn bộ site công khai dùng nền kính sáng sạch `bg-white/90 backdrop-blur-md border-b border-[var(--border-default)]` đồng bộ Playful Daylight từ `y = 0`.
   - Cụm nút **Trợ lý AI + keycap `⌘K`** nổi 3D mảnh; User menu đã đăng nhập bổ sung nút **Đăng xuất** trực tiếp.
 - **Trang chủ (`/`):**
-  1. **Deep Carbon-Slate Hero (`y = 0`):** Lưới kiến trúc hairline mờ + ánh sáng khí quyển đa cực dịu (Emerald + Electric Sky + Warm Coral), H1 `Bricolage Grotesque` căn giữa có cụm nhấn màu sống động (`phản hồi thật.` chuyển sắc Emerald → Sky), 1–2 dòng mô tả súc tích, **Command Search Bar** (input từ khóa + chọn thành phố + nút `Tìm việc` Signal Emerald + quick chips có chấm màu riêng cho `Remote` Sky / `TP.HCM` Coral / `Hà Nội` Emerald), và ngay bên dưới là **`<HeroProductStage />` 3-Tab tương tác**.
-  2. **Dual-Row `<KineticMarquee />`:** Dải băng chạy ngang 2 chiều (Kỹ năng IT & Cam kết minh bạch) kèm nút `Tạm dừng`.
+  1. **Playful Daylight Hero (`.vn-daylight-hero` + `.vn-daylight-mesh`):** Bố cục 2 cột lệch nhịp với H1 `Plus Jakarta Sans` (`PlayfulHeroHeadline` + nét gạch highlight vẽ tay), **Command Search Bar** (input từ khóa + chọn thành phố + nút `Tìm việc` Signal Emerald + quick chips có micro-SVG `Remote` / `TP.HCM` / `Hà Nội`), cột phải `<PlayfulHeroStage />` (thẻ nổi + 3 sticker nghiêng parallax), và **4-Tile Interactive Pastel Bento Grid** ngay bên dưới.
+  2. **Dual-Row `<KineticMarquee />`:** Dải băng chạy ngang 2 chiều (Tech Brand SVG Logos & Cam kết minh bạch), tự tạm dừng mượt khi `:hover` / `:focus-within` / `prefers-reduced-motion: reduce` (không phơi nút Pause lộ thiên).
   3. **Live Jobs & Verified Companies (Nền Zinc Light `#FAFAFA`):**
-     - Khi DB có tin thật (`activeJobsCount > 0`): hiển thị dải **Live Trust Strip** (số tin đang tuyển, công ty đã xác thực, SLA thực tế) + danh sách **`JobCard`** sắc nét + danh bạ công ty xác thực.
+     - Khi DB có tin thật (`activeJobsCount > 0`): hiển thị dải **Live Trust Strip** (số tin đang tuyển, công ty đã xác thực, SLA thực tế) + lưới **`JobCard`** 2 cột sắc nét + danh bạ công ty xác thực.
      - Khi DB mới launch (`0` tin): **ẩn hoàn toàn 3 ô KPI số `0`**; thay bằng khối **Dual-Track Launch** (2 thẻ sắc nét cho *Ứng viên tạo hồ sơ / nhận Job Alert* & *Doanh nghiệp mở Workspace ATS miễn phí*).
-  4. **Obsidian Bottom CTA Band:** Dải tối tương phản kết trang trước Footer sáng gọn.
+  4. **Daylight Bottom CTA Band:** Khối kêu gọi hành động sáng Tri-Tone kết trang trước Footer sáng gọn.
 - **High-Signal `JobCard`:** Giữ nguyên cấu trúc 3 vùng và các invariant kiểm thử (`.h-12.w-12.rounded-[10px]`, `Verified Domain`, SLA 90d, tối đa 4 pill Must-have `+N`, lương `font-mono tabular-nums`), nâng cấp chiều sâu viền + bóng mảnh 2 lớp, avatar công ty tự sinh màu pastel tươi từ `src/lib/brand-color.ts` (không còn xám chết), badge **`Verified Domain`** dùng **Electric Sky** (`#E0F2FE`/`#075985`), tag kỹ năng có micro-dot màu theo category, mức lương **Signal Emerald**, và mũi tên chi tiết trượt nhẹ khi hover.
 
 ### 5.2. Technical Workspace Mode (Candidate, 3-Pane Mini-ATS, Admin — Wave 2)
@@ -224,6 +222,6 @@ Toàn bộ hoạt ảnh chạy trên **GPU compositor (`transform`, `opacity`, `
 
 ## 6. Verification & Accessibility Gate
 - `html, body` dùng `overflow-x: clip` (tuyệt đối không tràn ngang ở `375px` / `390px` / `768px` / `1440px`).
-- Toàn bộ banner tự chạy có nút Pause/Play bàn phím (WCAG 2.2.2) và tắt an toàn khi `prefers-reduced-motion: reduce`.
-- Tương phản WCAG AA ≥ 4.5:1 cả trên nền **Obsidian (`#09090B`)** lẫn **Architectural Zinc (`#FAFAFA`/`#FFFFFF`)**.
+- Toàn bộ banner tự chạy tạm dừng mượt khi `:hover` / `:focus-within` (WCAG 2.2.2) và tắt an toàn khi `prefers-reduced-motion: reduce`.
+- Tương phản WCAG AA ≥ 4.5:1 trên toàn bộ bề mặt **Playful Daylight (`#FFFFFF`/`#F8FAFC`)** và **Architectural Zinc (`#FAFAFA`/`#FFFFFF`)**.
 - Giữ nguyên tốc độ **PSI ≥ 95–100**, WAVE **0 Errors / 0 Contrast Errors**, và `100%` test unit + integration + E2E PASS.

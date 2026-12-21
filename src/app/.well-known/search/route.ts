@@ -12,6 +12,7 @@ import {
   type JobSearchFilters,
 } from "@/features/jobs/schemas";
 import { PUBLIC_AGENT_MAX_BODY_BYTES } from "@/lib/constants";
+import { readBodyWithByteLimit } from "@/lib/http-body";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -63,48 +64,6 @@ function searchParamsToRecord(
     record[key] = all.length > 1 ? all : all[0];
   }
   return record;
-}
-
-async function readBodyWithByteLimit(
-  request: Request,
-  maxBytes: number
-): Promise<{ ok: true; text: string } | { ok: false }> {
-  const contentLengthHeader = request.headers.get("content-length");
-  if (contentLengthHeader !== null) {
-    const declaredLength = Number(contentLengthHeader);
-    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-      return { ok: false };
-    }
-  }
-
-  if (!request.body) {
-    const text = await request.text();
-    if (Buffer.byteLength(text, "utf8") > maxBytes) {
-      return { ok: false };
-    }
-    return { ok: true, text };
-  }
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    if (value) {
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return { ok: false };
-      }
-      chunks.push(value);
-    }
-  }
-
-  return { ok: true, text: Buffer.concat(chunks).toString("utf8") };
 }
 
 function renderSearchMarkdown(result: SearchPublicJobsResult, origin: string): string {

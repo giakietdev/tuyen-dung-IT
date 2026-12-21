@@ -4,7 +4,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
 import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
@@ -13,7 +12,7 @@ import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 
 export const metadata: Metadata = {
-  title: t("auth.signInTitle"),
+  title: t("auth.signInPageTitle"),
 };
 
 interface SignInPageProps {
@@ -30,7 +29,9 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em]">{t("auth.signInTitle")}</CardTitle>
+        <h1 className="font-display text-2xl font-bold leading-none tracking-[-0.01em] text-[var(--text-primary)]">
+          {t("auth.signInTitle")}
+        </h1>
         <CardDescription>
           Truy cập hồ sơ ứng viên, lịch phỏng vấn và Workspace tuyển dụng IT của bạn.
         </CardDescription>

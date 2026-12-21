@@ -580,7 +580,10 @@ export function WorkspaceJobsTable({
                       <span className="text-xs font-medium text-[var(--text-muted)] md:hidden">
                         Trạng thái
                       </span>
-                      <Badge variant={isAdminHidden ? "warning" : STATUS_BADGE_VARIANT[job.status]}>
+                      <Badge
+                        variant={isAdminHidden ? "warning" : STATUS_BADGE_VARIANT[job.status]}
+                        className="whitespace-nowrap"
+                      >
                         {isAdminHidden ? t("jobs.adminHiddenBadge") : t(STATUS_LABEL_KEYS[job.status])}
                       </Badge>
                     </td>

@@ -135,7 +135,7 @@ export function SkillsManager({
   total,
   page = 1,
   pageSize = 30,
-  canManageDestructiveSkills = true,
+  canManageDestructiveSkills = false,
 }: SkillsManagerProps) {
   const router = useRouter();
   const isServerPaginated = total !== undefined;
@@ -535,13 +535,13 @@ export function SkillsManager({
                       </span>
                       {skill.aliases.length > 0 ? (
                         <span className="text-[var(--text-muted)]">
-                          Aliases:{" "}
+                          Bí danh:{" "}
                           <span className="font-mono text-[var(--text-secondary)]">
                             {skill.aliases.join(", ")}
                           </span>
                         </span>
                       ) : (
-                        <span className="text-[var(--text-muted)]">Chưa có alias</span>
+                        <span className="text-[var(--text-muted)]">Chưa có bí danh</span>
                       )}
                     </div>
                   </div>

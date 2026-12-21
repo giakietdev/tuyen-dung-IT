@@ -1,27 +1,37 @@
-# Chính sách Bảo mật (Security Policy)
+# Security Policy
 
-## Phiên bản được hỗ trợ
+## Supported Versions
 
-Chỉ commit mới nhất trên nhánh `main` và bản triển khai production trực tiếp (`https://vnitjobs.me`) nhận các bản vá bảo mật chủ động.
+Active security fixes are applied to `v2` (release hardening branch) and deployed to `main` (`https://vnitjobs.me`).
 
-| Phiên bản / Nhánh | Hỗ trợ vá lỗi |
+| Branch / Deployment | Supported |
 | :--- | :---: |
-| `main` (mới nhất) | :white_check_mark: |
-| Các bản snapshot cũ hơn | :x: |
+| `main` (production live at `https://vnitjobs.me`) | :white_check_mark: |
+| `v2` (active development & hardening) | :white_check_mark: |
+| Legacy `v1-final` tag & older snapshots | :x: |
 
-## Các lớp bảo vệ tích hợp sẵn (Defense-in-Depth)
+## Defense-in-Depth Controls (VN.ITJobs v2.10)
 
-VN.ITJobs áp dụng nhiều lớp kiểm soát bảo mật xuyên suốt từ xác thực, xử lý đầu vào, tải tệp lên đến hạ tầng vận hành:
+VN.ITJobs enforces layered security controls across authentication, multi-tenant authorization, database isolation, AI safety, and file handling:
 
-- **Cách ly phiên & phân quyền:** Tách biệt cookie JWT (`HttpOnly`, `SameSite=Lax`, `Secure` ở production) giữa người dùng (`itj_token`) và quản trị viên (`itj_admin_token`), kết hợp trường `tokenVersion` thu hồi phiên tức thì và **2FA/OTP qua Email** cho Admin.
-- **Gia cố tầng Request:** Chống CSRF theo chuẩn Double-Submit (`csrf-csrf`), Helmet CSP + SRI, chống HTTP Parameter Pollution (`hpp`), lọc toán tử NoSQL injection và giới hạn tần suất đa tầng theo IPv6 `/64` kết hợp Upstash Redis nguyên tử.
-- **An toàn Upload & Stream CV riêng tư:** Kiểm tra trực tiếp chữ ký nhị phân magic-bytes (`file-type` + kiểm tra header `%PDF-` / trailer `%%EOF` và chặn JS nhúng kể cả dạng hex-escaped), áp trần **4MB** tương thích Vercel Serverless, giải mã & nén lại ảnh sang WebP bằng `sharp`, và stream file CV riêng tư với header `Cache-Control: private, no-store`.
-- **Fail-Fast cấu hình Production:** Bộ kiểm duyệt biến môi trường bằng Zod (`src/config/env.js`) chặn khởi động ứng dụng ở môi trường production nếu phát hiện secret yếu hoặc mặc định; logger Pino tự động ẩn token/cookie nhạy cảm khỏi nhật ký.
+- **Authentication, `ES256` JWKS & Instant Session Revocation:** Powered by Better Auth (`uuid` IDs, `scrypt` password hashing, Google OAuth, and `ES256` asymmetric JWKS at `/.well-known/jwks.json`). Platform administration (`/admin/*`) strictly requires `platformRole IN ('admin', 'superadmin')` **and** `twoFactorEnabled === true` (TOTP 2FA via `requirePlatformAdmin()` / `requireSuperAdmin()`). Account bans, deletions, and role demotions purge `secondaryStorage`, invalidate `cookieCache` across 4 layers (including `/api/auth/*` mutation endpoints and `async jwt.definePayload` DB checks), and protect the last active `superadmin` with `ORDER BY id ASC FOR UPDATE`.
+- **URL-Scoped Multi-Tenant RBAC:** Every `/workspace/[orgSlug]/*` page, Server Action, and Route Handler verifies `(userId, orgSlug)` directly against `organizations JOIN members` via `requireOrgMember(orgSlug, allowedRoles)` (plus `job_collaborators` via `requireJobAccess` for `hiring_manager`). Authorization never trusts `session.activeOrganizationId`.
+- **42/42 PostgreSQL Row-Level Security (RLS) & Realtime Isolation:** All 42 tables in `public` enforce `ENABLE ROW LEVEL SECURITY` with default-deny for PostgREST `anon` and `authenticated` roles. Supabase Realtime private broadcasts authenticate via Better Auth Custom OIDC (`ES256`) and a `SECURITY DEFINER` `SELECT`-only policy (`private.can_subscribe_realtime_topic`) with zero client `INSERT` permissions.
+- **Request Hardening (SSOT CSRF, Body Caps & Rate Limiting):** State-changing API routes share a single `isOriginAllowed()` CSRF helper (`Origin` + `Sec-Fetch-Site` validation), public AI/MCP/Agent endpoints enforce `readBodyWithByteLimit()` (`16 KB` cap, returning `413`), and Upstash Redis sliding-window rate limits fail open to bounded (`10,000`-entry) in-memory windows with a `2.5s` timeout.
+- **Blind Vault Reviews (7-Layer Anonymity):** Company reviews carry zero foreign keys to `users`, `jobs`, or `applications`; deduplication uses HKDF-SHA256 nullifiers keyed by a dedicated `REVIEW_PEPPER_SECRET` (enforced distinct from `BETTER_AUTH_SECRET` in production), timestamps are coarsened to UTC day, and authors can permanently sever ownership via Burn Receipt.
+- **Private CV Upload & Streaming (`4 MB` Limit):** Uploaded PDFs undergo O(N) binary magic-bytes and structural scanning (`src/lib/pdf-scanner.ts` blocking `%PDF-` spoofing, `/JavaScript`, `/ObjStm` zip bombs, and `/EmbeddedFile`), store in private storage, and stream with `Cache-Control: private, no-store`, `X-Frame-Options: SAMEORIGIN`, and `Content-Security-Policy: frame-ancestors 'self'`.
+- **3-Layer AI Safety & PDPL Compliance (Vietnam Law 91/2025/QH15):** Career Copilot and Admin AI use a deterministic Pre-Router, PII redaction (`redactCvPii` / `redactAdminAiText`), `<untrusted_data>` prompt delimiters, output URL scrubbing, and bounded `10s–12s` timeouts (`attempts: 1`). Candidate AI processing logs explicit consent (`data_consent_logs`), auto-purges rejected CVs after 30 days, and supports full JSON export and account deletion.
+- **Fail-Fast Production Configuration:** `getServerEnv()` (Zod) strips UTF-8 BOM/whitespace and aborts production startup if default dev secrets, duplicate `REVIEW_PEPPER_SECRET`, or `localhost` URLs are detected. Pino structured logs redact sensitive headers and tokens.
 
-## Báo cáo Lỗ hổng Bảo mật
+## Documented Architectural Trade-Offs
 
-Nếu bạn phát hiện lỗ hổng bảo mật trong **VN.ITJobs**, vui lòng **không** công khai trực tiếp qua GitHub Issue.
+- **Next.js App Router CSP `'unsafe-inline'`:** `vercel.json` sets strict `object-src 'none'`, `frame-ancestors 'self'`, and an allowlisted `frame-src` (4 Google Maps hosts), while retaining `'unsafe-inline'` for Next.js App Router hydration scripts without per-request nonces. Rich user HTML (`description_html`) is sanitized server-side via `sanitize-html` and plain-text fields are escaped once at render time.
+- **Supavisor `:6543` TLS Verification:** Runtime `pg.Pool` strips `sslmode`/`uselibpqcompat` and uses `ssl: { rejectUnauthorized: false }` by default on Vercel serverless when no custom Supabase root CA bundle is mounted, balancing `$0/mo` serverless compatibility against strict CA pinning.
 
-1. Sử dụng tính năng **Private Vulnerability Reporting** trên GitHub (tab *Security* → *Report a vulnerability*) hoặc liên hệ trực tiếp với tác giả qua hồ sơ GitHub [@giakietdev](https://github.com/giakietdev).
-2. Mô tả rõ các bước tái hiện, endpoint/file bị ảnh hưởng và mức độ tác động tiềm ẩn.
-3. Bạn sẽ nhận được phản hồi xác nhận ban đầu trong vòng **48 giờ** cùng lộ trình khắc phục ngay khi lỗ hổng được tái hiện.
+## Reporting a Vulnerability
+
+If you discover a security vulnerability in **VN.ITJobs**, please **do not** open a public GitHub issue.
+
+1. Report privately via **GitHub Private Vulnerability Reporting** (*Security* tab → *Report a vulnerability*) or contact [@giakietdev](https://github.com/giakietdev).
+2. Include reproduction steps, affected endpoint or file path, and potential impact.
+3. You will receive an initial acknowledgement within **48 hours** along with a remediation timeline once reproduced.

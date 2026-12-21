@@ -148,14 +148,8 @@ export async function getJobApplyContext(
 
   const cooldownCutoff = new Date(now.getTime() - COOLDOWN_MS);
 
-  const [
-    cvRows,
-    [profileRow],
-    blockCheck,
-    [activeApp],
-    [recentClosedApp],
-    hasAiConsent,
-  ] = await Promise.all([
+  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch): 3 + 3
+  const [cvRows, [profileRow], blockCheck] = await Promise.all([
     db
       .select({
         id: candidateCvs.id,
@@ -181,6 +175,9 @@ export async function getJobApplyContext(
       .where(eq(candidateProfiles.userId, userId))
       .limit(1),
     checkCandidateBlocksOrganization(userId, jobRow.organizationId),
+  ]);
+
+  const [[activeApp], [recentClosedApp], hasAiConsent] = await Promise.all([
     db
       .select({ id: applications.id })
       .from(applications)

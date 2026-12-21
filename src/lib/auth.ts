@@ -12,21 +12,50 @@ import { users } from "@/db/schema";
 import { ac, orgRoles } from "@/features/auth/permissions";
 import { renderOrgInviteEmail, renderOtpEmail } from "@/lib/email-templates";
 import { getServerEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import { sendEmail } from "@/lib/mail";
-import { createBetterAuthSecondaryStorage, getRedisClient } from "@/lib/redis";
+import {
+  createBetterAuthSecondaryStorage,
+  getRedisClient,
+  withRedisTimeout,
+} from "@/lib/redis";
 
 const env = getServerEnv();
 const appOrigin = env.APP_URL.replace(/\/+$/, "");
 const REVOKED_SESSIONS_TTL_SECONDS = 7 * 24 * 60 * 60;
+const MAX_LOCAL_COUNTERS = 10_000;
 
 interface MemoryCounter {
   count: number;
   expiresAt: number | null;
 }
 
+function pruneExpiredCounters(store: Map<string, MemoryCounter>, now: number): void {
+  for (const [entryKey, entry] of store.entries()) {
+    if (entry.expiresAt !== null && entry.expiresAt <= now) {
+      store.delete(entryKey);
+    }
+  }
+}
+
+function evictLocalCountersIfFull(store: Map<string, MemoryCounter>, now: number): void {
+  if (store.size < MAX_LOCAL_COUNTERS) {
+    return;
+  }
+  pruneExpiredCounters(store, now);
+  while (store.size >= MAX_LOCAL_COUNTERS) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
+    }
+    store.delete(oldestKey);
+  }
+}
+
 /**
  * Adapts src/lib/redis.ts SecondaryStorage to Better Auth 1.7's full contract
- * (adding getAndDelete and fixed-window increment for distributed rate limiting).
+ * (adding getAndDelete and fixed-window increment for distributed rate limiting)
+ * with bounded Upstash timeouts and fail-open local fallbacks.
  */
 function buildAuthSecondaryStorage() {
   const base = createBetterAuthSecondaryStorage();
@@ -39,8 +68,19 @@ function buildAuthSecondaryStorage() {
     async getAndDelete(key: string): Promise<string | null> {
       const redis = getRedisClient();
       if (redis) {
-        const value = await redis.getdel<string>(key);
-        return value ?? null;
+        try {
+          const value = await withRedisTimeout(
+            redis.getdel<string>(key),
+            "authSecondaryStorage.getAndDelete"
+          );
+          return value ?? null;
+        } catch (err) {
+          logger.warn(
+            { err },
+            "Upstash Redis authSecondaryStorage.getAndDelete failed; failing open to null"
+          );
+          return null;
+        }
       }
       const value = await base.get(key);
       if (value !== null) {
@@ -51,16 +91,34 @@ function buildAuthSecondaryStorage() {
     async increment(key: string, ttl: number): Promise<number> {
       const redis = getRedisClient();
       if (redis) {
-        const count = await redis.incr(key);
-        if (count === 1 && ttl > 0) {
-          await redis.expire(key, Math.ceil(ttl));
+        try {
+          const count = await withRedisTimeout(
+            redis.incr(key),
+            "authSecondaryStorage.increment.incr"
+          );
+          if (count === 1 && ttl > 0) {
+            await withRedisTimeout(
+              redis.expire(key, Math.ceil(ttl)),
+              "authSecondaryStorage.increment.expire"
+            );
+          }
+          return count;
+        } catch (err) {
+          logger.warn(
+            { err },
+            "Upstash Redis authSecondaryStorage.increment failed; falling back to bounded localCounters"
+          );
         }
-        return count;
       }
 
       const now = Date.now();
       const existing = localCounters.get(key);
       if (!existing || (existing.expiresAt !== null && existing.expiresAt <= now)) {
+        if (!existing) {
+          evictLocalCountersIfFull(localCounters, now);
+        } else {
+          localCounters.delete(key);
+        }
         const expiresAt = ttl > 0 ? now + ttl * 1000 : null;
         localCounters.set(key, { count: 1, expiresAt });
         return 1;
@@ -122,11 +180,21 @@ export async function revokeUserSecondarySessions(userId: string): Promise<numbe
 }
 
 /**
- * Removes the `revoked-sessions-before-${userId}` stamp from secondaryStorage
- * when a previously suspended account is unbanned so immediate sign-in is unaffected by clock skew.
+ * Reads `revoked-sessions-before-${userId}` from secondaryStorage safely (fail-open).
+ * Returns the epoch-ms timestamp before which sessions were revoked, or null if absent/unavailable.
  */
-export async function clearUserSessionRevocationStamp(userId: string): Promise<void> {
-  await authSecondaryStorage.delete(`revoked-sessions-before-${userId}`);
+export async function getUserSessionRevocationStamp(userId: string): Promise<number | null> {
+  try {
+    const raw = await authSecondaryStorage.get(`revoked-sessions-before-${userId}`);
+    if (raw === null || raw === undefined) {
+      return null;
+    }
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch (err) {
+    logger.warn({ err }, "Failed to read user session revocation stamp; failing open");
+    return null;
+  }
 }
 
 const OTP_PURPOSE_LABELS: Record<string, string> = {
@@ -316,6 +384,9 @@ export const auth = betterAuth({
       },
     }),
     jwt({
+      // Only mint ES256 JWTs on explicit /api/auth/token & /api/realtime/token calls;
+      // prevents Better Auth's /get-session after-hook from invoking async definePayload on every session read.
+      disableSettingJwtHeader: true,
       jwks: {
         keyPairConfig: {
           alg: "ES256",
@@ -325,15 +396,28 @@ export const auth = betterAuth({
         issuer: appOrigin,
         audience: appOrigin,
         expirationTime: "15m",
-        definePayload: ({ user }) => {
-          const platformRole =
-            typeof (user as Record<string, unknown>).platformRole === "string"
-              ? ((user as Record<string, unknown>).platformRole as string)
-              : "user";
+        definePayload: async ({ user }) => {
+          const [dbUser] = await db
+            .select({
+              platformRole: users.platformRole,
+              bannedAt: users.bannedAt,
+              deletedAt: users.deletedAt,
+            })
+            .from(users)
+            .where(eq(users.id, user.id))
+            .limit(1);
+
+          if (!dbUser || dbUser.deletedAt !== null || dbUser.bannedAt !== null) {
+            throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_INACTIVE",
+              message: "Account is inactive",
+            });
+          }
+
           return {
             sub: user.id,
             role: "authenticated",
-            platform_role: platformRole,
+            platform_role: dbUser.platformRole,
           };
         },
       },

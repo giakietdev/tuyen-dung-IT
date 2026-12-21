@@ -1,23 +1,15 @@
 <div align="center">
 
-<img src="./public/assets/images/logo.svg" width="76" alt="VN.ITJobs Logo" />
+<img src="./public/icon.svg" width="68" alt="VN.ITJobs Logo" />
 
 # VN.ITJobs
 
-**Full-stack IT Job Board, Employer ATS & Installable PWA with 1–5 ms Zero-COLLSCAN MongoDB queries, defense-in-depth security, and Gemini AI screening.**
+**Next.js 16 App Router · PostgreSQL 16 + Drizzle (42 RLS tables) · Better Auth 2FA · Gemini AI · `$0/mo` Production.**
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-vnitjobs.me-0088FF?style=for-the-badge&logo=vercel&logoColor=white)](https://vnitjobs.me)
+[![Live](https://img.shields.io/badge/Live-vnitjobs.me-059669?style=for-the-badge&logo=vercel&logoColor=white)](https://vnitjobs.me)
 [![CI](https://img.shields.io/github/actions/workflow/status/giakietdev/tuyen-dung-IT/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/giakietdev/tuyen-dung-IT/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-754_Jest_%2B_5_Playwright_E2E-16a34a?style=for-the-badge&logo=jest&logoColor=white)](./docs/PERFORMANCE.md)
-
-![Node.js 22](https://img.shields.io/badge/Node.js-22.x-339933?style=flat-square&logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express-4.21-000000?style=flat-square&logo=express&logoColor=white)
-![Pug SSR](https://img.shields.io/badge/Pug-SSR-A86454?style=flat-square&logo=pug&logoColor=white)
-![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47a248?style=flat-square&logo=mongodb&logoColor=white)
-![Gemini AI](https://img.shields.io/badge/Google_Gemini-AI-4285F4?style=flat-square&logo=googlegemini&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ed?style=flat-square&logo=docker&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/License-MIT-eab308?style=flat-square)](./LICENSE)
+[![Tests](https://img.shields.io/badge/Tests-552_Vitest_%2B_25_Playwright_E2E-0284c7?style=for-the-badge&logo=vitest&logoColor=white)](./docs/v2/STATUS.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-ea580c?style=for-the-badge)](./LICENSE)
 
 </div>
 
@@ -27,73 +19,91 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="./docs/screenshots/01-homepage.png" alt="VN.ITJobs Homepage & AI Matching" /></td>
-    <td width="50%"><img src="./docs/screenshots/02-job-search.png" alt="Multi-Filter IT Job Search" /></td>
+    <td width="50%"><img src="./docs/screenshots/01-home-v2.png" alt="Daylight Discovery and Job Deck" /></td>
+    <td width="50%"><img src="./docs/screenshots/02-ats-3pane-v2.png" alt="3-Pane Mini-ATS and Blind Scorecard" /></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Homepage &amp; AI Job Matching</b></sub></td>
-    <td align="center"><sub><b>Multi-Dimensional IT Job Search</b></sub></td>
+    <td align="center"><sub><b>Daylight Discovery &amp; Job Deck</b></sub></td>
+    <td align="center"><sub><b>3-Pane Mini-ATS &amp; Blind Scorecard</b></sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="./docs/screenshots/03-salary-benchmark.png" alt="IT Salary Benchmark Tool" /></td>
-    <td width="50%"><img src="./docs/screenshots/04-companies.png" alt="IT Company Directory & Reviews" /></td>
+    <td width="50%"><img src="./docs/screenshots/03-company-reviews-map-v2.png" alt="Verified Anonymous Reviews and Office Map" /></td>
+    <td width="50%"><img src="./docs/screenshots/04-admin-console-v2.png" alt="Admin 2FA Console and AI Moderation" /></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>IT Salary Benchmark &amp; Insights</b></sub></td>
-    <td align="center"><sub><b>Company Profiles &amp; Verified Reviews</b></sub></td>
+    <td align="center"><sub><b>Verified Anonymous Reviews &amp; Office Map</b></sub></td>
+    <td align="center"><sub><b>Admin 2FA Console &amp; AI Moderation</b></sub></td>
   </tr>
 </table>
 
----
+## Engineering Highlights
 
-## Key Highlights
-
-- **1–5 ms Query Latency (0 COLLSCAN across 10k Jobs):** ESR compound, multikey (`skills.slug`), and TTL indexes verified via MongoDB `explain("executionStats")` plus `$group` aggregation to eliminate N+1 queries.
-- **754 Jest (67 Suites) + 5 Playwright E2E & 0-Warning ESLint CI:** Covers RBAC, concurrency, PWA flows, red-team security suites, Docker non-root build, `/healthz` + `/health` probes, and `SIGTERM` exit-0 verification.
-- **Defense-in-Depth Auth & Upload Hardening:** Separate HttpOnly JWTs + `tokenVersion` instant revocation, Admin Email 2FA/OTP, Double-Submit CSRF, IPv6 `/64` Upstash Redis rate limiting, and 4 MB **PDF Magic-Bytes** inspection (blocking hex-escaped embedded JS) with private `no-store` streaming.
-- **Full Employer ATS & Installable PWA:** Kanban CV review, `.ics` interview scheduling, Team RBAC, Unicode PDF CV builder, plus Service Worker offline fallback, CSS View Transitions, and 0 ms-LCP standalone splash.
-- **Gemini AI & Agent Readiness:** Tool-calling career chatbot, PII-redacted CV screening & mock interviews (with safe local fallback), OpenAPI 3.1, MCP endpoint, and `npx vn-itjobs` CLI.
-
----
+- **Blind Vault Reviews (7-Layer Anonymity + HKDF-SHA256):** Zero author FK, UTC-day coarsening, distinct `REVIEW_PEPPER_SECRET` nullifiers, Burn Receipt, and 4-threat anti-astroturfing defense.
+- **Zero-Deadlock Concurrency:** Deterministic `ORDER BY id ASC FOR UPDATE` + `btree_gist` exclusion constraints for Panel Self-Scheduling and strict `jobs → applications → offers` lock ordering for Offer Headcount.
+- **URL-Scoped Multi-Tenant RBAC + 42/42 RLS + Zero-Polling Bell:** Every `/workspace/[orgSlug]` route verifies `(userId, orgSlug)` directly against `members`/`job_collaborators`, backed by default-deny PostgreSQL RLS and visibility-throttled notifications.
+- **3-Layer AI Safety & PDPL (Law 91/2025/QH15):** Domain-locked Pre-Router, PII redaction (`redactCvPii`/`redactAdminAiText`), `<untrusted_data>` prompt isolation, explicit consent logs, 30-day CV auto-purge, JSON export, and instant session revocation.
+- **`$0/mo` Production + Agent Readiness:** Runs on Vercel Hobby (`sin1`), Supabase Free (`pg.Pool` `:6543`), Upstash Redis REST, Resend, and GitHub Actions Cron, exposing JSON-RPC `/mcp` (6 read-only tools), `/openapi.json`, and `/llms.txt`.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Client["Browser / Installable PWA / AI Agent"] --> Sec["Express Security Layer<br/>Helmet CSP · CSRF · IPv6 /64 Redis Rate Limit · HPP"]
-    Sec --> Auth["Auth & RBAC<br/>HttpOnly JWT · tokenVersion · Admin 2FA/OTP · OAuth"]
-    Auth --> Portals["4 Portals<br/>Public · Candidate · Employer ATS · Admin CMS"]
-    Auth --> AI["Gemini AI & Agent Layer<br/>CV Screening · Interview Coach · MCP · OpenAPI 3.1"]
-    Portals --> DB[("MongoDB + Mongoose<br/>17 Models · Zero-COLLSCAN IXSCAN")]
-    Portals --> Cache["Node-Cache TTL<br/>& 4 MB Magic-Bytes Storage"]
-    AI --> Gemini["Google Gemini API"]
+    Client["Browser / PWA / AI Agent"] --> Proxy["src/proxy.ts (Auth Gate + Private noindex)"]
+    Proxy --> App["Next.js 16 App Router (RSC, Actions, API)"]
+    App --> Auth["Better Auth (UUID, TOTP 2FA, ES256 JWKS)"]
+    App --> DB[("PostgreSQL 16 + Drizzle (42 RLS Tables)")]
+    App --> Redis[("Upstash Redis REST (Fail-Open Memory Fallback)")]
+    App --> Storage["Supabase Storage (4 MB Private CV PDF)"]
+    App --> Realtime["Supabase Realtime (Custom OIDC Broadcast)"]
+    App --> AI["Gemini AI (3-Layer Safety + 10s Bounded Timeout)"]
+    App --> Mail["Resend Mail (OTP, .ics, Alerts)"]
 ```
-
----
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/giakietdev/tuyen-dung-IT.git
-cd tuyen-dung-IT && cp .env.example .env
-docker compose up --build -d
-docker compose exec app npm run seed
+git clone https://github.com/giakietdev/tuyen-dung-IT.git && cd tuyen-dung-IT
+cp .env.example .env.local
+docker compose up -d
+pnpm install && pnpm db:migrate && pnpm db:seed && pnpm dev
 ```
 
-Open `http://localhost:3000` (Admin: `http://localhost:3000/admin` — run `npm run create-admin` to create a superadmin; seeded demo accounts are listed in [`docs/REVIEWER_GUIDE.md`](./docs/REVIEWER_GUIDE.md)).
+Open `http://localhost:3000`. Upstash Redis, Resend, Supabase Storage, and Gemini AI degrade gracefully to local fallbacks when unset.
 
----
+<details>
+<summary><b>Demo Accounts &amp; 4-Portal Walkthrough</b></summary>
 
-## Documentation Index
+| Portal | Route | Seeded Account | Password / 2FA |
+| :--- | :--- | :--- | :--- |
+| **Platform Admin** | `/admin` | `admin@vnitjobs.me` (`superadmin`) | `VnItJobs@2026!` · Backup code `VNIT-1001` |
+| **Employer Owner** | `/workspace/techviet-labs/applicants` | `hr-lead@techviet.vn` | `VnItJobs@2026!` |
+| **Hiring Manager** | `/workspace/techviet-labs/applicants` | `techlead@techviet.vn` | `VnItJobs@2026!` |
+| **Candidate** | `/candidate` | `dev.minh@example.com` | `VnItJobs@2026!` |
 
-| Document | Description |
+</details>
+
+<details>
+<summary><b>Engineering Guardrails &amp; Architecture Trade-Offs</b></summary>
+
+- **Static Architecture Guardrails (`tests/unit/architecture.guard.test.ts`):** Enforces zero root `layout.tsx` canonical/OG URL overrides, public docs hygiene, bounded Gemini timeouts + `attempts: 1`, dynamic extension schema resolution (`unaccent`/`pg_trgm`), and `sb_secret_` Bearer protection.
+- **Supavisor `:6543` Stability:** Uses `pg.Pool` (`drizzle-orm/node-postgres`) with `<= 4` concurrent queries per request batch and sequential queries inside transactions.
+- **Documented Trade-Offs:** Next.js App Router CSP uses `'unsafe-inline'` (no per-request nonce); Supavisor `:6543` TLS defaults to `rejectUnauthorized: false` without a custom CA bundle (documented in [`SECURITY.md`](./SECURITY.md)).
+
+</details>
+
+<details>
+<summary><b>Documentation Index</b></summary>
+
+| Document | Scope |
 | :--- | :--- |
-| [**Reviewer Guide**](./docs/REVIEWER_GUIDE.md) | 4-portal walkthrough, demo accounts, and 10-minute verification checklist |
-| [**System Specifications**](./docs/SPECIFICATIONS.md) | Architecture, 17 Mongoose models, ATS workflows, and security matrix |
-| [**Architectural Decisions (ADRs)**](./docs/DECISIONS.md) | Design trade-offs across search indexing, CSRF, uploads, and AI safety |
-| [**Performance & Benchmarks**](./docs/PERFORMANCE.md) | 10k-job MongoDB `executionStats` report (1–5 ms, 0 COLLSCAN) and cache TTLs |
-| [**OpenAPI 3.1**](./public/openapi.json) · [**Agent Context (`/llms.txt`)**](./public/llms.txt) | Machine-readable REST v1 + MCP docs and AI agent guide |
-| [**Security Policy**](./SECURITY.md) · [**MIT License**](./LICENSE) | Hardening summary, responsible disclosure, and licensing |
+| [`docs/v2/SPEC.md`](./docs/v2/SPEC.md) | Product & functional specification across all 4 portals |
+| [`docs/v2/ARCHITECTURE.md`](./docs/v2/ARCHITECTURE.md) | System topology, 42 PostgreSQL tables, auth, Realtime, and cron design |
+| [`docs/v2/DESIGN.md`](./docs/v2/DESIGN.md) | Playful Startup Craft Daylight design system & WCAG AA tokens |
+| [`docs/v2/ROADMAP.md`](./docs/v2/ROADMAP.md) · [`docs/v2/STATUS.md`](./docs/v2/STATUS.md) | Release milestones, audit remediation ledger, and CI verification evidence |
+| [`SECURITY.md`](./SECURITY.md) | Defense-in-depth controls, documented trade-offs, and disclosure policy |
+| [`public/openapi.json`](./public/openapi.json) · [`public/llms.txt`](./public/llms.txt) | OpenAPI 3.1 REST v1 spec, MCP `/mcp`, and AI agent discovery guide |
+
+</details>
 
 ---
 

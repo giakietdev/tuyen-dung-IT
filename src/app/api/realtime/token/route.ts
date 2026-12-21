@@ -26,9 +26,27 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const tokenResult = await auth.api.getToken({
-    headers: request.headers,
-  });
+  let tokenResult: Awaited<ReturnType<typeof auth.api.getToken>>;
+  try {
+    tokenResult = await auth.api.getToken({
+      headers: request.headers,
+    });
+  } catch (error) {
+    const statusCode =
+      error && typeof error === "object" && "statusCode" in error && typeof error.statusCode === "number"
+        ? error.statusCode
+        : 500;
+    if (statusCode === 403) {
+      return NextResponse.json(
+        { error: "Account is no longer active or has been suspended", code: "ACCOUNT_INACTIVE" },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+    return NextResponse.json(
+      { error: "Failed to mint realtime token", code: "TOKEN_ERROR" },
+      { status: statusCode === 401 ? 401 : 500, headers: NO_STORE_HEADERS }
+    );
+  }
 
   if (!tokenResult?.token) {
     return NextResponse.json(

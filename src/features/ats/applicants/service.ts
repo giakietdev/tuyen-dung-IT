@@ -3,7 +3,6 @@ import { db } from "@/db";
 import {
   applicationEvents,
   applications,
-  interviewerAvailabilitySlots,
   interviewRounds,
   interviewSlotOptions,
   jobPipelineStages,
@@ -16,6 +15,7 @@ import {
   type PipelineStageType,
 } from "@/db/schema";
 import { assertContextJobAccess } from "@/features/ats/applicants/queries";
+import { releaseBookedSlotsOrdered } from "@/features/ats/scheduling/slot-release";
 import {
   addApplicationInternalNoteSchema,
   moveApplicationStageSchema,
@@ -578,20 +578,8 @@ export async function rejectApplication(
     let releasedSlotsCount = 0;
     if (cancelledRounds.length > 0) {
       const roundIds = cancelledRounds.map((r) => r.id);
-      const releasedSlots = await tx
-        .update(interviewerAvailabilitySlots)
-        .set({
-          status: "open",
-          bookedByRoundId: null,
-        })
-        .where(
-          and(
-            inArray(interviewerAvailabilitySlots.bookedByRoundId, roundIds),
-            eq(interviewerAvailabilitySlots.status, "booked")
-          )
-        )
-        .returning({ id: interviewerAvailabilitySlots.id });
-      releasedSlotsCount = releasedSlots.length;
+      const releasedSlotIds = await releaseBookedSlotsOrdered(tx, roundIds);
+      releasedSlotsCount = releasedSlotIds.length;
 
       await tx
         .update(interviewSlotOptions)

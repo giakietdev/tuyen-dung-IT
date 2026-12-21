@@ -1,5 +1,6 @@
 import { Redis } from "@upstash/redis";
 import { getServerEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
 
 export interface SecondaryStorage {
   get: (key: string) => Promise<string | null>;
@@ -12,9 +13,38 @@ interface MemoryEntry {
   expiresAt: number | null;
 }
 
-const MAX_MEMORY_ENTRIES = 10_000;
+export const REDIS_OP_TIMEOUT_MS = 2_500;
+export const MAX_MEMORY_ENTRIES = 10_000;
 
 let cachedRedis: { url: string; token: string; client: Redis } | null = null;
+
+/**
+ * Races an Upstash Redis promise against a bounded timer (default 2,500ms)
+ * and always clears the timer so serverless functions never hang or leak handles.
+ */
+export async function withRedisTimeout<T>(
+  op: Promise<T>,
+  label: string,
+  timeoutMs: number = REDIS_OP_TIMEOUT_MS
+): Promise<T> {
+  // Prevent unhandledRejection if `op` rejects after timeout already settled the race
+  void op.catch(() => undefined);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Upstash Redis timeout after ${timeoutMs}ms (${label})`));
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([op, timeoutPromise]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 /**
  * Returns a shared Upstash REST Redis client when configured, or null locally/in CI.
@@ -49,9 +79,45 @@ function pruneExpiredEntries(store: Map<string, MemoryEntry>, now: number): void
   }
 }
 
+function getMemoryEntry(store: Map<string, MemoryEntry>, key: string): string | null {
+  const entry = store.get(key);
+  if (!entry) {
+    return null;
+  }
+  if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
+    store.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function setBoundedMemoryEntry(
+  store: Map<string, MemoryEntry>,
+  key: string,
+  value: string,
+  ttl?: number
+): void {
+  const now = Date.now();
+  if (!store.has(key) && store.size >= MAX_MEMORY_ENTRIES) {
+    pruneExpiredEntries(store, now);
+    while (store.size >= MAX_MEMORY_ENTRIES) {
+      const oldestKey = store.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      store.delete(oldestKey);
+    }
+  }
+  const expiresAt = ttl !== undefined && ttl > 0 ? now + ttl * 1000 : null;
+  if (store.has(key)) {
+    store.delete(key);
+  }
+  store.set(key, { value, expiresAt });
+}
+
 /**
  * Better Auth secondaryStorage adapter using Upstash Redis in production
- * and a bounded in-memory TTL Map fallback for local dev/CI.
+ * with bounded timeout + fail-open fallback to a bounded in-memory TTL Map.
  */
 export function createBetterAuthSecondaryStorage(): SecondaryStorage {
   const memoryStore = new Map<string, MemoryEntry>();
@@ -60,45 +126,57 @@ export function createBetterAuthSecondaryStorage(): SecondaryStorage {
     async get(key: string): Promise<string | null> {
       const redis = getRedisClient();
       if (redis) {
-        const value = await redis.get<string>(key);
-        return value ?? null;
+        try {
+          const value = await withRedisTimeout(
+            redis.get<string>(key),
+            "secondaryStorage.get"
+          );
+          return value ?? null;
+        } catch (err) {
+          logger.warn(
+            { err },
+            "Upstash Redis secondaryStorage.get failed; falling back to bounded memoryStore"
+          );
+        }
       }
 
-      const entry = memoryStore.get(key);
-      if (!entry) {
-        return null;
-      }
-      if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
-        memoryStore.delete(key);
-        return null;
-      }
-      return entry.value;
+      return getMemoryEntry(memoryStore, key);
     },
 
     async set(key: string, value: string, ttl?: number): Promise<void> {
       const redis = getRedisClient();
       if (redis) {
-        if (ttl !== undefined && ttl > 0) {
-          await redis.set(key, value, { ex: Math.ceil(ttl) });
-        } else {
-          await redis.set(key, value);
+        try {
+          const op =
+            ttl !== undefined && ttl > 0
+              ? redis.set(key, value, { ex: Math.ceil(ttl) })
+              : redis.set(key, value);
+          await withRedisTimeout(op, "secondaryStorage.set");
+          return;
+        } catch (err) {
+          logger.warn(
+            { err },
+            "Upstash Redis secondaryStorage.set failed; falling back to bounded memoryStore"
+          );
         }
-        return;
       }
 
-      const now = Date.now();
-      if (memoryStore.size >= MAX_MEMORY_ENTRIES) {
-        pruneExpiredEntries(memoryStore, now);
-      }
-      const expiresAt = ttl !== undefined && ttl > 0 ? now + ttl * 1000 : null;
-      memoryStore.set(key, { value, expiresAt });
+      setBoundedMemoryEntry(memoryStore, key, value, ttl);
     },
 
     async delete(key: string): Promise<void> {
       const redis = getRedisClient();
       if (redis) {
-        await redis.del(key);
-        return;
+        try {
+          await withRedisTimeout(redis.del(key), "secondaryStorage.delete");
+          memoryStore.delete(key);
+          return;
+        } catch (err) {
+          logger.warn(
+            { err },
+            "Upstash Redis secondaryStorage.delete failed; falling back to bounded memoryStore"
+          );
+        }
       }
       memoryStore.delete(key);
     },

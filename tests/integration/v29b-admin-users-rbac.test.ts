@@ -614,9 +614,9 @@ describe("v2.9-B Admin Users RBAC, Session Ban Enforcement & Concurrency Safety"
       .where(eq(sessions.userId, targetAdmin.user.id));
     expect(remainingDbSessions).toHaveLength(0);
 
-    // Bypassing cookie cache confirms session is gone
+    // Even without ?disableCookieCache=true, real cookieCache revocation returns null immediately
     const sessionCheckRes = await authGet(
-      new Request("http://localhost:3000/api/auth/get-session?disableCookieCache=true", {
+      new Request("http://localhost:3000/api/auth/get-session", {
         method: "GET",
         headers: targetAdmin.headers,
       })

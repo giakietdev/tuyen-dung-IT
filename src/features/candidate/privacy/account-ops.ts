@@ -15,12 +15,12 @@ import {
   dataConsentLogs,
   interviewRounds,
   interviewSlotOptions,
-  interviewerAvailabilitySlots,
   jobAlerts,
   jobCollaborators,
   jobPipelineStages,
   jobs,
   members,
+  notifications,
   offers,
   organizations,
   reviewerModerationTokens,
@@ -30,6 +30,7 @@ import {
   twoFactors,
   users,
 } from "@/db/schema";
+import { releaseBookedSlotsOrdered } from "@/features/ats/scheduling/slot-release";
 import { buildCvAutofillCacheKeyPrefix } from "@/features/candidate/privacy/ai-consent";
 import {
   deriveAuthorVaultHash,
@@ -251,20 +252,9 @@ export async function exportCandidatePersonalData(
   now: Date = new Date()
 ): Promise<CandidateExportPayload> {
   const authorVaultHash = deriveAuthorVaultHash(userId);
-  const [
-    [userRow],
-    [profileRow],
-    cvRows,
-    appRows,
-    inviteRows,
-    savedRows,
-    followRows,
-    alertRows,
-    blockedCompanyRows,
-    blockedDomainRows,
-    consentRows,
-    unburnedReviewRows,
-  ] = await Promise.all([
+
+  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch)
+  const [[userRow], [profileRow], cvRows, appRows] = await Promise.all([
     db
       .select({
         id: users.id,
@@ -325,6 +315,17 @@ export async function exportCandidatePersonalData(
       .innerJoin(organizations, eq(applications.organizationId, organizations.id))
       .where(eq(applications.candidateUserId, userId))
       .orderBy(desc(applications.createdAt)),
+  ]);
+
+  if (!userRow || userRow.deletedAt !== null) {
+    throw new CandidateAccountOpsError(
+      "Không tìm thấy tài khoản đang hoạt động.",
+      404,
+      "USER_NOT_FOUND"
+    );
+  }
+
+  const [inviteRows, savedRows, followRows, alertRows] = await Promise.all([
     db
       .select({
         id: talentInvites.id,
@@ -382,68 +383,64 @@ export async function exportCandidatePersonalData(
       .from(jobAlerts)
       .where(eq(jobAlerts.userId, userId))
       .orderBy(desc(jobAlerts.createdAt)),
-    db
-      .select({
-        organizationId: candidateBlockedCompanies.organizationId,
-        organizationName: organizations.name,
-        organizationSlug: organizations.slug,
-        createdAt: candidateBlockedCompanies.createdAt,
-      })
-      .from(candidateBlockedCompanies)
-      .innerJoin(organizations, eq(candidateBlockedCompanies.organizationId, organizations.id))
-      .where(eq(candidateBlockedCompanies.candidateUserId, userId))
-      .orderBy(desc(candidateBlockedCompanies.createdAt)),
-    db
-      .select({
-        emailDomain: candidateBlockedDomains.emailDomain,
-        createdAt: candidateBlockedDomains.createdAt,
-      })
-      .from(candidateBlockedDomains)
-      .where(eq(candidateBlockedDomains.candidateUserId, userId))
-      .orderBy(desc(candidateBlockedDomains.createdAt)),
-    db
-      .select({
-        id: dataConsentLogs.id,
-        consentType: dataConsentLogs.consentType,
-        targetEntityId: dataConsentLogs.targetEntityId,
-        policyVersion: dataConsentLogs.policyVersion,
-        granted: dataConsentLogs.granted,
-        createdAt: dataConsentLogs.createdAt,
-      })
-      .from(dataConsentLogs)
-      .where(eq(dataConsentLogs.userId, userId))
-      .orderBy(desc(dataConsentLogs.createdAt)),
-    db
-      .select({
-        id: companyReviews.id,
-        organizationId: companyReviews.organizationId,
-        organizationName: organizations.name,
-        organizationSlug: organizations.slug,
-        proofTier: companyReviews.proofTier,
-        reviewTrack: companyReviews.reviewTrack,
-        status: companyReviews.status,
-        overallRating: companyReviews.overallRating,
-        isRecommended: companyReviews.isRecommended,
-        titlePlain: companyReviews.titlePlain,
-        prosPlain: companyReviews.prosPlain,
-        consPlain: companyReviews.consPlain,
-        editableUntil: companyReviews.editableUntil,
-        visibleAt: companyReviews.visibleAt,
-        createdAt: companyReviews.createdAt,
-      })
-      .from(companyReviews)
-      .innerJoin(organizations, eq(companyReviews.organizationId, organizations.id))
-      .where(eq(companyReviews.authorVaultHash, authorVaultHash))
-      .orderBy(desc(companyReviews.updatedAt)),
   ]);
 
-  if (!userRow || userRow.deletedAt !== null) {
-    throw new CandidateAccountOpsError(
-      "Không tìm thấy tài khoản đang hoạt động.",
-      404,
-      "USER_NOT_FOUND"
-    );
-  }
+  const [blockedCompanyRows, blockedDomainRows, consentRows, unburnedReviewRows] =
+    await Promise.all([
+      db
+        .select({
+          organizationId: candidateBlockedCompanies.organizationId,
+          organizationName: organizations.name,
+          organizationSlug: organizations.slug,
+          createdAt: candidateBlockedCompanies.createdAt,
+        })
+        .from(candidateBlockedCompanies)
+        .innerJoin(organizations, eq(candidateBlockedCompanies.organizationId, organizations.id))
+        .where(eq(candidateBlockedCompanies.candidateUserId, userId))
+        .orderBy(desc(candidateBlockedCompanies.createdAt)),
+      db
+        .select({
+          emailDomain: candidateBlockedDomains.emailDomain,
+          createdAt: candidateBlockedDomains.createdAt,
+        })
+        .from(candidateBlockedDomains)
+        .where(eq(candidateBlockedDomains.candidateUserId, userId))
+        .orderBy(desc(candidateBlockedDomains.createdAt)),
+      db
+        .select({
+          id: dataConsentLogs.id,
+          consentType: dataConsentLogs.consentType,
+          targetEntityId: dataConsentLogs.targetEntityId,
+          policyVersion: dataConsentLogs.policyVersion,
+          granted: dataConsentLogs.granted,
+          createdAt: dataConsentLogs.createdAt,
+        })
+        .from(dataConsentLogs)
+        .where(eq(dataConsentLogs.userId, userId))
+        .orderBy(desc(dataConsentLogs.createdAt)),
+      db
+        .select({
+          id: companyReviews.id,
+          organizationId: companyReviews.organizationId,
+          organizationName: organizations.name,
+          organizationSlug: organizations.slug,
+          proofTier: companyReviews.proofTier,
+          reviewTrack: companyReviews.reviewTrack,
+          status: companyReviews.status,
+          overallRating: companyReviews.overallRating,
+          isRecommended: companyReviews.isRecommended,
+          titlePlain: companyReviews.titlePlain,
+          prosPlain: companyReviews.prosPlain,
+          consPlain: companyReviews.consPlain,
+          editableUntil: companyReviews.editableUntil,
+          visibleAt: companyReviews.visibleAt,
+          createdAt: companyReviews.createdAt,
+        })
+        .from(companyReviews)
+        .innerJoin(organizations, eq(companyReviews.organizationId, organizations.id))
+        .where(eq(companyReviews.authorVaultHash, authorVaultHash))
+        .orderBy(desc(companyReviews.updatedAt)),
+    ]);
 
   const appIds = appRows.map((row) => row.id);
   const eventsByAppId = new Map<
@@ -663,23 +660,54 @@ export async function deleteCandidateAccount(
   const anonymizedEmail = `deleted-${params.userId}@deleted.vnitjobs.me`;
 
   const txOutcome = await db.transaction(async (tx) => {
-    const [lockedUser] = await tx
+    // Deterministic lock ordering matching `users-service.ts:lockUsersForModeration`
+    // (`ORDER BY id ASC FOR UPDATE`) to prevent deadlocks and protect the Last Active Superadmin.
+    const lockedUsers = await tx
       .select({
         id: users.id,
         email: users.email,
         name: users.name,
+        platformRole: users.platformRole,
+        bannedAt: users.bannedAt,
         deletedAt: users.deletedAt,
       })
       .from(users)
-      .where(eq(users.id, params.userId))
+      .where(
+        or(
+          eq(users.id, params.userId),
+          and(
+            eq(users.platformRole, "superadmin"),
+            isNull(users.bannedAt),
+            isNull(users.deletedAt)
+          )
+        )
+      )
+      .orderBy(asc(users.id))
       .for("update");
 
+    const lockedUser = lockedUsers.find((row) => row.id === params.userId);
     if (!lockedUser || lockedUser.deletedAt !== null) {
       throw new CandidateAccountOpsError(
         "Không tìm thấy tài khoản đang hoạt động.",
         404,
         "USER_NOT_FOUND"
       );
+    }
+
+    if (lockedUser.platformRole === "superadmin" && lockedUser.bannedAt === null) {
+      const activeSuperadminCount = lockedUsers.filter(
+        (row) =>
+          row.platformRole === "superadmin" &&
+          row.bannedAt === null &&
+          row.deletedAt === null
+      ).length;
+      if (activeSuperadminCount <= 1) {
+        throw new CandidateAccountOpsError(
+          "Không thể xóa tài khoản Quản trị cấp cao đang hoạt động cuối cùng của hệ thống.",
+          409,
+          "LAST_SUPERADMIN_PROTECTED"
+        );
+      }
     }
 
     // Lock owned active organizations in deterministic order to prevent concurrent sole-owner races.
@@ -756,6 +784,7 @@ export async function deleteCandidateAccount(
           eq(applications.lifecycleState, "active")
         )
       )
+      .orderBy(asc(applications.id))
       .for("update");
 
     if (activeApps.length > 0) {
@@ -811,15 +840,7 @@ export async function deleteCandidateAccount(
 
       if (cancelledRounds.length > 0) {
         const roundIds = cancelledRounds.map((round) => round.id);
-        await tx
-          .update(interviewerAvailabilitySlots)
-          .set({ status: "open", bookedByRoundId: null })
-          .where(
-            and(
-              inArray(interviewerAvailabilitySlots.bookedByRoundId, roundIds),
-              eq(interviewerAvailabilitySlots.status, "booked")
-            )
-          );
+        await releaseBookedSlotsOrdered(tx, roundIds);
 
         await tx
           .update(interviewSlotOptions)
@@ -980,6 +1001,7 @@ export async function deleteCandidateAccount(
       .where(eq(candidateBlockedDomains.candidateUserId, params.userId));
     await tx.delete(jobCollaborators).where(eq(jobCollaborators.userId, params.userId));
     await tx.delete(members).where(eq(members.userId, params.userId));
+    await tx.delete(notifications).where(eq(notifications.userId, params.userId));
 
     // PDPL v2.8 Blind Vault cleanup: sever author receipts, clear abuse escrow & edit windows,
     // and delete moderation strike tokens sequentially inside tx while keeping nullifier hashes intact.
