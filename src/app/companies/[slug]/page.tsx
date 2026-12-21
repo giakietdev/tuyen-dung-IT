@@ -166,7 +166,9 @@ export default async function CompanyDetailPage({
   const reviewPage =
     Number.isFinite(parsedReviewPage) && parsedReviewPage >= 1 ? parsedReviewPage : 1;
 
-  const [following, savedJobIdList, canEmployerReply, reviewsData] = await Promise.all([
+  // PM-011 pool concurrency budget: run 3 lightweight user queries first, then
+  // `getCompanyReviewsPageData` sequentially so nested Promise.all never exceeds 4.
+  const [following, savedJobIdList, canEmployerReply] = await Promise.all([
     sessionUser ? isFollowingCompany(sessionUser.id, company.id) : Promise.resolve(false),
     sessionUser
       ? getSavedJobIds(
@@ -175,17 +177,17 @@ export default async function CompanyDetailPage({
         )
       : Promise.resolve([] as string[]),
     sessionUser ? canUserReplyAsEmployer(sessionUser.id, company.id) : Promise.resolve(false),
-    getCompanyReviewsPageData({
-      organizationId: company.id,
-      companySize: company.companySize,
-      viewerUserId: sessionUser?.id ?? null,
-      track: reviewTrack,
-      verifiedOnly,
-      sort: reviewSort,
-      page: reviewPage,
-      precomputedSummary: company.reviewSummary,
-    }),
   ]);
+  const reviewsData = await getCompanyReviewsPageData({
+    organizationId: company.id,
+    companySize: company.companySize,
+    viewerUserId: sessionUser?.id ?? null,
+    track: reviewTrack,
+    verifiedOnly,
+    sort: reviewSort,
+    page: reviewPage,
+    precomputedSummary: company.reviewSummary,
+  });
   const savedJobIds = new Set(savedJobIdList);
 
   const trust = company.trustMetrics;

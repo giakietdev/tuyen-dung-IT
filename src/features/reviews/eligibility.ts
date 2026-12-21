@@ -90,7 +90,9 @@ export async function checkSelfOrgConflict(
 ): Promise<boolean> {
   const selfHrCutoff = new Date(now.getTime() - REVIEW_SELF_HR_COOLDOWN_DAYS * MS_PER_DAY);
 
-  const [[memberRow], [collabRow], orgDomains, [removedSelfHr], [demotedSelfHr]] = await Promise.all([
+  // PM-011 pool concurrency budget (<= 4 even when called inside nested Promise.all):
+  // Batch 1 (2 queries): direct membership & job collaborator checks (short-circuit on match).
+  const [[memberRow], [collabRow]] = await Promise.all([
     db
       .select({ id: members.id })
       .from(members)
@@ -102,36 +104,39 @@ export async function checkSelfOrgConflict(
       .innerJoin(jobs, eq(jobCollaborators.jobId, jobs.id))
       .where(and(eq(jobCollaborators.userId, userId), eq(jobs.organizationId, targetOrgId)))
       .limit(1),
+  ]);
+
+  if (memberRow || collabRow) {
+    return true;
+  }
+
+  // Batch 2 (2 queries): corporate domains + merged removed/demoted HR audit check.
+  const [orgDomains, [recentSelfHrAuditRow]] = await Promise.all([
     getOrganizationMatchDomains(targetOrgId),
     db
       .select({ id: auditLogs.id })
       .from(auditLogs)
       .where(
         and(
-          eq(auditLogs.action, "workspace.member_removed"),
           eq(auditLogs.organizationId, targetOrgId),
           sql`${auditLogs.metadataJson}->>'targetUserId' = ${userId}`,
-          sql`${auditLogs.metadataJson}->>'removedRole' IN ('owner', 'company_admin', 'recruiter')`,
-          gt(auditLogs.createdAt, selfHrCutoff)
-        )
-      )
-      .limit(1),
-    db
-      .select({ id: auditLogs.id })
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.action, "workspace.member_role_updated"),
-          eq(auditLogs.organizationId, targetOrgId),
-          sql`${auditLogs.metadataJson}->>'targetUserId' = ${userId}`,
-          sql`${auditLogs.metadataJson}->>'previousRole' IN ('owner', 'company_admin', 'recruiter')`,
-          gt(auditLogs.createdAt, selfHrCutoff)
+          gt(auditLogs.createdAt, selfHrCutoff),
+          or(
+            and(
+              eq(auditLogs.action, "workspace.member_removed"),
+              sql`${auditLogs.metadataJson}->>'removedRole' IN ('owner', 'company_admin', 'recruiter')`
+            ),
+            and(
+              eq(auditLogs.action, "workspace.member_role_updated"),
+              sql`${auditLogs.metadataJson}->>'previousRole' IN ('owner', 'company_admin', 'recruiter')`
+            )
+          )
         )
       )
       .limit(1),
   ]);
 
-  if (memberRow || collabRow || removedSelfHr || demotedSelfHr) {
+  if (recentSelfHrAuditRow) {
     return true;
   }
 

@@ -56,10 +56,14 @@ export default async function CandidateHomePage() {
   const isAdmin =
     session.user.platformRole === "admin" || session.user.platformRole === "superadmin";
 
-  const [profileView, cvs, applications, invites, savedJobs] = await Promise.all([
+  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch): 3 + 2
+  const [profileView, cvs, applications] = await Promise.all([
     getCandidateProfile(session.user.id),
     listCandidateCvs(session.user.id),
     listCandidateApplications(session.user.id),
+  ]);
+
+  const [invites, savedJobs] = await Promise.all([
     listCandidateTalentInvites(session.user.id),
     listSavedJobs(session.user.id),
   ]);

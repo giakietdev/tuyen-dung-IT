@@ -47,16 +47,14 @@ export async function loadAtsWorkspaceData(
 ): Promise<LoadedAtsWorkspaceData> {
   const isHr = jobCtx.member.role !== "hiring_manager";
 
-  const [
-    applicantsResult,
-    pipelineStages,
-    collaborators,
-    assignableMembers,
-    openAvailabilitySlots,
-  ] = await Promise.all([
+  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch): 3 + 2
+  const [applicantsResult, pipelineStages, collaborators] = await Promise.all([
     listJobApplicants(jobCtx, jobCtx.job.id),
     listJobPipelineStages(jobCtx),
     listJobCollaborators(jobCtx),
+  ]);
+
+  const [assignableMembers, openAvailabilitySlots] = await Promise.all([
     listAssignableOrgMembers(jobCtx),
     isHr
       ? listAvailabilitySlots(jobCtx, { status: "open", from: new Date() })
@@ -83,16 +81,14 @@ export async function loadAtsWorkspaceData(
     };
   }
 
-  const [
-    selectedApplication,
-    initialScorecards,
-    initialRounds,
-    initialMessages,
-    offersResult,
-  ] = await Promise.all([
+  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch): 3 + 2
+  const [selectedApplication, initialScorecards, initialRounds] = await Promise.all([
     getWorkspaceApplicationDetail(jobCtx, targetAppId),
     listApplicationScorecardsSummary(jobCtx, targetAppId).catch(() => null),
     listJobApplicationInterviewRounds(jobCtx, targetAppId).catch(() => [] as InterviewRoundItem[]),
+  ]);
+
+  const [initialMessages, offersResult] = await Promise.all([
     listWorkspaceApplicationMessages(jobCtx, targetAppId).catch(() => null),
     listWorkspaceOffers(jobCtx, targetAppId).catch(() => ({
       applicationId: targetAppId,
