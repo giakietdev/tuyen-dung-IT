@@ -1,31 +1,26 @@
 /**
- * GiaKietDev Studio — Static Architecture Guardrails (`architecture.guard.test.ts`)
+ * VN.ITJobs v2 — Static Architecture Guardrails (`architecture.guard.test.ts`)
  *
- * Translates recurring high-impact postmortems from `F:\Desktop\Documents\_HQ\POSTMORTEMS.md`
- * into deterministic, zero-network static checks that run in milliseconds under CI.
+ * Deterministic, zero-network static checks that run in milliseconds under CI
+ * to prevent recurring SEO, security, serverless timeout, and database regressions:
  *
- * Covered Postmortems:
- * - PM-001: Root `src/app/layout.tsx` must not declare `alternates.canonical`.
- * - PM-005: Public `AGENTS.md` / `README.md` must not reference `LEAD_STATUS.md`,
- *           `LEAD_PLAYBOOK.md`, or legacy handle `giakiet22102006`.
- * - PM-007: `@google/genai` runtime API calls must configure a bounded timeout or `AbortSignal`.
- * - PM-008: SQL migrations must not hardcode `public.unaccent(`.
- * - PM-010: Source code must not pair `Authorization: Bearer` with Supabase `sb_secret_` keys.
- *
- * Drop-in Usage (Vitest repos — TravelVN, VN.ITJobs v2, Portfolio, new Next.js apps):
- *   Copy to `tests/unit/architecture.guard.test.ts` and run `pnpm test` / `npx vitest run`.
- *
- * Drop-in Usage (`node:test` / `tsx --test` repos — e.g. ChemVerseVN):
- *   1. Swap `import { describe, expect, it } from "vitest";` to:
- *      `import assert from "node:assert/strict"; import { describe, it } from "node:test";`
- *   2. Replace each `expect(violations, formatViolations(violations)).toEqual([]);` with:
- *      `assert.deepEqual(violations, [], formatViolations(violations));`
+ * - PM-001: Root `src/app/layout.tsx` must not declare `alternates.canonical` or `openGraph.url`.
+ * - PM-005: Public docs (`AGENTS.md`, `README.md`, `SECURITY.md`, and `docs/` Markdown files)
+ *           plus this file's header comment must not leak local-only workflow files, legacy handles,
+ *           or workstation file paths.
+ * - PM-007: `@google/genai` factories and runtime calls must configure both a bounded timeout
+ *           and bounded retry policy (`retryOptions: { attempts: 1 }` / `maxRetries: 0`).
+ * - PM-008: SQL migrations and RLS scripts must not hardcode `public.unaccent(`,
+ *           `public.similarity(`, or `public.gin_trgm_ops`.
+ * - PM-010: Source code must not pair `Authorization: Bearer` with Supabase `sb_secret_`
+ *           opaque keys without an explicit JWT format guard.
  *
  * Optional override for scanning another repository path:
- *   Set `GUARD_REPO_ROOT="F:\\Desktop\\Documents\\Web App\\<Repo>"`.
+ *   Set `GUARD_REPO_ROOT="/path/to/repo"`.
  */
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -392,7 +387,124 @@ function findMatchingDelimiter(
 }
 
 /**
- * PM-001: Root `src/app/layout.tsx` (or `app/layout.tsx`) must NOT declare `alternates.canonical`.
+ * Masks characters inside nested `{ ... }` or `[ ... ]` inside an already-masked
+ * object literal block `{ ... }` so top-level property checks do not match nested
+ * objects (e.g., `openGraph: { images: [{ url: "/og.png" }] }`).
+ * Preserves 1-to-1 character offsets and line numbers.
+ */
+function maskNestedObjectContent(block: string): string {
+  const out: string[] = [];
+  let braceDepth = 0;
+  let bracketDepth = 0;
+
+  for (let i = 0; i < block.length; i += 1) {
+    const ch = block.charAt(i);
+    if (ch === "{") {
+      braceDepth += 1;
+      out.push(braceDepth === 1 && bracketDepth === 0 ? ch : " ");
+      continue;
+    }
+    if (ch === "}") {
+      const keep = braceDepth === 1 && bracketDepth === 0;
+      braceDepth = Math.max(0, braceDepth - 1);
+      out.push(keep ? ch : " ");
+      continue;
+    }
+    if (ch === "[") {
+      bracketDepth += 1;
+      out.push(" ");
+      continue;
+    }
+    if (ch === "]") {
+      bracketDepth = Math.max(0, bracketDepth - 1);
+      out.push(" ");
+      continue;
+    }
+
+    if (braceDepth === 1 && bracketDepth === 0) {
+      out.push(ch);
+    } else {
+      out.push(ch === "\n" ? "\n" : " ");
+    }
+  }
+
+  return out.join("");
+}
+
+interface ForbiddenMetadataProp {
+  parent: string;
+  prop: string;
+  literalMsg: string;
+  assignMsg: string;
+}
+
+function scanLayoutForForbiddenProp(
+  rel: string,
+  code: string,
+  masked: string,
+  rule: ForbiddenMetadataProp,
+  violations: GuardViolation[]
+): void {
+  const { parent, prop, literalMsg, assignMsg } = rule;
+  const seenBraceIndices = new Set<number>();
+
+  // 1. Object literals: `<parent>: { ... }`, `const <parent> = { ... }`, `const <parent>: T = { ... }`
+  const blockRes = [
+    new RegExp(`\\b${parent}\\s*:\\s*\\{`, "g"),
+    new RegExp(`\\b${parent}(?:\\s*:\\s*[^=;\\n{]+)?\\s*=\\s*\\{`, "g"),
+  ];
+  const unquotedRe = new RegExp(`(?:[{,]\\s*)${prop}\\s*(?::|,|\\})`);
+  const quotedRe = new RegExp(`(?:[{,]\\s*)["']${prop}["']\\s*:`);
+
+  for (const re of blockRes) {
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(masked)) !== null) {
+      const braceIdx = match.index + match[0].length - 1;
+      if (seenBraceIndices.has(braceIdx)) continue;
+      seenBraceIndices.add(braceIdx);
+
+      const closeIdx = findMatchingDelimiter(masked, braceIdx, "{", "}");
+      const topLevelMasked = maskNestedObjectContent(masked.slice(braceIdx, closeIdx + 1));
+      const topLevelCode = maskNestedObjectContent(code.slice(braceIdx, closeIdx + 1));
+      const hit = unquotedRe.exec(topLevelMasked) ?? quotedRe.exec(topLevelCode);
+      if (hit && hit.index !== undefined) {
+        const keyOffset = hit[0].indexOf(prop);
+        violations.push({
+          ruleId: "PM-001",
+          file: rel,
+          line: lineNumberAt(code, braceIdx + hit.index + Math.max(0, keyOffset)),
+          message: literalMsg,
+        });
+      }
+    }
+  }
+
+  // 2. Imperative assignments: `<parent>.<prop> = ...` or `<parent>["<prop>"] = ...`
+  const dotAssignRe = new RegExp(`\\b${parent}\\s*\\.\\s*${prop}\\s*=`, "g");
+  let match: RegExpExecArray | null;
+  while ((match = dotAssignRe.exec(masked)) !== null) {
+    violations.push({
+      ruleId: "PM-001",
+      file: rel,
+      line: lineNumberAt(code, match.index),
+      message: assignMsg,
+    });
+  }
+
+  const bracketAssignRe = new RegExp(`\\b${parent}\\s*\\[\\s*["']${prop}["']\\s*\\]\\s*=`, "g");
+  while ((match = bracketAssignRe.exec(code)) !== null) {
+    violations.push({
+      ruleId: "PM-001",
+      file: rel,
+      line: lineNumberAt(code, match.index),
+      message: assignMsg,
+    });
+  }
+}
+
+/**
+ * PM-001: Root `src/app/layout.tsx` (or `app/layout.tsx`) must NOT declare
+ * `alternates.canonical` OR `openGraph.url`.
  */
 export function checkPm001RootLayoutCanonical(repoRoot: string): GuardViolation[] {
   const candidates = [
@@ -408,72 +520,34 @@ export function checkPm001RootLayoutCanonical(repoRoot: string): GuardViolation[
 
   const violations: GuardViolation[] = [];
 
+  const forbiddenProps: ForbiddenMetadataProp[] = [
+    {
+      parent: "alternates",
+      prop: "canonical",
+      literalMsg:
+        "Root layout must not set `alternates.canonical` (child routes inherit it via Next.js shallow merge). Keep only `metadataBase` in root layout and set canonical per route `page.tsx`.",
+      assignMsg:
+        "Root layout must not assign `alternates.canonical`. Declare canonical URLs on individual route pages instead.",
+    },
+    {
+      parent: "openGraph",
+      prop: "url",
+      literalMsg:
+        "Root layout must not set `openGraph.url` (child routes inherit it via Next.js shallow merge). Keep only `metadataBase` in root layout and set `openGraph.url` per route `page.tsx`.",
+      assignMsg:
+        "Root layout must not assign `openGraph.url`. Declare OpenGraph URLs on individual route pages instead.",
+    },
+  ];
+
   for (const layoutPath of candidates) {
     if (!fs.existsSync(layoutPath)) continue;
     const raw = fs.readFileSync(layoutPath, "utf8");
     const code = stripJsComments(raw);
     const masked = maskJsStringsAndComments(raw);
     const rel = toPosixRelative(repoRoot, layoutPath);
-    const seenBraceIndices = new Set<number>();
 
-    // 1. Object literals: `alternates: { ... }`, `const alternates = { ... }`, `const alternates: T = { ... }`
-    const alternatesBlockRes = [
-      /\balternates\s*:\s*\{/g,
-      /\balternates(?:\s*:\s*[^=;\n{]+)?\s*=\s*\{/g,
-    ];
-
-    for (const re of alternatesBlockRes) {
-      let match: RegExpExecArray | null;
-      while ((match = re.exec(masked)) !== null) {
-        const braceIdx = match.index + match[0].length - 1;
-        if (seenBraceIndices.has(braceIdx)) continue;
-        seenBraceIndices.add(braceIdx);
-
-        const closeIdx = findMatchingDelimiter(masked, braceIdx, "{", "}");
-        const maskedBlock = masked.slice(braceIdx, closeIdx + 1);
-        const codeBlock = code.slice(braceIdx, closeIdx + 1);
-
-        // Unquoted property or ES6 shorthand `{ canonical }` / `{ canonical, ... }` / `{ canonical: ... }`
-        const unquotedMatch = /(?:[{,]\s*)canonical\s*(?::|,|\})/.exec(maskedBlock);
-        // Quoted property key `{ "canonical": ... }` / `{ 'canonical': ... }`
-        const quotedMatch = /(?:[{,]\s*)["']canonical["']\s*:/.exec(codeBlock);
-
-        const hit = unquotedMatch ?? quotedMatch;
-        if (hit && hit.index !== undefined) {
-          const keyOffset = hit[0].indexOf("canonical");
-          violations.push({
-            ruleId: "PM-001",
-            file: rel,
-            line: lineNumberAt(code, braceIdx + hit.index + Math.max(0, keyOffset)),
-            message:
-              "Root layout must not set `alternates.canonical` (child routes inherit it via Next.js shallow merge). Keep only `metadataBase` in root layout and set canonical per route `page.tsx`.",
-          });
-        }
-      }
-    }
-
-    // 2. Imperative assignments: `alternates.canonical = ...` or `alternates["canonical"] = ...`
-    const dotAssignRe = /\balternates\s*\.\s*canonical\s*=/g;
-    let match: RegExpExecArray | null;
-    while ((match = dotAssignRe.exec(masked)) !== null) {
-      violations.push({
-        ruleId: "PM-001",
-        file: rel,
-        line: lineNumberAt(code, match.index),
-        message:
-          "Root layout must not assign `alternates.canonical`. Declare canonical URLs on individual route pages instead.",
-      });
-    }
-
-    const bracketAssignRe = /\balternates\s*\[\s*["']canonical["']\s*\]\s*=/g;
-    while ((match = bracketAssignRe.exec(code)) !== null) {
-      violations.push({
-        ruleId: "PM-001",
-        file: rel,
-        line: lineNumberAt(code, match.index),
-        message:
-          'Root layout must not assign `alternates["canonical"]`. Declare canonical URLs on individual route pages instead.',
-      });
+    for (const rule of forbiddenProps) {
+      scanLayoutForForbiddenProp(rel, code, masked, rule, violations);
     }
   }
 
@@ -481,25 +555,62 @@ export function checkPm001RootLayoutCanonical(repoRoot: string): GuardViolation[
 }
 
 /**
- * PM-005: Public `AGENTS.md` / `README.md` must not reference local-only `LEAD_STATUS.md`,
- * `LEAD_PLAYBOOK.md`, or legacy GitHub handle `giakiet22102006`.
+ * Extracts only the leading `/** ... *\/` file header comment block (if present).
+ */
+function extractLeadingHeaderComment(source: string): string {
+  const match = /^\s*\/\*[\s\S]*?\*\//.exec(source);
+  return match ? match[0] : "";
+}
+
+/**
+ * PM-005: Public documentation (`AGENTS.md`, `README.md`, `SECURITY.md`, and `docs/` Markdown
+ * files excluding local-only `LEAD_*.md`) and this guardrail file's header comment must not leak
+ * local-only workflow names, legacy handles, or Windows workstation paths.
  */
 export function checkPm005PublicDocsHygiene(repoRoot: string): GuardViolation[] {
-  const candidateRelPaths = ["AGENTS.md", "README.md", path.join("docs", "README.md")];
+  const candidateFiles = new Set<string>();
+  for (const topLevel of ["AGENTS.md", "README.md", "SECURITY.md"]) {
+    const abs = path.join(repoRoot, topLevel);
+    if (fs.existsSync(abs)) {
+      candidateFiles.add(abs);
+    }
+  }
+
+  const docsDir = path.join(repoRoot, "docs");
+  for (const abs of walkFiles(docsDir, (_p, name) => {
+    if (!name.toLowerCase().endsWith(".md")) return false;
+    // Exclude local-only gitignored workflow files if present on developer disk
+    if (/^LEAD_.*\.md$/i.test(name)) return false;
+    return true;
+  })) {
+    candidateFiles.add(abs);
+  }
+
+  // Construct detection regexes dynamically so this test file never self-triggers
   const forbiddenPatterns: Array<{ regex: RegExp; label: string }> = [
-    { regex: /\bLEAD_STATUS\.md\b/i, label: "local-only `LEAD_STATUS.md`" },
-    { regex: /\bLEAD_PLAYBOOK\.md\b/i, label: "local-only `LEAD_PLAYBOOK.md`" },
-    { regex: /\bgiakiet22102006\b/i, label: "legacy handle `giakiet22102006` (use `giakietdev`)" },
+    {
+      regex: new RegExp(`\\b${"LEAD_"}(?:${"STATUS"}|${"PLAYBOOK"})(?:\\.md)?\\b`, "i"),
+      label: "local-only workflow doc reference",
+    },
+    {
+      regex: new RegExp(`\\b${"giakiet"}${"22102006"}\\b`, "i"),
+      label: "legacy GitHub handle (use `giakietdev`)",
+    },
+    {
+      regex: new RegExp(`[A-Za-z]:\\\\${"Desktop"}\\\\`, "i"),
+      label: "local Windows Desktop path",
+    },
+    {
+      regex: new RegExp(`\\\\${"_HQ"}\\\\`, "i"),
+      label: "local workstation HQ path",
+    },
   ];
 
   const violations: GuardViolation[] = [];
 
-  for (const relPath of candidateRelPaths) {
-    const absPath = path.join(repoRoot, relPath);
-    if (!fs.existsSync(absPath)) continue;
-    const lines = fs.readFileSync(absPath, "utf8").split(/\r?\n/);
+  const scanText = (absPath: string, text: string) => {
+    const lines = text.split(/\r?\n/);
     const rel = toPosixRelative(repoRoot, absPath);
-
     lines.forEach((lineText, idx) => {
       for (const { regex, label } of forbiddenPatterns) {
         if (regex.test(lineText)) {
@@ -507,11 +618,24 @@ export function checkPm005PublicDocsHygiene(repoRoot: string): GuardViolation[] 
             ruleId: "PM-005",
             file: rel,
             line: idx + 1,
-            message: `Public documentation must not reference ${label}.`,
+            message: `Public documentation must not leak ${label}.`,
           });
         }
       }
     });
+  };
+
+  for (const absPath of candidateFiles) {
+    scanText(absPath, fs.readFileSync(absPath, "utf8"));
+  }
+
+  // Also scan the leading header comment of `tests/unit/architecture.guard.test.ts`
+  const guardFile = path.join(repoRoot, "tests", "unit", "architecture.guard.test.ts");
+  if (fs.existsSync(guardFile)) {
+    const header = extractLeadingHeaderComment(fs.readFileSync(guardFile, "utf8"));
+    if (header) {
+      scanText(guardFile, header);
+    }
   }
 
   return violations;
@@ -552,8 +676,9 @@ export function checkPm007GeminiTimeout(repoRoot: string): GuardViolation[] {
       wrapperSpans.push({ start: openIdx, end: closeIdx });
     }
 
-    // 2. Inspect `new GoogleGenAI(...)` constructors for client-level `httpOptions.timeout`
-    const ctors: Array<{ index: number; hasTimeout: boolean }> = [];
+    // 2. Inspect `new GoogleGenAI(...)` constructors for BOTH bounded timeout AND `retryOptions: { attempts: 1 }`
+    const retryOptionsRe = /\bretryOptions\s*:\s*\{[^}]*\battempts\s*:\s*1\b/;
+    const ctors: Array<{ index: number; hasTimeout: boolean; hasBoundedRetry: boolean }> = [];
     ctorRe.lastIndex = 0;
     while ((match = ctorRe.exec(masked)) !== null) {
       const openIdx = match.index + match[0].length - 1;
@@ -562,10 +687,11 @@ export function checkPm007GeminiTimeout(repoRoot: string): GuardViolation[] {
       ctors.push({
         index: match.index,
         hasTimeout: callTimeoutConfigRe.test(ctorArgs),
+        hasBoundedRetry: retryOptionsRe.test(ctorArgs),
       });
     }
-    const allClientsHaveDefaultTimeout =
-      ctors.length > 0 && ctors.every((c) => c.hasTimeout);
+    const allClientsHaveDefaultTimeoutAndRetry =
+      ctors.length > 0 && ctors.every((c) => c.hasTimeout && c.hasBoundedRetry);
 
     // 3. Collect all runtime API invocations in the file
     const apiCalls: Array<{ index: number; openIdx: number }> = [];
@@ -589,7 +715,7 @@ export function checkPm007GeminiTimeout(repoRoot: string): GuardViolation[] {
     // 4. Verify each API call site individually
     if (apiCalls.length > 0) {
       for (const call of apiCalls) {
-        if (allClientsHaveDefaultTimeout) continue;
+        if (allClientsHaveDefaultTimeoutAndRetry) continue;
         const closeIdx = findMatchingDelimiter(masked, call.openIdx, "(", ")");
         const argsSlice = masked.slice(call.openIdx, closeIdx + 1);
         const insideTimeoutWrapper = wrapperSpans.some(
@@ -601,20 +727,20 @@ export function checkPm007GeminiTimeout(repoRoot: string): GuardViolation[] {
             file: rel,
             line: lineNumberAt(code, call.index),
             message:
-              "`@google/genai` runtime call is missing a bounded timeout (`httpOptions.timeout` / `timeout` / `timeout_ms` / `withTimeout`) or `AbortSignal` / `AbortController`. Also prefer `retryOptions: { attempts: 1 }` on serverless paths.",
+              "`@google/genai` runtime call is missing a bounded timeout (`httpOptions.timeout` / `timeout` / `timeout_ms` / `withTimeout`) or `AbortSignal` / `AbortController`. Also configure `retryOptions: { attempts: 1 }` on serverless paths.",
           });
         }
       }
     } else if (ctors.length > 0) {
-      // Standalone client factory with no local calls: require default timeout on constructor
+      // Standalone client factory with no local calls: require BOTH default timeout AND bounded retryOptions
       for (const ctor of ctors) {
-        if (!ctor.hasTimeout) {
+        if (!ctor.hasTimeout || !ctor.hasBoundedRetry) {
           violations.push({
             ruleId: "PM-007",
             file: rel,
             line: lineNumberAt(code, ctor.index),
             message:
-              "`new GoogleGenAI(...)` client factory is missing a bounded default timeout (`httpOptions: { timeout }`). Also prefer `retryOptions: { attempts: 1 }` on serverless paths.",
+              "`new GoogleGenAI(...)` client factory must configure BOTH a bounded timeout (`httpOptions: { timeout }`) AND `retryOptions: { attempts: 1 }` to prevent serverless retry storms.",
           });
         }
       }
@@ -659,17 +785,24 @@ export function checkPm008SqlUnaccentSchema(repoRoot: string): GuardViolation[] 
     }
   }
 
+  // Also scan `docs/v2/supabase-realtime-rls.sql` when present
+  const realtimeRlsSql = path.join(repoRoot, "docs", "v2", "supabase-realtime-rls.sql");
+  if (fs.existsSync(realtimeRlsSql)) {
+    sqlFiles.add(realtimeRlsSql);
+  }
+
   const violations: GuardViolation[] = [];
-  const hardcodedUnaccentRe = /(?:^|[^\w$"])(?:"public"|public)\s*\.\s*(?:"unaccent"|unaccent)\s*\(/gi;
+  const hardcodedExtensionRe =
+    /(?:^|[^\w$"])(?:"public"|public)\s*\.\s*(?:(?:"unaccent"|unaccent)\s*\(|(?:"similarity"|similarity)\s*\(|(?:"gin_trgm_ops"|gin_trgm_ops)\b)/gi;
 
   for (const absPath of sqlFiles) {
     const raw = fs.readFileSync(absPath, "utf8");
     const sql = stripSqlComments(raw);
     const rel = toPosixRelative(repoRoot, absPath);
 
-    hardcodedUnaccentRe.lastIndex = 0;
+    hardcodedExtensionRe.lastIndex = 0;
     let match: RegExpExecArray | null;
-    while ((match = hardcodedUnaccentRe.exec(sql)) !== null) {
+    while ((match = hardcodedExtensionRe.exec(sql)) !== null) {
       const firstChar = match[0][0];
       const offset =
         firstChar === '"' || firstChar === "p" || firstChar === "P" ? match.index : match.index + 1;
@@ -678,7 +811,7 @@ export function checkPm008SqlUnaccentSchema(repoRoot: string): GuardViolation[] 
         file: rel,
         line: lineNumberAt(sql, offset),
         message:
-          "Do not hardcode `public.unaccent(...)` in SQL migrations (fails with SQLSTATE 42883 on Supabase where extensions live in `extensions`). Resolve the extension schema dynamically from `pg_extension` or use a safe helper.",
+          "Do not hardcode `public.unaccent(`, `public.similarity(`, or `public.gin_trgm_ops` in SQL scripts (fails with SQLSTATE 42883 on Supabase where extensions live in `extensions`). Resolve the extension schema dynamically from `pg_extension`.",
       });
     }
   }
@@ -704,9 +837,9 @@ export function checkPm010SupabaseSecretBearer(repoRoot: string): GuardViolation
     /["'`]Bearer\s+["'`]\s*\+\s*[^;\r\n]*(?:sb_secret|sbSecret)/gi,
   ];
 
-  // Positive JWT guard or explicit negated `sb_secret_` check (excludes inverted `if (key.startsWith("sb_secret_"))`)
+  // Explicit JWT guard or negated `sb_secret_` check (never treat generic `.split(".")` as a JWT guard)
   const validJwtGuardRe =
-    /\bisCompactJwtKey\b|\.split\(\s*["']\.["']\s*\)|\.startsWith\(\s*["']eyJ["']\s*\)|!\s*[\w$.()]+\s*\.startsWith\(\s*["']sb_secret_["']\s*\)/;
+    /\bisCompactJwtKey\b|\.startsWith\(\s*["']eyJ["']\s*\)|!\s*[\w$.()]+\s*\.startsWith\(\s*["']sb_secret_["']\s*\)/;
 
   const invertedGuardRe = /\bif\s*\(\s*[^!()]*\.startsWith\(\s*["']sb_secret_["']\s*\)\s*\)\s*\{/g;
   const authBearerMultilineRe =
@@ -839,23 +972,23 @@ const REPO_ROOT = process.env.GUARD_REPO_ROOT
   ? path.resolve(process.env.GUARD_REPO_ROOT)
   : process.cwd();
 
-describe("Studio Architecture Guardrails (POSTMORTEMS.md)", () => {
-  it("PM-001: root layout.tsx does not declare alternates.canonical", () => {
+describe("Architecture Guardrails", () => {
+  it("PM-001: root layout.tsx does not declare alternates.canonical or openGraph.url", () => {
     const violations = checkPm001RootLayoutCanonical(REPO_ROOT);
     expect(violations, formatViolations(violations)).toEqual([]);
   });
 
-  it("PM-005: public AGENTS.md and README.md do not leak LEAD_* docs or legacy handle", () => {
+  it("PM-005: public docs and guardrail header do not leak internal workflow files, legacy handles, or local paths", () => {
     const violations = checkPm005PublicDocsHygiene(REPO_ROOT);
     expect(violations, formatViolations(violations)).toEqual([]);
   });
 
-  it("PM-007: all @google/genai runtime calls configure bounded timeout or AbortSignal", () => {
+  it("PM-007: @google/genai factories and runtime calls configure bounded timeout and retry policy", () => {
     const violations = checkPm007GeminiTimeout(REPO_ROOT);
     expect(violations, formatViolations(violations)).toEqual([]);
   });
 
-  it("PM-008: SQL migrations do not hardcode public.unaccent(", () => {
+  it("PM-008: SQL migrations and RLS scripts do not hardcode public extension schema", () => {
     const violations = checkPm008SqlUnaccentSchema(REPO_ROOT);
     expect(violations, formatViolations(violations)).toEqual([]);
   });
@@ -863,5 +996,200 @@ describe("Studio Architecture Guardrails (POSTMORTEMS.md)", () => {
   it("PM-010: source code does not pair Authorization: Bearer with sb_secret_", () => {
     const violations = checkPm010SupabaseSecretBearer(REPO_ROOT);
     expect(violations, formatViolations(violations)).toEqual([]);
+  });
+});
+
+function withTempRepo(files: Record<string, string>, fn: (tmpRoot: string) => void): void {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vnitjobs-guard-"));
+  try {
+    for (const [relPath, content] of Object.entries(files)) {
+      const absPath = path.join(tmpRoot, relPath);
+      fs.mkdirSync(path.dirname(absPath), { recursive: true });
+      fs.writeFileSync(absPath, content, "utf8");
+    }
+    fn(tmpRoot);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+}
+
+describe("Architecture Guardrails — Synthetic Fixture Tests", () => {
+  it("PM-001 rejects openGraph.url and alternates.canonical while allowing nested openGraph.images[].url", () => {
+    withTempRepo(
+      {
+        "src/app/layout.tsx": `
+export const metadata = {
+  metadataBase: new URL("https://vnitjobs.me"),
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "VN.ITJobs",
+    url: "/",
+    images: [{ url: "/opengraph-image" }],
+  },
+};
+metadata.openGraph.url = "/bad";
+`,
+      },
+      (tmpRoot) => {
+        const violations = checkPm001RootLayoutCanonical(tmpRoot);
+        expect(violations.length).toBe(3);
+        expect(violations.every((v) => v.ruleId === "PM-001")).toBe(true);
+      }
+    );
+
+    withTempRepo(
+      {
+        "src/app/layout.tsx": `
+export const metadata = {
+  metadataBase: new URL("https://vnitjobs.me"),
+  openGraph: {
+    title: "VN.ITJobs",
+    images: [{ url: "/opengraph-image" }],
+  },
+};
+`,
+      },
+      (tmpRoot) => {
+        expect(checkPm001RootLayoutCanonical(tmpRoot)).toEqual([]);
+      }
+    );
+  });
+
+  it("PM-005 catches bare workflow names, legacy handle, and Windows path leaks across docs and guard header", () => {
+    const leakedWorkflow = `${"LEAD_"}${"PLAYBOOK"}`;
+    const leakedHandle = `${"giakiet"}${"22102006"}`;
+    const leakedPath = `F:\\${"Desktop"}\\Documents\\${"_HQ"}\\notes.md`;
+
+    withTempRepo(
+      {
+        "docs/v2/ARCHITECTURE.md": `See ${leakedWorkflow} for notes.`,
+        "SECURITY.md": `Contact @${leakedHandle}.`,
+        "docs/LEAD_STATUS.md": `Local-only ${leakedWorkflow} should be skipped.`,
+        "tests/unit/architecture.guard.test.ts": `/**\n * Source: ${leakedPath}\n */\nexport const ok = true;`,
+      },
+      (tmpRoot) => {
+        const violations = checkPm005PublicDocsHygiene(tmpRoot);
+        const files = violations.map((v) => v.file);
+        expect(files).toContain("docs/v2/ARCHITECTURE.md");
+        expect(files).toContain("SECURITY.md");
+        expect(files).toContain("tests/unit/architecture.guard.test.ts");
+        expect(files).not.toContain("docs/LEAD_STATUS.md");
+      }
+    );
+
+    withTempRepo(
+      {
+        "README.md": "# Clean Public README\nBuilt by @giakietdev.",
+        "SECURITY.md": "# Security Policy",
+        "docs/v2/ARCHITECTURE.md": "# Clean Architecture",
+      },
+      (tmpRoot) => {
+        expect(checkPm005PublicDocsHygiene(tmpRoot)).toEqual([]);
+      }
+    );
+  });
+
+  it("PM-007 requires both timeout and retryOptions attempts: 1 on GoogleGenAI factory", () => {
+    withTempRepo(
+      {
+        "src/lib/bad-gemini.ts": `
+import { GoogleGenAI } from "@google/genai";
+export function makeClient(apiKey: string) {
+  return new GoogleGenAI({ apiKey, httpOptions: { timeout: 10_000 } });
+}
+`,
+      },
+      (tmpRoot) => {
+        const violations = checkPm007GeminiTimeout(tmpRoot);
+        expect(violations.length).toBe(1);
+        expect(violations[0]?.ruleId).toBe("PM-007");
+      }
+    );
+
+    withTempRepo(
+      {
+        "src/lib/good-gemini.ts": `
+import { GoogleGenAI } from "@google/genai";
+export function makeClient(apiKey: string) {
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { timeout: 10_000, retryOptions: { attempts: 1 } },
+  });
+}
+`,
+      },
+      (tmpRoot) => {
+        expect(checkPm007GeminiTimeout(tmpRoot)).toEqual([]);
+      }
+    );
+  });
+
+  it("PM-008 catches public.similarity, public.gin_trgm_ops, and docs/v2/supabase-realtime-rls.sql", () => {
+    withTempRepo(
+      {
+        "drizzle/0009_bad.sql": `
+CREATE INDEX idx_bad ON jobs USING gin (title public.gin_trgm_ops);
+SELECT public.similarity('a', 'b');
+`,
+        "docs/v2/supabase-realtime-rls.sql": `
+SELECT public.unaccent('hello');
+`,
+      },
+      (tmpRoot) => {
+        const violations = checkPm008SqlUnaccentSchema(tmpRoot);
+        expect(violations.length).toBe(3);
+        expect(violations.map((v) => v.file)).toContain("docs/v2/supabase-realtime-rls.sql");
+      }
+    );
+
+    withTempRepo(
+      {
+        "drizzle/0009_good.sql": `
+-- dynamic schema resolution
+SELECT extensions.unaccent('hello');
+`,
+        "docs/v2/supabase-realtime-rls.sql": `
+SELECT true;
+`,
+      },
+      (tmpRoot) => {
+        expect(checkPm008SqlUnaccentSchema(tmpRoot)).toEqual([]);
+      }
+    );
+  });
+
+  it("PM-010 does not skip file on unrelated .split('.') and enforces explicit JWT guard", () => {
+    withTempRepo(
+      {
+        "src/lib/bad-supabase.ts": `
+const host = "a.b.c".split(".")[0];
+const key = process.env.SUPABASE_SECRET_KEY ?? "";
+export const headers = {
+  "x-host": host,
+  Authorization: \`Bearer \${key}\`,
+};
+`,
+      },
+      (tmpRoot) => {
+        const violations = checkPm010SupabaseSecretBearer(tmpRoot);
+        expect(violations.length).toBe(1);
+        expect(violations[0]?.ruleId).toBe("PM-010");
+      }
+    );
+
+    withTempRepo(
+      {
+        "src/lib/good-supabase.ts": `
+const key = process.env.SUPABASE_SECRET_KEY ?? "";
+export const headers: Record<string, string> = { apikey: key };
+if (!key.startsWith("sb_secret_")) {
+  headers.Authorization = \`Bearer \${key}\`;
+}
+`,
+      },
+      (tmpRoot) => {
+        expect(checkPm010SupabaseSecretBearer(tmpRoot)).toEqual([]);
+      }
+    );
   });
 });
