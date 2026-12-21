@@ -61,7 +61,9 @@
   },
   "auth": {
     "signInTitle": "Đăng nhập VN.ITJobs",
+    "signInPageTitle": "Đăng nhập",
     "signUpTitle": "Tạo tài khoản VN.ITJobs",
+    "signUpPageTitle": "Tạo tài khoản",
     "emailLabel": "Email",
     "passwordLabel": "Mật khẩu",
     "nameLabel": "Họ và tên",
@@ -127,7 +129,7 @@
   "jobs": {
     "title": "Việc làm IT minh bạch",
     "searchTitle": "Tìm kiếm việc làm IT",
-    "searchPlaceholder": "Tìm theo vị trí, kỹ năng (Next.js, Go, K8s...) hoặc công ty",
+    "searchPlaceholder": "Vị trí, kỹ năng (Next.js, Go...) hoặc công ty",
     "searchButton": "Tìm việc",
     "emptyTitle": "Chưa tìm thấy vị trí phù hợp",
     "emptyDescription": "Thử nới lỏng bộ lọc kỹ năng, mức lương hoặc địa điểm để xem thêm tin tuyển dụng đang mở.",
@@ -532,7 +534,7 @@
     "selectJobPlaceholder": "Chọn vị trí tuyển dụng...",
     "emptyJobs": "Chưa có tin tuyển dụng nào trong phạm vi quyền của bạn.",
     "emptyApplicants": "Chưa có ứng viên nào phù hợp bộ lọc hiện tại.",
-    "searchPlaceholder": "Tìm ứng viên theo tên hoặc email...",
+    "searchPlaceholder": "Tìm tên hoặc email...",
     "knockoutFilterAll": "Tất cả Knockout",
     "knockoutFilterPassed": "Đạt Knockout",
     "knockoutFilterFailed": "Không đạt Knockout",
@@ -913,9 +915,9 @@
     "filterActorPlaceholder": "Tìm theo email hoặc tên người thao tác...",
     "emptyAuditLogs": "Không có bản ghi nhật ký phù hợp bộ lọc.",
     "searchPlaceholder": "Tìm kiếm...",
-    "searchOrgsPlaceholder": "Tìm theo tên công ty, slug hoặc tên miền...",
+    "searchOrgsPlaceholder": "Tên công ty, slug, tên miền...",
     "searchJobsPlaceholder": "Tìm theo tiêu đề tin, slug hoặc tên công ty...",
-    "searchSkillsPlaceholder": "Tìm theo tên kỹ năng, slug hoặc bí danh...",
+    "searchSkillsPlaceholder": "Tên kỹ năng, slug, bí danh...",
     "searchReviewsPlaceholder": "Tìm theo tiêu đề đánh giá hoặc tên công ty...",
     "filterTypeAll": "Tất cả phân loại",
     "filterTypeLabel": "Phân loại báo cáo",
@@ -944,7 +946,7 @@
     "ruleTrigger": "Quy tắc phân quyền & khóa phiên",
     "ruleTitle": "Cơ chế phân quyền Superadmin & Thu hồi phiên tức thì",
     "ruleBody": "Chỉ Quản trị cấp cao (Superadmin) mới được thay đổi vai trò hệ thống và khóa/mở khóa tài khoản Admin. Khi tạm khóa hoặc hạ quyền, hệ thống lập tức thu hồi toàn bộ phiên đang sống trên cơ sở dữ liệu lẫn Redis và chặn đăng nhập lại qua mọi phương thức.",
-    "searchPlaceholder": "Tìm theo họ tên hoặc email người dùng...",
+    "searchPlaceholder": "Tìm theo tên hoặc email...",
     "statusFilterLabel": "Trạng thái tài khoản",
     "roleFilterLabel": "Vai trò hệ thống",
     "statusFilters": {
@@ -1008,7 +1010,7 @@
     "unbanReasonPlaceholder": "Nhập lý do mở khóa để lưu vào nhật ký kiểm toán...",
     "banConfirmNote": "Thao tác này sẽ lập tức đăng xuất mọi thiết bị đang hoạt động, chặn đăng nhập mới trên cả Email/OTP/Google và gửi email thông báo tới người dùng.",
     "unbanConfirmNote": "Sau khi mở khóa, người dùng có thể đăng nhập lại ngay lập tức và sẽ nhận email xác nhận mở khóa.",
-    "presetsLabel": "Mẫu lý do nhanh (0 token)",
+    "presetsLabel": "Mẫu lý do nhanh",
     "presetBanReasons": {
       "spamAbuse": "Tài khoản phát tán tin nhắn rác hoặc lạm dụng nộp hồ sơ hàng loạt gây ảnh hưởng hệ thống.",
       "scamImpersonation": "Có dấu hiệu mạo danh doanh nghiệp hoặc đăng tải nội dung lừa đảo tuyển dụng.",
@@ -1058,7 +1060,7 @@
     }
   },
   "adminAi": {
-    "presetsLabel": "Mẫu lý do nhanh (0 token)",
+    "presetsLabel": "Mẫu lý do nhanh",
     "draftReasonAction": "AI soạn lý do chuẩn mực",
     "draftingReason": "Đang soạn lý do...",
     "insertReasonAction": "Chèn vào ô lý do",

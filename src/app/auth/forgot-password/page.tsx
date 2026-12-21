@@ -4,7 +4,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { ForgotPasswordForm } from "@/features/auth/components/forgot-password-form";
 import { t } from "@/lib/i18n";
@@ -24,9 +23,9 @@ export default async function ForgotPasswordPage({ searchParams }: ForgotPasswor
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-2xl font-bold tracking-[-0.01em]">
+        <h1 className="font-display text-2xl font-bold leading-none tracking-[-0.01em] text-[var(--text-primary)]">
           {t("auth.forgotPasswordTitle")}
-        </CardTitle>
+        </h1>
         <CardDescription>
           Nhập email tài khoản để nhận mã xác thực 6 chữ số và tạo mật khẩu mới.
         </CardDescription>

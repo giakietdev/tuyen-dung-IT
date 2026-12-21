@@ -29,7 +29,10 @@ import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: t("nav.admin"),
+  title: {
+    default: t("nav.admin"),
+    template: `%s | ${t("common.brand")}`,
+  },
   robots: {
     index: false,
     follow: false,
