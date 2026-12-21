@@ -447,8 +447,18 @@ describe("[P1-P3-3] SkillsManager safe merge & delete confirmation", () => {
     },
   ];
 
-  it("initializes merge target to empty placeholder, disables submit until selected, and avoids raw SQL text", () => {
+  it("defaults to fail-closed when canManageDestructiveSkills is omitted", () => {
     render(<SkillsManager skills={skills} />);
+
+    expect(screen.getByRole("button", { name: /^Gộp kỹ năng$/i })).toBeDisabled();
+    for (const deleteBtn of screen.getAllByRole("button", { name: /^Xóa$/i })) {
+      expect(deleteBtn).toBeDisabled();
+    }
+    expect(screen.getByRole("note")).toHaveTextContent(/Superadmin/i);
+  });
+
+  it("initializes merge target to empty placeholder, disables submit until selected, and avoids raw SQL text", () => {
+    render(<SkillsManager skills={skills} canManageDestructiveSkills />);
 
     fireEvent.click(screen.getByRole("button", { name: /^Gộp kỹ năng$/i }));
     const dialog = screen.getByRole("dialog");
@@ -472,7 +482,7 @@ describe("[P1-P3-3] SkillsManager safe merge & delete confirmation", () => {
   it("requires confirmation dialog before deleting an unused skill", async () => {
     mockDeleteSkill.mockResolvedValue({ ok: true, deletedSkillId: skills[2]!.id });
 
-    render(<SkillsManager skills={skills} />);
+    render(<SkillsManager skills={skills} canManageDestructiveSkills />);
 
     const deleteButtons = screen.getAllByRole("button", { name: /^Xóa$/i });
     fireEvent.click(deleteButtons[2]!);
