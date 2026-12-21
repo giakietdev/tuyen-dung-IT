@@ -468,13 +468,17 @@ describe("ATS Workspace, Applicant List & CV Pane fixes (P0-1, P0-6, P1-P2-1, P2
     expect(topBar.className).toContain("sm:flex-row");
 
     const jobSwitcher = screen.getByLabelText("Chọn vị trí tuyển dụng...");
-    expect(jobSwitcher.className).toContain("appearance-none");
-    expect(jobSwitcher.className).toContain("pr-8");
+    expect(jobSwitcher.className).toContain("flex");
+    expect(jobSwitcher.className).toContain("items-center");
+    expect(jobSwitcher.className).toContain("px-2.5");
+    expect(jobSwitcher.className).not.toContain("appearance-none");
 
     const stageSelect = screen.getByLabelText("Lọc theo vòng tuyển dụng");
     expect(stageSelect.tagName).toBe("SELECT");
-    expect(stageSelect.className).toContain("appearance-none");
-    expect(stageSelect.className).toContain("pr-8");
+    expect(stageSelect.className).toContain("flex");
+    expect(stageSelect.className).toContain("items-center");
+    expect(stageSelect.className).toContain("px-2.5");
+    expect(stageSelect.className).not.toContain("appearance-none");
 
     fireEvent.change(stageSelect, { target: { value: STAGE_SCREENING_ID } });
     expect(screen.getByText("Trần Thị Lan")).toBeInTheDocument();
