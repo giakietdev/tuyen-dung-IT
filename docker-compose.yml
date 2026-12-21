@@ -1,3 +1,6 @@
+# Local development database for VN.ITJobs v2.
+# Redis is intentionally omitted: the app uses Upstash Redis REST in production
+# and automatically falls back to a bounded in-memory TTL store when unset locally.
 services:
   postgres:
     image: postgres:16-alpine
@@ -14,18 +17,6 @@ services:
       - vn_itjobs_v2_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-vn_itjobs_v2}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    container_name: vn_itjobs_v2_redis
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
