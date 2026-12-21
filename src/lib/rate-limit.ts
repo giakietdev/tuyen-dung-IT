@@ -5,7 +5,8 @@ import {
   APPLY_LIMIT_HIGH_7D,
   APPLY_LIMIT_LOW_24H,
 } from "@/lib/constants";
-import { getRedisClient } from "@/lib/redis";
+import { logger } from "@/lib/logger";
+import { getRedisClient, withRedisTimeout } from "@/lib/redis";
 
 export type RateLimitBucket =
   | "auth"
@@ -86,7 +87,14 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   notifications_api: { limit: 120, windowMs: 60_000, upstashWindow: "60 s" },
 };
 
-const inMemoryWindows = new Map<string, number[]>();
+export const MAX_RATE_LIMIT_ENTRIES = 10_000;
+
+interface InMemoryWindowEntry {
+  timestamps: number[];
+  windowMs: number;
+}
+
+const inMemoryWindows = new Map<string, InMemoryWindowEntry>();
 const upstashLimiters = new WeakMap<Redis, Map<RateLimitBucket, Ratelimit>>();
 
 function getUpstashLimiter(redis: Redis, bucket: RateLimitBucket): Ratelimit {
@@ -110,6 +118,27 @@ function getUpstashLimiter(redis: Redis, bucket: RateLimitBucket): Ratelimit {
   return limiter;
 }
 
+function evictInMemoryWindowsIfFull(now: number): void {
+  if (inMemoryWindows.size < MAX_RATE_LIMIT_ENTRIES) {
+    return;
+  }
+
+  for (const [entryKey, entry] of inMemoryWindows.entries()) {
+    const latestTs = entry.timestamps[entry.timestamps.length - 1];
+    if (latestTs === undefined || latestTs <= now - entry.windowMs) {
+      inMemoryWindows.delete(entryKey);
+    }
+  }
+
+  while (inMemoryWindows.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = inMemoryWindows.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
+    }
+    inMemoryWindows.delete(oldestKey);
+  }
+}
+
 function checkInMemorySlidingWindow(
   bucket: RateLimitBucket,
   key: string
@@ -119,11 +148,19 @@ function checkInMemorySlidingWindow(
   const cutoff = now - policy.windowMs;
   const storeKey = `${bucket}:${key}`;
 
-  const existing = inMemoryWindows.get(storeKey) ?? [];
-  const activeTimestamps = existing.filter((ts) => ts > cutoff);
+  const existing = inMemoryWindows.get(storeKey);
+  const activeTimestamps = (existing?.timestamps ?? []).filter((ts) => ts > cutoff);
 
   if (activeTimestamps.length >= policy.limit) {
-    inMemoryWindows.set(storeKey, activeTimestamps);
+    if (existing) {
+      inMemoryWindows.delete(storeKey);
+    } else {
+      evictInMemoryWindowsIfFull(now);
+    }
+    inMemoryWindows.set(storeKey, {
+      timestamps: activeTimestamps,
+      windowMs: policy.windowMs,
+    });
     const oldest = activeTimestamps[0] ?? now;
     return {
       allowed: false,
@@ -133,7 +170,15 @@ function checkInMemorySlidingWindow(
   }
 
   activeTimestamps.push(now);
-  inMemoryWindows.set(storeKey, activeTimestamps);
+  if (existing) {
+    inMemoryWindows.delete(storeKey);
+  } else {
+    evictInMemoryWindowsIfFull(now);
+  }
+  inMemoryWindows.set(storeKey, {
+    timestamps: activeTimestamps,
+    windowMs: policy.windowMs,
+  });
 
   const oldest = activeTimestamps[0] ?? now;
   return {
@@ -145,7 +190,8 @@ function checkInMemorySlidingWindow(
 
 /**
  * Checks and consumes 1 token from the sliding-window rate limiter.
- * Uses Upstash Ratelimit when Redis is configured, or an in-memory sliding window locally.
+ * Uses Upstash Ratelimit when Redis is configured with bounded timeout + fail-open
+ * fallback to the bounded in-memory sliding window when Redis errors or lags.
  */
 export async function checkRateLimit(
   bucket: RateLimitBucket,
@@ -156,13 +202,21 @@ export async function checkRateLimit(
     return checkInMemorySlidingWindow(bucket, key);
   }
 
-  const limiter = getUpstashLimiter(redis, bucket);
-  const result = await limiter.limit(key);
-  return {
-    allowed: result.success,
-    remaining: result.remaining,
-    resetAt: result.reset,
-  };
+  try {
+    const limiter = getUpstashLimiter(redis, bucket);
+    const result = await withRedisTimeout(limiter.limit(key), `rateLimit.${bucket}`);
+    return {
+      allowed: result.success,
+      remaining: result.remaining,
+      resetAt: result.reset,
+    };
+  } catch (err) {
+    logger.warn(
+      { err, bucket },
+      "Upstash Ratelimit failed; failing open to bounded in-memory sliding window"
+    );
+    return checkInMemorySlidingWindow(bucket, key);
+  }
 }
 
 /**
@@ -170,4 +224,11 @@ export async function checkRateLimit(
  */
 export function resetInMemoryRateLimitStore(): void {
   inMemoryWindows.clear();
+}
+
+/**
+ * Returns current in-memory rate limit map entry count (for unit tests).
+ */
+export function getInMemoryRateLimitStoreSize(): number {
+  return inMemoryWindows.size;
 }
