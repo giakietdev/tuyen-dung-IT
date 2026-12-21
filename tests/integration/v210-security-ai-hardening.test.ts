@@ -62,6 +62,22 @@ const createdUserIds: string[] = [];
 const createdOrgIds: string[] = [];
 const createdJobIds: string[] = [];
 
+function mergeCookieHeaders(...cookieHeaders: string[]): string {
+  const map = new Map<string, string>();
+  for (const header of cookieHeaders) {
+    for (const part of header.split(";")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const eqIdx = trimmed.indexOf("=");
+      if (eqIdx <= 0) continue;
+      map.set(trimmed.slice(0, eqIdx).trim(), trimmed.slice(eqIdx + 1).trim());
+    }
+  }
+  return Array.from(map.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
+}
+
 function extractCookieHeader(response: Response): string {
   return response.headers
     .getSetCookie()
@@ -104,19 +120,15 @@ async function signUpTestUser(
   };
   createdUserIds.push(payload.user.id);
 
-  if (options.platformRole || options.twoFactorEnabled !== undefined) {
-    await db
-      .update(users)
-      .set({
-        platformRole: options.platformRole ?? "user",
-        twoFactorEnabled: options.twoFactorEnabled ?? false,
-      })
-      .where(eq(users.id, payload.user.id));
-  }
-
-  // Re-sign-in when role was elevated so cookieCache captures the elevated role
+  // Elevate platformRole BEFORE re-sign-in (and BEFORE enabling 2FA) so sign-in succeeds
+  // without a 2FA redirect and populates cookieCache with the elevated platformRole.
   let cookieHeader = extractCookieHeader(response);
   if (options.platformRole && options.platformRole !== "user") {
+    await db
+      .update(users)
+      .set({ platformRole: options.platformRole })
+      .where(eq(users.id, payload.user.id));
+
     const signInRes = await authPost(
       new Request("http://localhost:3000/api/auth/sign-in/email", {
         method: "POST",
@@ -129,6 +141,28 @@ async function signUpTestUser(
     );
     expect(signInRes.status).toBe(200);
     cookieHeader = extractCookieHeader(signInRes);
+  }
+
+  // Warm `better-auth.session_data` cookieCache via GET /api/auth/get-session so
+  // all P1-02 tests genuinely exercise a live cached session cookie.
+  const warmRes = await authGet(
+    new Request("http://localhost:3000/api/auth/get-session", {
+      method: "GET",
+      headers: { cookie: cookieHeader },
+    })
+  );
+  expect(warmRes.status).toBe(200);
+  const warmJson = (await warmRes.json()) as { user?: { id?: string } } | null;
+  expect(warmJson?.user?.id).toBe(payload.user.id);
+  cookieHeader = mergeCookieHeaders(cookieHeader, extractCookieHeader(warmRes));
+  expect(cookieHeader).toMatch(/better-auth\.session_token=[^;\s]+/);
+  expect(cookieHeader).toMatch(/better-auth\.session_data=[^;\s]+/);
+
+  if (options.twoFactorEnabled !== undefined) {
+    await db
+      .update(users)
+      .set({ twoFactorEnabled: options.twoFactorEnabled })
+      .where(eq(users.id, payload.user.id));
   }
 
   return {

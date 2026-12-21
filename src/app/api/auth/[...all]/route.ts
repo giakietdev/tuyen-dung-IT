@@ -73,6 +73,29 @@ function buildRevokedAuthHeaders(): Headers {
   return headers;
 }
 
+function isInactiveAccountAuthError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const errObj = error as {
+    statusCode?: unknown;
+    status?: unknown;
+    body?: { code?: unknown };
+  };
+  const statusCode =
+    typeof errObj.statusCode === "number"
+      ? errObj.statusCode
+      : typeof errObj.status === "number"
+        ? errObj.status
+        : null;
+  const code = typeof errObj.body?.code === "string" ? errObj.body.code : null;
+  return (
+    statusCode === 403 ||
+    code === "ACCOUNT_INACTIVE" ||
+    code === "ACCOUNT_SUSPENDED"
+  );
+}
+
 async function guardAuthenticatedAuthRoute(
   request: Request,
   normalizedPath: string
@@ -81,10 +104,25 @@ async function guardAuthenticatedAuthRoute(
     return null;
   }
 
+  const isGetSessionPath = normalizedPath === "/api/auth/get-session";
+
   let sessionResult: Awaited<ReturnType<typeof auth.api.getSession>> = null;
   try {
     sessionResult = await auth.api.getSession({ headers: request.headers });
-  } catch {
+  } catch (error) {
+    if (isInactiveAccountAuthError(error)) {
+      const headers = buildRevokedAuthHeaders();
+      if (isGetSessionPath) {
+        return NextResponse.json(null, { status: 200, headers });
+      }
+      return NextResponse.json(
+        {
+          error: "Account is no longer active or has been suspended",
+          code: "ACCOUNT_INACTIVE",
+        },
+        { status: 403, headers }
+      );
+    }
     return null;
   }
 
@@ -104,8 +142,6 @@ async function guardAuthenticatedAuthRoute(
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-
-  const isGetSessionPath = normalizedPath === "/api/auth/get-session";
 
   if (!dbUser || dbUser.deletedAt !== null || dbUser.bannedAt !== null) {
     // Always await secondaryStorage session revocation before responding (Serverless-safe)

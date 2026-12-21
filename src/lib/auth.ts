@@ -384,6 +384,9 @@ export const auth = betterAuth({
       },
     }),
     jwt({
+      // Only mint ES256 JWTs on explicit /api/auth/token & /api/realtime/token calls;
+      // prevents Better Auth's /get-session after-hook from invoking async definePayload on every session read.
+      disableSettingJwtHeader: true,
       jwks: {
         keyPairConfig: {
           alg: "ES256",
