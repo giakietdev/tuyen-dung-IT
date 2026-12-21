@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { PublicShell } from "@/components/layouts/public-shell";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { WorkspaceShell } from "@/components/layouts/workspace-shell";
-import { AdminNavLinks } from "@/components/layouts/admin-nav-links";
+import { AdminNavLinks } from "@/app/admin/admin-nav-links";
 import { BrandMascot } from "@/components/brand/brand-mascot";
 import {
   getTimeOfDayGreeting,
@@ -51,7 +51,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("PublicShell and CopilotDrawerPlaceholder", () => {
+describe("PublicShell and CopilotDrawer", () => {
   it("renders Trợ lý AI trigger in header without floating z-[9000] button, toggles with Ctrl+K and closes on Escape", () => {
     const { container } = render(
       <PublicShell>
@@ -310,6 +310,29 @@ describe("CandidateShell", () => {
     expect(screen.getByRole("link", { name: /Bảo mật 2FA/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Đăng xuất/i })).toBeInTheDocument();
   });
+
+  it("renders CandidateShell mobile badge with inner truncate span and hides wordmark below sm", () => {
+    const { container } = render(
+      <CandidateShell
+        user={{ name: "Nguyễn Minh", email: "dev.minh@example.com" }}
+        currentPath="/candidate"
+      >
+        <div>Tổng quan ứng viên</div>
+      </CandidateShell>,
+    );
+
+    const header = container.querySelector("header");
+    expect(header).not.toBeNull();
+    const candidateLink = header?.querySelector('a[href="/candidate"]');
+    expect(candidateLink).not.toBeNull();
+
+    const badgeText = candidateLink?.querySelector("span.truncate");
+    expect(badgeText?.textContent).toBe("Hồ sơ ứng viên");
+    expect(badgeText?.parentElement?.className).toContain("whitespace-nowrap");
+
+    const wordmark = header?.querySelector('a[href="/"] span.hidden.sm\\:inline');
+    expect(wordmark).not.toBeNull();
+  });
 });
 
 describe("WorkspaceShell", () => {
@@ -339,16 +362,32 @@ describe("WorkspaceShell", () => {
     expect(container.querySelector("button a")).toBeNull();
   });
 
-  it("renders AdminNavLinks with Duotone SVG icons and tabular-nums counters without font-mono or Sparkles", () => {
+  it("renders AdminNavLinks 8-tab nav with Duotone SVG icons and tabular-nums counters without font-mono or Sparkles", () => {
     const { container } = render(
-      <AdminNavLinks pendingOrgsCount={3} pendingJobsCount={5} openReportsCount={1} />,
+      <AdminNavLinks
+        pendingOrgsCount={3}
+        pendingJobsCount={5}
+        pendingReviewsCount={2}
+        openReportsCount={1}
+      />,
     );
 
     expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(container.querySelector(".font-mono")).toBeNull();
-    expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
+    expect(container.querySelectorAll("a")).toHaveLength(8);
+    expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(8);
+    expect(screen.getByRole("link", { name: /Tổng quan/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Duyệt Công ty/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Duyệt Tin tuyển dụng/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Duyệt Đánh giá/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Người dùng/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Kỹ năng/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Báo cáo & Góp ý/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Nhật ký kiểm toán/i })).toBeInTheDocument();
     expect(screen.getByText("3").className).toContain("tabular-nums");
     expect(screen.getByText("5").className).toContain("tabular-nums");
+    expect(screen.getByText("2").className).toContain("tabular-nums");
+    expect(screen.getByText("1").className).toContain("tabular-nums");
   });
 });
 
