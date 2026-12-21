@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, ChevronDown, Download, Settings2 } from "lucide-react";
+import { Briefcase, Download, Settings2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -187,6 +187,9 @@ export function AtsWorkspace({
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[var(--bg-canvas)] xl:h-[calc(100dvh-3.5rem)] xl:overflow-hidden">
+      <h1 className="sr-only">
+        {t("ats.title")} — {activeJob.title}
+      </h1>
       {/* Top ATS Action Bar */}
       <div
         data-testid="ats-top-action-bar"
@@ -202,13 +205,13 @@ export function AtsWorkspace({
             <label htmlFor="ats-job-switcher" className="sr-only">
               {t("ats.selectJobPlaceholder")}
             </label>
-            <div className="relative min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
               <select
                 id="ats-job-switcher"
                 aria-label={t("ats.selectJobPlaceholder")}
                 value={activeJob.id}
                 onChange={(event) => handleJobSwitch(event.target.value)}
-                className="h-9 w-full min-w-0 cursor-pointer appearance-none overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-2.5 pr-8 text-sm font-semibold leading-normal text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                className="flex h-9 w-full min-w-0 cursor-pointer items-center overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm font-semibold leading-normal text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               >
                 {jobs.map((job) => (
                   <option key={job.id} value={job.id}>
@@ -216,11 +219,6 @@ export function AtsWorkspace({
                   </option>
                 ))}
               </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
             </div>
           </div>
 
