@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { RouteProgressBar } from "@/components/motion/route-progress-bar";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
 import { APP_URL_DEFAULT } from "@/lib/constants";
+import { sanitizeEnvString } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import "./globals.css";
 
@@ -25,14 +26,17 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 function resolveMetadataBase(): URL {
-  const candidates = [process.env.NEXT_PUBLIC_APP_URL, process.env.APP_URL, APP_URL_DEFAULT];
+  const candidates = [
+    sanitizeEnvString(process.env.NEXT_PUBLIC_APP_URL),
+    sanitizeEnvString(process.env.APP_URL),
+    APP_URL_DEFAULT,
+  ];
   for (const candidate of candidates) {
-    const trimmed = candidate?.trim();
-    if (!trimmed) {
+    if (typeof candidate !== "string" || candidate.length === 0) {
       continue;
     }
     try {
-      return new URL(trimmed);
+      return new URL(candidate);
     } catch {
       continue;
     }
@@ -66,7 +70,6 @@ export const metadata: Metadata = {
     siteName: t("common.brand"),
     locale: "vi_VN",
     type: "website",
-    url: "/",
   },
   twitter: {
     card: "summary_large_image",
