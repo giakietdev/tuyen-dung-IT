@@ -10,7 +10,7 @@ import {
   MAX_CV_COUNT_PER_CANDIDATE,
   MAX_CV_SIZE_BYTES,
 } from "@/lib/constants";
-import { getServerEnv } from "@/lib/env";
+import { isOriginAllowed } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -63,26 +63,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } catch (error) {
     return errorJsonResponse(error, "GET /api/candidate/cvs");
   }
-}
-
-function isOriginAllowed(request: NextRequest): boolean {
-  const allowedOrigin = new URL(getServerEnv().APP_URL).origin;
-  const originHeader = request.headers.get("origin")?.trim();
-
-  if (originHeader) {
-    try {
-      return new URL(originHeader).origin === allowedOrigin;
-    } catch {
-      return false;
-    }
-  }
-
-  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
-  if (secFetchSite === "cross-site") {
-    return false;
-  }
-
-  return true;
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {

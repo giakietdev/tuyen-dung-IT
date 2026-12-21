@@ -8,6 +8,7 @@ import {
   salary2026InputSchema,
 } from "@/features/agent-readiness/mcp-service";
 import { PUBLIC_AGENT_MAX_BODY_BYTES } from "@/lib/constants";
+import { readBodyWithByteLimit } from "@/lib/http-body";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -21,48 +22,6 @@ const SALARY_NO_STORE_HEADERS: Readonly<Record<string, string>> = {
   "Cache-Control": "private, no-store",
   "Content-Signal": CONTENT_SIGNAL_HEADER,
 };
-
-async function readBodyWithByteLimit(
-  request: Request,
-  maxBytes: number
-): Promise<{ ok: true; text: string } | { ok: false }> {
-  const contentLengthHeader = request.headers.get("content-length");
-  if (contentLengthHeader !== null) {
-    const declaredLength = Number(contentLengthHeader);
-    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-      return { ok: false };
-    }
-  }
-
-  if (!request.body) {
-    const text = await request.text();
-    if (Buffer.byteLength(text, "utf8") > maxBytes) {
-      return { ok: false };
-    }
-    return { ok: true, text };
-  }
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    if (value) {
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        return { ok: false };
-      }
-      chunks.push(value);
-    }
-  }
-
-  return { ok: true, text: Buffer.concat(chunks).toString("utf8") };
-}
 
 function handleSalaryPayload(
   raw: Record<string, unknown>,

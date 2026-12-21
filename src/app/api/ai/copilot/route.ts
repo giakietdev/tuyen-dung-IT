@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { copilotRequestSchema, runCareerCopilot } from "@/features/ai/copilot";
 import { auth } from "@/lib/auth";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
+import { PUBLIC_AGENT_MAX_BODY_BYTES } from "@/lib/constants";
+import { readBodyWithByteLimit } from "@/lib/http-body";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -42,9 +44,21 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    const bodyRead = await readBodyWithByteLimit(request, PUBLIC_AGENT_MAX_BODY_BYTES);
+    if (!bodyRead.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Nội dung yêu cầu vượt quá giới hạn ${PUBLIC_AGENT_MAX_BODY_BYTES} byte.`,
+          code: "PAYLOAD_TOO_LARGE",
+        },
+        { status: 413, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
     let body: unknown;
     try {
-      body = await request.json();
+      body = JSON.parse(bodyRead.text);
     } catch {
       return NextResponse.json(
         {

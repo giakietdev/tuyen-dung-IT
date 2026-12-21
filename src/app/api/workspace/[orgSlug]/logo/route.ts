@@ -7,7 +7,7 @@ import { auditLogs, organizations } from "@/db/schema";
 import { AuthGuardError, requireOrgMember } from "@/features/auth/guards";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { MAX_COMPANY_LOGO_SIZE_BYTES } from "@/lib/constants";
-import { getServerEnv } from "@/lib/env";
+import { isOriginAllowed } from "@/lib/csrf";
 import { sniffCompanyLogoImage } from "@/lib/image-sniff";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -24,31 +24,6 @@ const ORG_ADMIN_ROLES = ["owner", "company_admin"] as const;
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store",
 } as const;
-
-function isOriginAllowed(request: NextRequest): boolean {
-  const allowedOrigins = new Set<string>([request.nextUrl.origin]);
-  try {
-    allowedOrigins.add(new URL(getServerEnv().APP_URL).origin);
-  } catch {
-    // Fallback to request origin only
-  }
-
-  const originHeader = request.headers.get("origin")?.trim();
-  if (originHeader) {
-    try {
-      return allowedOrigins.has(new URL(originHeader).origin);
-    } catch {
-      return false;
-    }
-  }
-
-  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
-  if (secFetchSite === "cross-site") {
-    return false;
-  }
-
-  return true;
-}
 
 function errorJsonResponse(error: unknown, routeLabel: string): NextResponse {
   if (error instanceof AuthGuardError) {
