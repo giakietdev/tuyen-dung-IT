@@ -31,8 +31,8 @@ import {
   WORKSPACE_ROLE_BADGE_VARIANTS,
   WORKSPACE_ROLE_LABEL_KEYS,
 } from "@/features/workspace/role-meta";
+import { useT } from "@/components/i18n/locale-provider";
 import { formatVnDate } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
 
 export interface TeamMemberRow {
   id: string;
@@ -82,6 +82,7 @@ export function TeamMembersTable({
   membersList,
   pendingInvitations,
 }: TeamMembersTableProps) {
+  const t = useT();
   const router = useRouter();
   const [revokingId, setRevokingId] = React.useState<string | null>(null);
   const [updatingMemberId, setUpdatingMemberId] = React.useState<string | null>(null);
@@ -219,12 +220,12 @@ export function TeamMembersTable({
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)]">
-                  <th scope="col" className="px-3 py-2.5">Thành viên</th>
-                  <th scope="col" className="px-3 py-2.5">Vai trò</th>
-                  <th scope="col" className="px-3 py-2.5">Email công việc</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">Ngày tham gia</th>
+                  <th scope="col" className="px-3 py-2.5">{t("workspaceUi.colMember")}</th>
+                  <th scope="col" className="px-3 py-2.5">{t("workspaceUi.colRole")}</th>
+                  <th scope="col" className="px-3 py-2.5">{t("workspaceUi.colWorkEmail")}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">{t("workspaceUi.colJoinedAt")}</th>
                   {canManageTeam ? (
-                    <th scope="col" className="px-3 py-2.5 text-right">Thao tác</th>
+                    <th scope="col" className="px-3 py-2.5 text-right">{t("workspaceUi.colActions")}</th>
                   ) : null}
                 </tr>
               </thead>
@@ -366,10 +367,12 @@ export function TeamMembersTable({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)]">
-                    <th className="px-3 py-2.5">Email được mời</th>
-                    <th className="px-3 py-2.5">Vai trò</th>
-                    <th className="px-3 py-2.5">Hết hạn</th>
-                    {canManageTeam ? <th className="px-3 py-2.5 text-right">Thao tác</th> : null}
+                    <th className="px-3 py-2.5">{t("workspaceUi.colInvitedEmail")}</th>
+                    <th className="px-3 py-2.5">{t("workspaceUi.colRole")}</th>
+                    <th className="px-3 py-2.5">{t("workspaceUi.colExpiresAt")}</th>
+                    {canManageTeam ? (
+                      <th className="px-3 py-2.5 text-right">{t("workspaceUi.colActions")}</th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-default)]">

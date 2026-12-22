@@ -11,7 +11,8 @@ import type {
   JobPipelineStageWithCount,
   WorkspaceApplicantListItem,
 } from "@/features/ats/applicants/queries";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AtsHiringFunnelProps {
@@ -43,6 +44,7 @@ export function AtsHiringFunnel({
   selectedStageId,
   onSelectStage,
 }: AtsHiringFunnelProps) {
+  const t = useT();
   const funnel = React.useMemo(
     () => computeJobHiringFunnel(stagesWithCounts, applicants),
     [stagesWithCounts, applicants]

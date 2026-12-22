@@ -44,7 +44,8 @@ import type { AdminOrganizationListItem } from "@/features/admin/queries";
 import type { CompanyModel, CompanySize, OrgVerificationStatus } from "@/db/schema";
 import { ADMIN_MAX_QUOTA_LIMIT } from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 
@@ -105,21 +106,25 @@ const COMPANY_SIZE_LABELS: Record<CompanySize, string> = {
   "1000_plus": "Trên 1.000 nhân sự",
 };
 
-export function getOrgStatusBadge(status: OrgVerificationStatus): {
+export function getOrgStatusBadge(
+  status: OrgVerificationStatus,
+  translator?: Translator,
+): {
   variant: "warning" | "success" | "danger" | "outline";
   label: string;
 } {
+  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
   switch (status) {
     case "pending":
-      return { variant: "warning", label: t("verification.statuses.pending") };
+      return { variant: "warning", label: tr("verification.statuses.pending") };
     case "verified":
-      return { variant: "success", label: t("verification.statuses.verified") };
+      return { variant: "success", label: tr("verification.statuses.verified") };
     case "rejected":
-      return { variant: "danger", label: t("verification.statuses.rejected") };
+      return { variant: "danger", label: tr("verification.statuses.rejected") };
     case "suspended":
-      return { variant: "danger", label: t("verification.statuses.suspended") };
+      return { variant: "danger", label: tr("verification.statuses.suspended") };
     default:
-      return { variant: "outline", label: t("verification.statuses.unverified") };
+      return { variant: "outline", label: tr("verification.statuses.unverified") };
   }
 }
 
@@ -167,6 +172,7 @@ export function OrgDetailDrawer({
   onJumpToNextAvailable,
   onExecuteAction,
 }: OrgDetailDrawerProps) {
+  const t = useT();
   const [reasonDraft, setReasonDraft] = React.useState<ReasonDraft | null>(null);
   const [quotaDraft, setQuotaDraft] = React.useState<QuotaDraft | null>(null);
 
@@ -298,8 +304,8 @@ export function OrgDetailDrawer({
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <SheetTitle className="break-words">{org.name}</SheetTitle>
-                      <Badge variant={getOrgStatusBadge(org.verificationStatus).variant}>
-                        {getOrgStatusBadge(org.verificationStatus).label}
+                      <Badge variant={getOrgStatusBadge(org.verificationStatus, t).variant}>
+                        {getOrgStatusBadge(org.verificationStatus, t).label}
                       </Badge>
                     </div>
                     <SheetDescription className="break-words tabular-nums">

@@ -9,13 +9,16 @@ import { organizations } from "@/db/schema";
 import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/auth/guards";
 import { CompanySettingsForm } from "@/features/workspace/verification/components/company-settings-form";
 import { VerifiedDomainCard } from "@/features/workspace/verification/components/verified-domain-card";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("workspace.settings"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("workspace.settings"),
+  };
+}
 
 interface WorkspaceSettingsPageProps {
   params: Promise<{ orgSlug: string }>;
@@ -24,6 +27,7 @@ interface WorkspaceSettingsPageProps {
 const SETTINGS_ALLOWED_ROLES = ["owner", "company_admin"] as const;
 
 export default async function WorkspaceSettingsPage({ params }: WorkspaceSettingsPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug } = await params;
 
   let ctx;
@@ -41,11 +45,10 @@ export default async function WorkspaceSettingsPage({ params }: WorkspaceSetting
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền cài đặt công ty
+              {t("workspaceUi.forbiddenSettingsTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Chỉ Chủ sở hữu (Owner) hoặc Company Admin mới có quyền cập nhật hồ sơ công ty và xác
-              minh tên miền doanh nghiệp.
+              {t("workspaceUi.forbiddenSettingsDesc")}
             </p>
           </div>
           <Link
@@ -53,7 +56,7 @@ export default async function WorkspaceSettingsPage({ params }: WorkspaceSetting
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại tổng quan Workspace</span>
+            <span>{t("workspaceUi.backToWorkspaceOverview")}</span>
           </Link>
         </div>
       );

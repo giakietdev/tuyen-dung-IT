@@ -22,7 +22,8 @@ import type {
   OrgKybItFit,
   OrgKybTier0Summary,
 } from "@/features/admin/ai-types";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { Translator } from "@/lib/i18n";
 
 export interface OrgKybPanelProps {
   organizationId: string;
@@ -76,7 +77,7 @@ function getItFitBadgeInfo(fit: OrgKybItFit): {
   }
 }
 
-function getSourceBadgeLabel(source: AdminAiSource): string {
+function getSourceBadgeLabel(source: AdminAiSource, t: Translator): string {
   switch (source) {
     case "gemini":
       return t("adminAi.sourceGemini");
@@ -95,6 +96,7 @@ function getSourceBadgeLabel(source: AdminAiSource): string {
  *   `pg_trgm` impersonation matches, inconsistencies, and copyable verification questions.
  */
 export function OrgKybPanel({ organizationId, kybTier0 }: OrgKybPanelProps) {
+  const t = useT();
   const [isAnalyzing, startAnalyzeTransition] = React.useTransition();
   const [brief, setBrief] = React.useState<OrgKybAiBriefResult | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -214,7 +216,7 @@ export function OrgKybPanel({ organizationId, kybTier0 }: OrgKybPanelProps) {
             </span>
             {riskBadge ? <Badge variant={riskBadge.variant}>{riskBadge.label}</Badge> : null}
             {itFitBadge ? <Badge variant={itFitBadge.variant}>{itFitBadge.label}</Badge> : null}
-            <Badge variant="sky">{getSourceBadgeLabel(brief.source)}</Badge>
+            <Badge variant="sky">{getSourceBadgeLabel(brief.source, t)}</Badge>
           </div>
 
           {brief.promptInjectionSuspected ? (

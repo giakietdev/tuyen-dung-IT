@@ -36,7 +36,7 @@ import {
   REJECTION_REASON_LABELS,
   type RejectionReasonCode,
 } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 const MAX_REJECTION_NOTE_LENGTH = 1000;
@@ -68,6 +68,7 @@ export function AtsBulkActionBar({
   onBulkMoveStage,
   onBulkReject,
 }: AtsBulkActionBarProps) {
+  const t = useT();
   const [targetStageId, setTargetStageId] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [rejectOpen, setRejectOpen] = React.useState(false);

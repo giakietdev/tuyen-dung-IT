@@ -52,7 +52,8 @@ import {
 } from "@/features/workspace/verification/actions";
 import { MAX_COMPANY_LOGO_SIZE_BYTES } from "@/lib/constants";
 import { resolveCompanyMapLocation, validateGoogleMapsInput } from "@/lib/google-maps";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { VN_LOCATIONS } from "@/lib/locations";
 
 export interface CompanySettingsInitialData {
@@ -126,6 +127,7 @@ function renderStatusIcon(status: OrgVerificationStatus) {
 }
 
 export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFormProps) {
+  const t = useT();
   const router = useRouter();
 
   const [verificationStatus, setVerificationStatus] = React.useState<OrgVerificationStatus>(

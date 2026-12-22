@@ -13,18 +13,21 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-export const metadata: Metadata = {
-  title: `Duyệt Đánh giá Công ty | ${t("nav.admin")}`,
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: `${t("adminUi.reviewsMetaTitle")} | ${t("nav.admin")}`,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,6 +36,7 @@ export default async function AdminReviewsPage({
 }: Readonly<{
   searchParams: Promise<{ status?: string; flag?: string; id?: string; page?: string }>;
 }>) {
+  const { t } = await getServerI18n();
   try {
     await requirePlatformAdmin({ allowRedirect: true });
   } catch (error) {
@@ -88,11 +92,11 @@ export default async function AdminReviewsPage({
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <span>Kiểm duyệt Đánh giá Công ty</span>
+          <span>{t("adminUi.reviewsPageTitle")}</span>
         </h1>
         <AdminInfoToggletip
           triggerLabel={t("adminOps.reviewBlindVaultTrigger")}
-          content="Hàng đợi kiểm duyệt ẩn danh tuyệt đối (Blind Vault): quản trị viên không thể xem danh tính tác giả. Khi phê duyệt, bài sẽ được đưa vào lô xuất bản 02:00 UTC (tối thiểu sau 2 ngày) và tự động xóa token escrow."
+          content={t("adminUi.reviewBlindVaultBody")}
         />
       </div>
 

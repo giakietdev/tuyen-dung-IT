@@ -36,7 +36,7 @@ import type { AdminReviewDecision } from "@/features/admin/reviews-service";
 import type { AdminCompanyReviewItem } from "@/features/reviews/types";
 import { REVIEW_STRIKE_COOLDOWN_DAYS, REVIEW_STRIKE_LOCK_THRESHOLD } from "@/lib/constants";
 import { formatVnDate, formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 
 export interface ReviewRescanOverride {
   riskFlags: string[];
@@ -247,6 +247,7 @@ export function ReviewDetailDrawer({
   onRescanAi,
   onSubmitDecision,
 }: ReviewDetailDrawerProps) {
+  const t = useT();
   const [draft, setDraft] = React.useState<ActionDraft | null>(null);
 
   if (!item) {

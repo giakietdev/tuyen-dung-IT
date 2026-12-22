@@ -13,17 +13,20 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: `${t("adminUsers.title")} | ${t("nav.admin")}`,
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: `${t("adminUsers.title")} | ${t("nav.admin")}`,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,6 +41,7 @@ export default async function AdminUsersPage({
     page?: string;
   }>;
 }>) {
+  const { t } = await getServerI18n();
   let session;
   try {
     session = await requirePlatformAdmin({ allowRedirect: true });

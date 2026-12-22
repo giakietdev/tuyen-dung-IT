@@ -39,7 +39,7 @@ import {
   lintJdQualityAction,
   suggestKnockoutQuestionsAction,
 } from "@/features/ai/jd-assistant-actions";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 export interface AiJdCurrentFormValues {
@@ -150,6 +150,7 @@ export function AiJdAssistantPanel({
   onAppendScreeningQuestions,
   existingQuestionTexts = [],
 }: AiJdAssistantPanelProps) {
+  const t = useT();
   const [bulletsText, setBulletsText] = React.useState("");
   const [generating, setGenerating] = React.useState(false);
   const [linting, setLinting] = React.useState(false);

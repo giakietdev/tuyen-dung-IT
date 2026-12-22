@@ -10,20 +10,24 @@ import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/
 import { JobForm } from "@/features/workspace/jobs/components/job-form";
 import { JOB_WRITE_ROLES } from "@/features/workspace/jobs/service";
 import { getServerEnv } from "@/lib/env";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
-export const metadata: Metadata = {
-  title: t("jobs.createJob"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("jobs.createJob"),
+  };
+}
 
 interface NewWorkspaceJobPageProps {
   params: Promise<{ orgSlug: string }>;
 }
 
 export default async function NewWorkspaceJobPage({ params }: NewWorkspaceJobPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug } = await params;
 
   let ctx;
@@ -41,11 +45,10 @@ export default async function NewWorkspaceJobPage({ params }: NewWorkspaceJobPag
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền chỉnh sửa tin tuyển dụng
+              {t("workspaceUi.forbiddenJobEditTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Chỉ Chủ sở hữu, Company Admin hoặc HR Recruiter mới có quyền tạo và chỉnh sửa tin
-              tuyển dụng.
+              {t("workspaceUi.forbiddenJobEditDesc")}
             </p>
           </div>
           <Link
@@ -53,7 +56,7 @@ export default async function NewWorkspaceJobPage({ params }: NewWorkspaceJobPag
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại danh sách tin</span>
+            <span>{t("workspaceUi.backToJobsList")}</span>
           </Link>
         </div>
       );
@@ -80,11 +83,7 @@ export default async function NewWorkspaceJobPage({ params }: NewWorkspaceJobPag
           {t("jobs.createJob")}
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Tạo tin tuyển dụng mới cho{" "}
-          <span className="font-semibold text-[var(--text-primary)]">
-            {ctx.organization.name}
-          </span>
-          . Bạn có thể lưu bản nháp hoặc xuất bản ngay.
+          {t("workspaceUi.createJobSubtitle", { orgName: ctx.organization.name })}
         </p>
       </div>
 

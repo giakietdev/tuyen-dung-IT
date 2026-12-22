@@ -10,20 +10,24 @@ import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/
 import { JobForm } from "@/features/workspace/jobs/components/job-form";
 import { getWorkspaceJobDetail, JOB_WRITE_ROLES } from "@/features/workspace/jobs/service";
 import { getServerEnv } from "@/lib/env";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
-export const metadata: Metadata = {
-  title: t("jobs.editJob"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("jobs.editJob"),
+  };
+}
 
 interface EditWorkspaceJobPageProps {
   params: Promise<{ orgSlug: string; jobId: string }>;
 }
 
 export default async function EditWorkspaceJobPage({ params }: EditWorkspaceJobPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug, jobId } = await params;
 
   let ctx;
@@ -43,11 +47,10 @@ export default async function EditWorkspaceJobPage({ params }: EditWorkspaceJobP
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền chỉnh sửa tin tuyển dụng
+              {t("workspaceUi.forbiddenJobEditTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Chỉ Chủ sở hữu, Company Admin hoặc HR Recruiter mới có quyền tạo và chỉnh sửa tin
-              tuyển dụng.
+              {t("workspaceUi.forbiddenJobEditDesc")}
             </p>
           </div>
           <Link
@@ -55,7 +58,7 @@ export default async function EditWorkspaceJobPage({ params }: EditWorkspaceJobP
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại danh sách tin</span>
+            <span>{t("workspaceUi.backToJobsList")}</span>
           </Link>
         </div>
       );
@@ -89,8 +92,7 @@ export default async function EditWorkspaceJobPage({ params }: EditWorkspaceJobP
           {t("jobs.editJob")}
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Cập nhật nội dung, mức lương và câu hỏi sàng lọc cho vị trí{" "}
-          <span className="font-semibold text-[var(--text-primary)]">{job.title}</span>.
+          {t("workspaceUi.editJobSubtitle", { jobTitle: job.title })}
         </p>
       </div>
 

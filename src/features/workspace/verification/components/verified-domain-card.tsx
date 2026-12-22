@@ -29,7 +29,7 @@ import {
   extractEmailDomain,
   isFreeWebmailDomain,
 } from "@/features/workspace/verification/schemas";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 
 export interface VerifiedDomainCardProps {
   orgSlug: string;
@@ -42,6 +42,7 @@ export function VerifiedDomainCard({
   initialVerifiedDomains,
   initialWorkEmail = "",
 }: VerifiedDomainCardProps) {
+  const t = useT();
   const router = useRouter();
 
   const [verifiedDomains, setVerifiedDomains] = React.useState<string[]>(() => [

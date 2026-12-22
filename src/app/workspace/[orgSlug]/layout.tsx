@@ -16,7 +16,7 @@ import {
   recordWorkspaceHrIpHash,
 } from "@/features/reviews/office-ip-guard";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const metadata: Metadata = {
@@ -32,6 +32,7 @@ interface OrgWorkspaceLayoutProps {
 }
 
 export default async function OrgWorkspaceLayout({ children, params }: OrgWorkspaceLayoutProps) {
+  const { t } = await getServerI18n();
   const { orgSlug } = await params;
 
   let ctx;
@@ -88,11 +89,9 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
                 {t("workspace.suspendedBannerTitle")}
               </h1>
               <p className="text-sm text-[var(--text-secondary)]">
-                Workspace{" "}
-                <span className="font-semibold text-[var(--text-primary)]">
-                  {suspendedOrgInfo.organizationName}
-                </span>{" "}
-                tạm thời ngừng truy cập trong thời gian tạm khóa.
+                {t("workspaceUi.suspendedAccessNotice", {
+                  orgName: suspendedOrgInfo.organizationName,
+                })}
               </p>
             </div>
             <div
@@ -116,7 +115,7 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Quay lại danh sách Workspace</span>
+                <span>{t("workspaceUi.backToWorkspaceList")}</span>
               </Link>
             </div>
           </main>
@@ -130,10 +129,10 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền truy cập Workspace
+              {t("workspaceUi.forbiddenWorkspaceTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Bạn không phải là thành viên của workspace này hoặc workspace không khả dụng.
+              {t("workspaceUi.forbiddenWorkspaceDesc")}
             </p>
           </div>
           <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>

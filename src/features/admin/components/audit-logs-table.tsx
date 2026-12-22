@@ -24,7 +24,8 @@ import {
 } from "@/features/admin/audit-formatters";
 import type { AdminAuditLogItem } from "@/features/admin/queries";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AuditLogsFilters {
@@ -43,20 +44,20 @@ export interface AuditLogsTableProps {
   filters: AuditLogsFilters;
 }
 
-const TARGET_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "", label: "Tất cả đối tượng" },
-  { value: "organization", label: "Doanh nghiệp" },
-  { value: "job", label: "Tin tuyển dụng" },
-  { value: "skill", label: "Kỹ năng" },
-  { value: "review", label: "Đánh giá công ty" },
-  { value: "report_feedback", label: "Báo cáo & Góp ý" },
-  { value: "member", label: "Thành viên Workspace" },
-  { value: "user", label: "Người dùng" },
-  { value: "application", label: "Đơn ứng tuyển" },
-  { value: "offer", label: "Thư mời nhận việc" },
+const TARGET_TYPE_OPTION_KEYS: ReadonlyArray<{ value: string; labelKey: MessageKey }> = [
+  { value: "", labelKey: "adminUi.auditTargetAll" },
+  { value: "organization", labelKey: "adminUi.auditTargetOrganization" },
+  { value: "job", labelKey: "adminUi.auditTargetJob" },
+  { value: "skill", labelKey: "adminUi.auditTargetSkill" },
+  { value: "review", labelKey: "adminUi.auditTargetReview" },
+  { value: "report_feedback", labelKey: "adminUi.auditTargetReportFeedback" },
+  { value: "member", labelKey: "adminUi.auditTargetMember" },
+  { value: "user", labelKey: "adminUi.auditTargetUser" },
+  { value: "application", labelKey: "adminUi.auditTargetApplication" },
+  { value: "offer", labelKey: "adminUi.auditTargetOffer" },
 ];
 
-function formatShortIpHash(ipHash: string | null | undefined): string {
+function formatShortIpHash(ipHash: string | null | undefined, t: Translator): string {
   if (!ipHash) {
     return t("adminOps.forensicsEmpty");
   }
@@ -101,6 +102,7 @@ export function AuditLogsTable({
   pageSize,
   filters,
 }: AuditLogsTableProps) {
+  const t = useT();
   const router = useRouter();
   const [action, setAction] = React.useState(filters.action);
   const [targetType, setTargetType] = React.useState(filters.targetType);
@@ -162,9 +164,9 @@ export function AuditLogsTable({
               onChange={(event) => setTargetType(event.target.value)}
               className={SELECT_CLASS}
             >
-              {TARGET_TYPE_OPTIONS.map((option) => (
+              {TARGET_TYPE_OPTION_KEYS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.labelKey)}
                 </option>
               ))}
             </select>
@@ -323,7 +325,7 @@ export function AuditLogsTable({
                                 title={item.ipHash ?? undefined}
                                 className="font-mono text-[var(--text-primary)]"
                               >
-                                {formatShortIpHash(item.ipHash)}
+                                {formatShortIpHash(item.ipHash, t)}
                               </dd>
                             </div>
                             <div>
@@ -454,7 +456,7 @@ export function AuditLogsTable({
                                         title={item.ipHash ?? undefined}
                                         className="mt-0.5 font-mono text-xs text-[var(--text-primary)]"
                                       >
-                                        {formatShortIpHash(item.ipHash)}
+                                        {formatShortIpHash(item.ipHash, t)}
                                       </dd>
                                     </div>
                                     <div>

@@ -34,7 +34,8 @@ import {
 import { ReportAiTriagePanel } from "@/features/admin/components/report-ai-triage-panel";
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import { DEFAULT_LOCALE, translate, type MessageKey, type Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ReportDraft {
@@ -70,23 +71,23 @@ export const COMPACT_REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
 const SELECT_CLASS =
   "flex h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
 
-const JOB_STATUS_LABELS: Record<string, string> = {
-  draft: t("jobs.statuses.draft"),
-  pending_moderation: t("jobs.statuses.pending_moderation"),
-  published: t("jobs.statuses.published"),
-  paused: t("jobs.statuses.paused"),
-  closed_filled: t("jobs.statuses.closed_filled"),
-  closed_expired: t("jobs.statuses.closed_expired"),
-  closed_manual: t("jobs.statuses.closed_manual"),
-  rejected_moderation: t("jobs.statuses.rejected_moderation"),
+const JOB_STATUS_KEYS: Record<string, MessageKey> = {
+  draft: "jobs.statuses.draft",
+  pending_moderation: "jobs.statuses.pending_moderation",
+  published: "jobs.statuses.published",
+  paused: "jobs.statuses.paused",
+  closed_filled: "jobs.statuses.closed_filled",
+  closed_expired: "jobs.statuses.closed_expired",
+  closed_manual: "jobs.statuses.closed_manual",
+  rejected_moderation: "jobs.statuses.rejected_moderation",
 };
 
-const ORG_VERIFICATION_LABELS: Record<string, string> = {
-  unverified: t("verification.statuses.unverified"),
-  pending: t("verification.statuses.pending"),
-  verified: t("verification.statuses.verified"),
-  rejected: t("verification.statuses.rejected"),
-  suspended: t("verification.statuses.suspended"),
+const ORG_VERIFICATION_KEYS: Record<string, MessageKey> = {
+  unverified: "verification.statuses.unverified",
+  pending: "verification.statuses.pending",
+  verified: "verification.statuses.verified",
+  rejected: "verification.statuses.rejected",
+  suspended: "verification.statuses.suspended",
 };
 
 const REVIEW_STATUS_LABELS: Record<string, string> = {
@@ -118,28 +119,36 @@ export function getReportStatusBadgeVariant(
   }
 }
 
-export function getReportStatusLabel(status: ReportFeedbackStatus): string {
+export function getReportStatusLabel(
+  status: ReportFeedbackStatus,
+  translator?: Translator,
+): string {
+  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
   switch (status) {
     case "open":
-      return t("adminOps.reportStatuses.open");
+      return tr("adminOps.reportStatuses.open");
     case "in_review":
-      return t("adminOps.reportStatuses.in_review");
+      return tr("adminOps.reportStatuses.in_review");
     case "resolved":
-      return t("adminOps.reportStatuses.resolved");
+      return tr("adminOps.reportStatuses.resolved");
     case "dismissed":
-      return t("adminOps.reportStatuses.dismissed");
+      return tr("adminOps.reportStatuses.dismissed");
   }
 }
 
-function formatTargetStatusLabel(targetType: string | null, status: string | null): string | null {
+function formatTargetStatusLabel(
+  targetType: string | null,
+  status: string | null,
+  t: Translator,
+): string | null {
   if (!status) {
     return null;
   }
   if (targetType === "job") {
-    return JOB_STATUS_LABELS[status] ?? "Không xác định";
+    return JOB_STATUS_KEYS[status] ? t(JOB_STATUS_KEYS[status]) : "Không xác định";
   }
   if (targetType === "organization") {
-    return ORG_VERIFICATION_LABELS[status] ?? "Không xác định";
+    return ORG_VERIFICATION_KEYS[status] ? t(ORG_VERIFICATION_KEYS[status]) : "Không xác định";
   }
   if (targetType === "review") {
     return REVIEW_STATUS_LABELS[status] ?? "Không xác định";
@@ -206,6 +215,7 @@ export function ReportDetailDrawer({
   onSaveReport,
   onBulkClosed,
 }: ReportDetailDrawerProps) {
+  const t = useT();
   if (!item || !draft) {
     return null;
   }
@@ -222,7 +232,7 @@ export function ReportDetailDrawer({
                 {REPORT_TYPE_LABELS[item.type]}
               </Badge>
               <Badge variant={getReportStatusBadgeVariant(item.status)}>
-                {getReportStatusLabel(item.status)}
+                {getReportStatusLabel(item.status, t)}
               </Badge>
             </div>
             <AdminDrawerNavControls
@@ -329,7 +339,7 @@ export function ReportDetailDrawer({
                       variant={getTargetStatusVariant(item.targetStatus)}
                       className="text-[11px]"
                     >
-                      {formatTargetStatusLabel(item.targetType, item.targetStatus)}
+                      {formatTargetStatusLabel(item.targetType, item.targetStatus, t)}
                     </Badge>
                   ) : null}
                 </div>
@@ -394,7 +404,7 @@ export function ReportDetailDrawer({
                   >
                     {REPORT_FEEDBACK_STATUSES.map((status) => (
                       <option key={status} value={status}>
-                        {getReportStatusLabel(status)}
+                        {getReportStatusLabel(status, t)}
                       </option>
                     ))}
                   </select>

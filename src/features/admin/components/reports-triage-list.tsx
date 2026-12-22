@@ -36,7 +36,8 @@ import {
 import { updateReportStatusAction } from "@/features/admin/ops-actions";
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type ReportStatusFilter = ReportFeedbackStatus | "all";
@@ -52,25 +53,6 @@ export interface ReportsTriageListProps {
   page: number;
   pageSize: number;
 }
-
-const REPORT_FILTER_TABS: ReadonlyArray<{
-  value: ReportStatusFilter;
-  label: string;
-}> = [
-  { value: "open", label: t("adminOps.reportStatuses.open") },
-  { value: "in_review", label: t("adminOps.reportStatuses.in_review") },
-  { value: "resolved", label: t("adminOps.reportStatuses.resolved") },
-  { value: "dismissed", label: t("adminOps.reportStatuses.dismissed") },
-  { value: "all", label: "Tất cả" },
-];
-
-const TABLE_HEADERS: ReadonlyArray<AdminQueueTableHeader> = [
-  { key: "content", label: "Loại & Nội dung" },
-  { key: "signals", label: "Tín hiệu ưu tiên" },
-  { key: "reporter", label: "Người gửi" },
-  { key: "status", label: "Trạng thái" },
-  { key: "actions", label: "Thao tác", align: "right" },
-];
 
 function buildReportsHref(
   status: ReportStatusFilter,
@@ -95,6 +77,7 @@ function buildReportsHref(
 function buildPriorityPills(
   item: AdminReportFeedbackItem,
   includeClusterBadge: boolean,
+  t: Translator,
 ): AdminRiskPillItem[] {
   const pills: AdminRiskPillItem[] = [];
   const clusterCount = item.targetGroupOpenCount ?? 0;
@@ -102,25 +85,25 @@ function buildPriorityPills(
   if (includeClusterBadge && clusterCount >= 2) {
     pills.push({
       key: "cluster",
-      label: `${clusterCount} báo cáo`,
+      label: t("adminUi.reportClusterCount", { count: clusterCount }),
       variant: "coral",
-      title: `${clusterCount} báo cáo mở cùng mục tiêu`,
+      title: t("adminUi.reportClusterTitle", { count: clusterCount }),
     });
   }
 
   if (item.reporterAffiliation === "current_org_member") {
     pills.push({
       key: "hr-current",
-      label: "HR nội bộ",
+      label: t("adminUi.reportInternalHr"),
       variant: "coral",
-      title: "Người báo cáo là HR / thành viên công ty bị đánh giá",
+      title: t("adminUi.reportInternalHrTitle"),
     });
   } else if (item.reporterAffiliation === "former_org_member") {
     pills.push({
       key: "hr-former",
-      label: "Cựu HR",
+      label: t("adminUi.reportFormerHr"),
       variant: "coral",
-      title: "Người báo cáo là cựu HR / thành viên công ty",
+      title: t("adminUi.reportFormerHrTitle"),
     });
   }
 
@@ -135,7 +118,7 @@ function buildPriorityPills(
 
   const signals = item.preRedactionSignals;
   if (signals?.hasUpfrontFeeKeyword) {
-    pills.push({ key: "fee", label: "Thu phí", variant: "coral" });
+    pills.push({ key: "fee", label: t("adminUi.reportFeeTag"), variant: "coral" });
   }
   if (signals?.hasBankAccountPrompt) {
     pills.push({ key: "bank", label: "STK", variant: "coral" });
@@ -157,11 +140,12 @@ function ReportPrioritySignalsCell({
   item: AdminReportFeedbackItem;
   activeTargetId: string | null;
 }) {
+  const t = useT();
   const clusterCount = item.targetGroupOpenCount ?? 0;
   const hasClusterLink = Boolean(
     clusterCount >= 2 && item.targetId && activeTargetId !== item.targetId,
   );
-  const pills = buildPriorityPills(item, !hasClusterLink);
+  const pills = buildPriorityPills(item, !hasClusterLink, t);
 
   if (!hasClusterLink) {
     return <AdminCompactRiskPills pills={pills} maxVisible={2} emptyLabel="—" />;
@@ -172,10 +156,10 @@ function ReportPrioritySignalsCell({
       <Link
         href={`/admin/reports?status=open&targetId=${encodeURIComponent(item.targetId!)}`}
         className="inline-flex items-center gap-1 rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2 py-0.5 text-[11px] font-semibold text-[#EA580C] transition-colors duration-150 hover:bg-[#ffedd5]"
-        title={`${clusterCount} báo cáo mở cùng mục tiêu`}
+        title={t("adminUi.reportClusterTitle", { count: clusterCount })}
       >
         <Layers className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span className="tabular-nums">{clusterCount} báo cáo</span>
+        <span className="tabular-nums">{t("adminUi.reportClusterCount", { count: clusterCount })}</span>
       </Link>
       {pills.length > 0 ? <AdminCompactRiskPills pills={pills} maxVisible={1} /> : null}
     </div>
@@ -192,7 +176,30 @@ export function ReportsTriageList({
   page,
   pageSize,
 }: ReportsTriageListProps) {
+  const t = useT();
   const router = useRouter();
+  const reportFilterTabs = React.useMemo<
+    ReadonlyArray<{ value: ReportStatusFilter; label: string }>
+  >(
+    () => [
+      { value: "open", label: t("adminOps.reportStatuses.open") },
+      { value: "in_review", label: t("adminOps.reportStatuses.in_review") },
+      { value: "resolved", label: t("adminOps.reportStatuses.resolved") },
+      { value: "dismissed", label: t("adminOps.reportStatuses.dismissed") },
+      { value: "all", label: t("adminUi.statusAll") },
+    ],
+    [t],
+  );
+  const tableHeaders = React.useMemo<ReadonlyArray<AdminQueueTableHeader>>(
+    () => [
+      { key: "content", label: t("adminUi.reportColContent") },
+      { key: "signals", label: t("adminUi.reportColSignals") },
+      { key: "reporter", label: t("adminUi.reportColReporter") },
+      { key: "status", label: t("adminUi.reportColStatus") },
+      { key: "actions", label: t("adminUi.colActions"), align: "right" },
+    ],
+    [t],
+  );
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [draftsById, setDraftsById] = React.useState<Record<string, ReportDraft>>({});
   const [feedbackById, setFeedbackById] = React.useState<Record<string, ReportRowFeedback>>({});
@@ -284,7 +291,7 @@ export function ReportsTriageList({
         ...prev,
         [item.id]: {
           type: "success",
-          message: `Đã cập nhật trạng thái thành "${getReportStatusLabel(result.status)}".`,
+          message: `Đã cập nhật trạng thái thành "${getReportStatusLabel(result.status, t)}".`,
         },
       }));
       router.refresh();
@@ -306,7 +313,7 @@ export function ReportsTriageList({
             aria-label="Lọc trạng thái báo cáo và góp ý"
             className="flex flex-wrap items-center gap-2"
           >
-            {REPORT_FILTER_TABS.map((tab) => {
+            {reportFilterTabs.map((tab) => {
               const isActive = activeStatus === tab.value;
               return (
                 <Link
@@ -375,7 +382,7 @@ export function ReportsTriageList({
         <>
           <AdminQueueTableRegion
             ariaLabel="Danh sách báo cáo và góp ý"
-            headers={TABLE_HEADERS}
+            headers={tableHeaders}
           >
             {items.map((item) => {
               const isHighPriority = isHighPriorityReportType(item.type);
@@ -438,7 +445,7 @@ export function ReportsTriageList({
 
                   <td className="whitespace-nowrap px-4 py-3">
                     <Badge variant={getReportStatusBadgeVariant(item.status)}>
-                      {getReportStatusLabel(item.status)}
+                      {getReportStatusLabel(item.status, t)}
                     </Badge>
                   </td>
 
@@ -496,7 +503,7 @@ export function ReportsTriageList({
                       {COMPACT_REPORT_TYPE_LABELS[item.type]}
                     </Badge>
                     <Badge variant={getReportStatusBadgeVariant(item.status)} className="text-[11px]">
-                      {getReportStatusLabel(item.status)}
+                      {getReportStatusLabel(item.status, t)}
                     </Badge>
                   </div>
 

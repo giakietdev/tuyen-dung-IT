@@ -14,7 +14,8 @@ import {
 } from "@/features/admin/reviews-service";
 import { AuthGuardError, requirePlatformAdmin } from "@/features/auth/guards";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
-import { t } from "@/lib/i18n";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/i18n-server";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -114,7 +115,7 @@ export async function rescanReviewAiAction(
         ok: false,
         code: "RATE_LIMITED",
         statusCode: 429,
-        error: t("adminAi.rateLimitedError"),
+        error: translate(await getRequestLocale(), "adminAi.rateLimitedError"),
       };
     }
 

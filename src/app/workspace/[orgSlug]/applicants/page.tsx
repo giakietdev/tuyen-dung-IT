@@ -12,14 +12,17 @@ import {
   requireOrgMember,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
-export const metadata: Metadata = {
-  title: t("ats.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("ats.title"),
+  };
+}
 
 interface WorkspaceApplicantsPageProps {
   params: Promise<{ orgSlug: string }>;
@@ -30,6 +33,7 @@ export default async function WorkspaceApplicantsPage({
   params,
   searchParams,
 }: WorkspaceApplicantsPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug } = await params;
   const { jobId, appId } = await searchParams;
 
@@ -49,15 +53,15 @@ export default async function WorkspaceApplicantsPage({
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền truy cập Mini-ATS
+              {t("workspaceUi.forbiddenMiniAtsTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Bạn không có quyền truy cập không gian tuyển dụng của workspace này.
+              {t("workspaceUi.forbiddenMiniAtsDesc")}
             </p>
           </div>
           <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại danh sách Workspace</span>
+            <span>{t("workspaceUi.backToWorkspaceList")}</span>
           </Link>
         </div>
       );
@@ -77,8 +81,8 @@ export default async function WorkspaceApplicantsPage({
           <h1 className="text-lg font-bold text-[var(--text-primary)]">{t("ats.emptyJobs")}</h1>
           <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
             {ctx.member.role === "hiring_manager"
-              ? "Bạn sẽ thấy các tin tuyển dụng được phân công làm Hiring Manager tại đây."
-              : "Tạo tin tuyển dụng mới để bắt đầu tiếp nhận và quản lý hồ sơ trên 3-Pane Mini-ATS."}
+              ? t("workspaceUi.emptyAtsHmDesc")
+              : t("workspaceUi.emptyAtsHrDesc")}
           </p>
         </div>
         <Link
@@ -86,7 +90,7 @@ export default async function WorkspaceApplicantsPage({
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           <Briefcase className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Đi tới Tin tuyển dụng</span>
+          <span>{t("workspaceUi.goToJobsAction")}</span>
         </Link>
       </div>
     );

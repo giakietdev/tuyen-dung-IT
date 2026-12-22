@@ -51,7 +51,7 @@ import type {
 } from "@/features/ats/scheduling/schemas";
 import type { ApplicationScorecardsSummary } from "@/features/ats/scorecards/schemas";
 import { MAX_BULK_ATS_APPLICATIONS } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 export interface AtsWorkspaceProps {
@@ -96,6 +96,7 @@ export function AtsWorkspace({
   assignableMembers,
   openAvailabilitySlots,
 }: AtsWorkspaceProps) {
+  const t = useT();
   const router = useRouter();
   const [selectedStageId, setSelectedStageId] = React.useState<string | null>(null);
   const [knockoutFilter, setKnockoutFilter] = React.useState<KnockoutFilterOption>("all");

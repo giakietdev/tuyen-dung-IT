@@ -39,7 +39,7 @@ import {
   updateSkillAction,
 } from "@/features/admin/ops-actions";
 import type { AdminSkillItem } from "@/features/admin/ops-service";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 export interface SkillsManagerProps {
@@ -75,18 +75,6 @@ interface BannerFeedback {
   type: "success" | "error";
   message: string;
 }
-
-const CATEGORY_LABELS: Record<SkillCategory, string> = {
-  language: "Ngôn ngữ lập trình",
-  framework: "Framework & Thư viện",
-  database: "Cơ sở dữ liệu",
-  cloud_devops: "Cloud & DevOps",
-  ai_data: "AI & Dữ liệu",
-  mobile: "Mobile",
-  qa: "QA & Kiểm thử",
-  architecture: "Kiến trúc hệ thống",
-  other: "Khác",
-};
 
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:opacity-50";
@@ -137,7 +125,22 @@ export function SkillsManager({
   pageSize = 30,
   canManageDestructiveSkills = false,
 }: SkillsManagerProps) {
+  const t = useT();
   const router = useRouter();
+  const categoryLabels = React.useMemo<Record<SkillCategory, string>>(
+    () => ({
+      language: t("adminUi.skillCatLanguage"),
+      framework: t("adminUi.skillCatFramework"),
+      database: t("adminUi.skillCatDatabase"),
+      cloud_devops: "Cloud & DevOps",
+      ai_data: t("adminUi.skillCatAiData"),
+      mobile: "Mobile",
+      qa: t("adminUi.skillCatQa"),
+      architecture: t("adminUi.skillCatArchitecture"),
+      other: t("adminUi.skillCatOther"),
+    }),
+    [t],
+  );
   const isServerPaginated = total !== undefined;
   const [searchQuery, setSearchQuery] = React.useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = React.useState<SkillCategory | "all">(
@@ -406,7 +409,7 @@ export function SkillsManager({
               <option value="all">Tất cả nhóm kỹ năng</option>
               {SKILL_CATEGORIES.map((category) => (
                 <option key={category} value={category}>
-                  {CATEGORY_LABELS[category]}
+                  {categoryLabels[category]}
                 </option>
               ))}
             </select>
@@ -520,7 +523,7 @@ export function SkillsManager({
                       <span className="font-mono text-xs text-[var(--text-muted)]">
                         {skill.canonicalSlug}
                       </span>
-                      <Badge variant="outline">{CATEGORY_LABELS[skill.category]}</Badge>
+                      <Badge variant="outline">{categoryLabels[skill.category]}</Badge>
                       {skill.isFeaturedSeo ? (
                         <Badge variant="sky" className="gap-1">
                           <VerifiedSealIcon className="h-3.5 w-3.5" />
@@ -730,7 +733,7 @@ export function SkillsManager({
                   >
                     {SKILL_CATEGORIES.map((category) => (
                       <option key={category} value={category}>
-                        {CATEGORY_LABELS[category]}
+                        {categoryLabels[category]}
                       </option>
                     ))}
                   </select>

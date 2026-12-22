@@ -12,7 +12,8 @@ import {
   type ModerationReasonDraftResult,
   type ModerationReasonDraftTarget,
 } from "@/features/admin/ai-types";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AdminReasonAssistBarProps {
@@ -24,7 +25,7 @@ export interface AdminReasonAssistBarProps {
   className?: string;
 }
 
-function getSourceBadgeLabel(source: AdminAiSource): string {
+function getSourceBadgeLabel(source: AdminAiSource, t: Translator): string {
   switch (source) {
     case "gemini":
       return t("adminAi.sourceGemini");
@@ -50,6 +51,7 @@ export function AdminReasonAssistBar({
   disabled = false,
   className,
 }: AdminReasonAssistBarProps) {
+  const t = useT();
   const presets = React.useMemo(
     () => getModerationReasonPresets(targetType, decision),
     [targetType, decision]
@@ -149,7 +151,7 @@ export function AdminReasonAssistBar({
               <span className="text-xs font-semibold text-[#0369a1]">
                 {t("adminAi.draftPreviewTitle")}
               </span>
-              <Badge variant="sky">{getSourceBadgeLabel(draft.source)}</Badge>
+              <Badge variant="sky">{getSourceBadgeLabel(draft.source, t)}</Badge>
             </div>
             <button
               type="button"

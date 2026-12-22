@@ -5,14 +5,14 @@ import { AlertCircle, BarChart3, CheckCircle2, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { JobLevel } from "@/db/schema/jobs";
 import type { SalaryBenchmarkResult, SalaryPercentileStats } from "@/features/salary/benchmark";
-import { t } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
-const VI_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
-
-function formatMillions(vnd: number | null): string {
+function formatMillions(vnd: number | null, intlLocale: string, locale: "vi" | "en"): string {
   if (vnd === null) return "—";
-  return `${VI_DECIMAL.format(vnd / 1_000_000)} triệu`;
+  const decimal = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 });
+  const unit = locale === "en" ? "M VND" : "triệu";
+  return `${decimal.format(vnd / 1_000_000)} ${unit}`;
 }
 
 export interface SalaryBenchmarkHintProps {
@@ -30,6 +30,7 @@ export function SalaryBenchmarkHint({
   currentSalaryVndGrossMidpoint,
   isNegotiable,
 }: SalaryBenchmarkHintProps) {
+  const { t, locale, intlLocale } = useI18n();
   const [benchmark, setBenchmark] = React.useState<SalaryBenchmarkResult | null>(null);
 
   React.useEffect(() => {
@@ -104,7 +105,7 @@ export function SalaryBenchmarkHint({
         </span>
         <span className="tabular-nums text-[var(--text-secondary)]">
           {t("salaryBenchmark.jobFormSampleNote", {
-            median: formatMillions(effectiveStats.medianGrossVnd),
+            median: formatMillions(effectiveStats.medianGrossVnd, intlLocale, locale),
             count: effectiveStats.sampleCount,
           })}
         </span>
@@ -112,33 +113,33 @@ export function SalaryBenchmarkHint({
 
       <div className="mt-2 flex flex-wrap items-center gap-2 tabular-nums">
         <Badge variant="outline" className="bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-          P25: {formatMillions(p25)}
+          P25: {formatMillions(p25, intlLocale, locale)}
         </Badge>
         <Badge variant="sky">
-          P50: {formatMillions(effectiveStats.medianGrossVnd)}
+          P50: {formatMillions(effectiveStats.medianGrossVnd, intlLocale, locale)}
         </Badge>
         <Badge variant="outline" className="bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-          P75: {formatMillions(p75)}
+          P75: {formatMillions(p75, intlLocale, locale)}
         </Badge>
       </div>
 
       {stance === "below" ? (
         <p className={cn("mt-2 flex items-start gap-1.5 font-medium text-[var(--status-warning-text)]")}>
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>{t("salaryBenchmark.jobFormBelowP25", { p25: formatMillions(p25) })}</span>
+          <span>{t("salaryBenchmark.jobFormBelowP25", { p25: formatMillions(p25, intlLocale, locale) })}</span>
         </p>
       ) : stance === "top25" ? (
         <p className="mt-2 flex items-start gap-1.5 font-medium text-[var(--status-success-text)]">
           <TrendingUp className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>{t("salaryBenchmark.jobFormTop25", { p75: formatMillions(p75) })}</span>
+          <span>{t("salaryBenchmark.jobFormTop25", { p75: formatMillions(p75, intlLocale, locale) })}</span>
         </p>
       ) : stance === "competitive" ? (
         <p className="mt-2 flex items-start gap-1.5 font-medium text-[var(--accent-sky-text)]">
           <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>
             {t("salaryBenchmark.jobFormCompetitive", {
-              p25: formatMillions(p25),
-              p75: formatMillions(p75),
+              p25: formatMillions(p25, intlLocale, locale),
+              p75: formatMillions(p75, intlLocale, locale),
             })}
           </span>
         </p>

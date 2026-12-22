@@ -37,7 +37,8 @@ import type { AdminJobListItem, AdminJobScamSummary } from "@/features/admin/que
 import type { JdLintGrade } from "@/features/ai/jd-assistant";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { formatVnDate } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 
 export type JobReasonMode = "reject" | "hide";
@@ -78,10 +79,14 @@ function getJobStatusVariant(
   }
 }
 
-export function getJobVisibilityBadge(job: AdminJobListItem): {
+export function getJobVisibilityBadge(
+  job: AdminJobListItem,
+  translator?: Translator,
+): {
   variant: "warning" | "success" | "danger" | "secondary" | "outline";
   label: string;
 } {
+  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
   if (job.status === "published" && job.organization.verificationStatus !== "verified") {
     return {
       variant: "warning",
@@ -90,7 +95,7 @@ export function getJobVisibilityBadge(job: AdminJobListItem): {
   }
   return {
     variant: getJobStatusVariant(job.status),
-    label: t(`jobs.statuses.${job.status}`),
+    label: tr(`jobs.statuses.${job.status}`),
   };
 }
 
@@ -106,7 +111,10 @@ export function getJdQualityBadgeVariant(grade: JdLintGrade): "sky" | "outline" 
   }
 }
 
-function getFullScamBadgeInfo(assessment: AdminJobScamSummary): {
+function getFullScamBadgeInfo(
+  assessment: AdminJobScamSummary,
+  t: Translator,
+): {
   variant: "danger" | "warning" | "success" | "outline";
   label: string;
 } {
@@ -167,7 +175,8 @@ export function JobDetailDrawer({
   onChangeReasonDraft,
   onConfirmReason,
 }: JobDetailDrawerProps) {
-  const statusBadge = job ? getJobVisibilityBadge(job) : null;
+  const t = useT();
+  const statusBadge = job ? getJobVisibilityBadge(job, t) : null;
   const salary = job
     ? formatSalaryDisplay({
         salaryCurrency: job.salaryCurrency,
@@ -178,7 +187,7 @@ export function JobDetailDrawer({
       })
     : null;
   const fullScamBadge = effectiveScamAssessment
-    ? getFullScamBadgeInfo(effectiveScamAssessment)
+    ? getFullScamBadgeInfo(effectiveScamAssessment, t)
     : null;
   const activeReasonForm = job && reasonDraft?.jobId === job.id ? reasonDraft : null;
 

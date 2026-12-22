@@ -24,21 +24,25 @@ import {
   WORKSPACE_ROLE_BADGE_VARIANTS,
   WORKSPACE_ROLE_LABEL_KEYS,
 } from "@/features/workspace/role-meta";
-import { t } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
-export const metadata: Metadata = {
-  title: "Chấp nhận lời mời Workspace",
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("workspaceUi.acceptInviteMetaTitle"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
-const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
-  pending: "đang chờ xác nhận",
-  accepted: "đã được chấp nhận",
-  revoked: "đã bị thu hồi",
-  expired: "đã hết hạn",
+const INVITATION_STATUS_LABELS: Record<InvitationStatus, MessageKey> = {
+  pending: "workspaceUi.inviteStatuses.pending",
+  accepted: "workspaceUi.inviteStatuses.accepted",
+  revoked: "workspaceUi.inviteStatuses.revoked",
+  expired: "workspaceUi.inviteStatuses.expired",
 };
 
 interface AcceptInvitationPageProps {
@@ -50,6 +54,7 @@ export default async function AcceptInvitationPage({
   params,
   searchParams,
 }: AcceptInvitationPageProps) {
+  const { t } = await getServerI18n();
   const [{ token }, query] = await Promise.all([params, searchParams]);
   const errorMessage = Array.isArray(query.error) ? query.error[0] : query.error;
 
@@ -63,7 +68,9 @@ export default async function AcceptInvitationPage({
     if (error instanceof ForbiddenError) {
       return (
         <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-4 text-center">
-          <h1 className="text-xl font-bold text-[var(--text-primary)]">Không thể truy cập</h1>
+          <h1 className="text-xl font-bold text-[var(--text-primary)]">
+            {t("workspaceUi.cannotAccessTitle")}
+          </h1>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">{error.message}</p>
         </main>
       );
@@ -133,10 +140,10 @@ export default async function AcceptInvitationPage({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <CardTitle className="text-lg">Lời mời tham gia Workspace</CardTitle>
+              <CardTitle className="text-lg">{t("workspaceUi.inviteTitle")}</CardTitle>
             </div>
             <CardDescription>
-              Đang đăng nhập với tài khoản{" "}
+              {t("workspaceUi.signedInAs")}{" "}
               <span className="font-mono text-xs">{session.user.email}</span>.
             </CardDescription>
           </CardHeader>
@@ -159,23 +166,25 @@ export default async function AcceptInvitationPage({
             {!invite ? (
               <div className="flex items-start gap-2.5 rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3.5 text-sm text-[var(--status-danger-text)]">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>Liên kết lời mời không tồn tại hoặc đã bị hủy.</span>
+                <span>{t("workspaceUi.inviteNotFound")}</span>
               </div>
             ) : (
               <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Công ty</span>
+                  <span className="text-[var(--text-muted)]">{t("workspaceUi.companyLabel")}</span>
                   <span className="font-semibold text-[var(--text-primary)]">{invite.orgName}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Vai trò</span>
+                  <span className="text-[var(--text-muted)]">{t("workspaceUi.roleLabel")}</span>
                   <Badge variant={WORKSPACE_ROLE_BADGE_VARIANTS[invite.role]}>
                     {t(WORKSPACE_ROLE_LABEL_KEYS[invite.role])}
                   </Badge>
                 </div>
                 {emailMatches ? (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[var(--text-muted)]">Email được mời</span>
+                    <span className="text-[var(--text-muted)]">
+                      {t("workspaceUi.invitedEmailLabel")}
+                    </span>
                     <span className="font-mono text-xs text-[var(--text-primary)]">{invite.email}</span>
                   </div>
                 ) : null}
@@ -184,17 +193,17 @@ export default async function AcceptInvitationPage({
 
             {invite && invite.status !== "pending" ? (
               <p className="text-sm text-[var(--status-warning-text)]">
-                Lời mời này đã ở trạng thái{" "}
-                <span className="font-semibold">
-                  {INVITATION_STATUS_LABELS[invite.status] ?? invite.status}
-                </span>{" "}
-                và không thể sử dụng lại.
+                {t("workspaceUi.inviteStatusNotice", {
+                  status: INVITATION_STATUS_LABELS[invite.status]
+                    ? t(INVITATION_STATUS_LABELS[invite.status])
+                    : invite.status,
+                })}
               </p>
             ) : null}
 
             {invite && invite.status === "pending" && isExpired ? (
               <p className="text-sm text-[var(--status-danger-text)]">
-                Lời mời này đã hết hạn. Vui lòng liên hệ quản trị viên công ty để gửi lại lời mời mới.
+                {t("workspaceUi.inviteExpiredDesc")}
               </p>
             ) : null}
 
@@ -203,10 +212,7 @@ export default async function AcceptInvitationPage({
                 role="alert"
                 className="flex flex-col gap-3 rounded-lg border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3.5 text-sm text-[var(--status-warning-text)]"
               >
-                <p>
-                  Lời mời này dành cho một địa chỉ email khác. Vui lòng đăng xuất tài khoản hiện
-                  tại và đăng nhập đúng email được mời.
-                </p>
+                <p>{t("workspaceUi.emailMismatchDesc")}</p>
                 <div>
                   <SignOutButton className="bg-[var(--bg-surface)]" />
                 </div>
@@ -216,14 +222,14 @@ export default async function AcceptInvitationPage({
 
           <CardFooter className="flex flex-wrap justify-between gap-2">
             <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Về danh sách Workspace
+              {t("workspaceUi.backToWorkspaceListShort")}
             </Link>
 
             {canAccept ? (
               <form action={handleAcceptAction}>
                 <Button type="submit" size="sm">
                   <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Chấp nhận lời mời</span>
+                  <span>{t("workspaceUi.acceptInviteAction")}</span>
                 </Button>
               </form>
             ) : null}
