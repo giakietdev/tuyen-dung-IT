@@ -337,11 +337,39 @@ function formatWorkExperienceForPdf(
       item.period?.trim() ||
       (item.from ? `${item.from} – ${item.to === "present" ? "Hiện tại" : (item.to ?? "Hiện tại")}` : null);
     const summaryParts: string[] = [];
+    const seenLines = new Set<string>();
+    const normalizeLineKey = (line: string) =>
+      line
+        .replace(/^[•\-*]\s*/, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
     if (item.summary?.trim()) {
-      summaryParts.push(item.summary.trim());
+      const trimmedSummary = item.summary.trim();
+      summaryParts.push(trimmedSummary);
+      for (const line of trimmedSummary.split(/\r?\n/)) {
+        const key = normalizeLineKey(line);
+        if (key) {
+          seenLines.add(key);
+        }
+      }
     }
     if (item.highlights && item.highlights.length > 0) {
-      summaryParts.push(...item.highlights.map((h) => `• ${h}`));
+      for (const highlight of item.highlights) {
+        const trimmedHighlight = highlight.trim();
+        if (!trimmedHighlight) {
+          continue;
+        }
+        const key = normalizeLineKey(trimmedHighlight);
+        if (key && seenLines.has(key)) {
+          continue;
+        }
+        if (key) {
+          seenLines.add(key);
+        }
+        summaryParts.push(`• ${trimmedHighlight}`);
+      }
     }
     return {
       company: item.company,

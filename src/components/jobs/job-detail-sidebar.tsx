@@ -13,6 +13,7 @@ import {
   ExternalLink,
   CheckCircle2,
   ArrowUpRight,
+  FileText,
 } from "lucide-react";
 import { CompanyMapCard } from "@/components/companies/company-map-card";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
@@ -283,6 +284,7 @@ export function JobDetailSidebar({
           {isSignedIn && applyContext ? (
             <ApplyJobDrawer
               jobId={job.id}
+              jobSlug={job.slug}
               jobTitle={job.title}
               organizationName={job.organization.name}
               screeningQuestions={job.screeningQuestions}
@@ -309,6 +311,17 @@ export function JobDetailSidebar({
             }}
             variant="full"
           />
+
+          {job.isAcceptingApplications && isSignedIn ? (
+            <Link
+              href={`/candidate/cvs/builder?jobSlug=${encodeURIComponent(job.slug)}`}
+              data-testid="job-sidebar-tailor-cv-link"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[40px] w-full")}
+            >
+              <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("cvBuilder.tailorForJobAction")}</span>
+            </Link>
+          ) : null}
 
           <ReportJobDialog jobId={job.id} jobTitle={job.title} defaultEmail={userEmail} />
         </CardContent>

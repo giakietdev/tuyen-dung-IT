@@ -205,3 +205,9 @@ export const MAX_COMPARE_JOBS = 3;
 export const MAX_BULK_ATS_APPLICATIONS = 20;
 export const SALARY_BENCHMARK_MIN_SAMPLE = 3;
 export const GITHUB_SYNC_TIMEOUT_MS = 8_000;
+
+// v2.12 IT CV Builder Studio SSOT Constants
+export const CV_TEMPLATE_IDS = ["classic_jake", "modern_tech", "compact_senior"] as const;
+export type CvTemplateId = (typeof CV_TEMPLATE_IDS)[number];
+export const DEFAULT_CV_TEMPLATE_ID: CvTemplateId = "modern_tech";
+export const MAX_CV_BUILDER_BODY_BYTES = 64 * 1024;

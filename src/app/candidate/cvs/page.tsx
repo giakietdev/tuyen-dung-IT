@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { FileText, PenLine } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { requireSession } from "@/features/auth/guards";
 import { CvVaultManager } from "@/features/candidate/cvs/components/cv-vault-manager";
@@ -29,13 +29,23 @@ export default async function CandidateCvsPage() {
           </p>
         </div>
 
-        <Link
-          href="/candidate/profile"
-          className={buttonVariants({ variant: "outline", size: "default" })}
-        >
-          <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>{t("candidate.profileAndCv")}</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/candidate/cvs/builder"
+            className={buttonVariants({ variant: "default", size: "default" })}
+          >
+            <PenLine className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("cvBuilder.createAtsCvAction")}</span>
+          </Link>
+
+          <Link
+            href="/candidate/profile"
+            className={buttonVariants({ variant: "outline", size: "default" })}
+          >
+            <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("candidate.profileAndCv")}</span>
+          </Link>
+        </div>
       </div>
 
       <CvVaultManager initialCvs={cvs} />

@@ -1398,5 +1398,190 @@
     "errorNotFound": "Không tìm thấy tài khoản GitHub này. Vui lòng kiểm tra lại tên đăng nhập.",
     "errorRateLimited": "Bạn đã quét quá giới hạn hoặc GitHub API đang tạm giới hạn lưu lượng. Vui lòng thử lại sau ít phút.",
     "errorGeneric": "Không thể kết nối GitHub lúc này. Vui lòng thử lại sau."
+  },
+  "cvBuilder": {
+    "pageTitle": "Studio tạo CV IT chuẩn ATS",
+    "pageSubtitle": "Chỉnh sửa trực tiếp từ Hồ sơ IT, sắp xếp kỹ năng khớp JD mục tiêu và xuất PDF sắc nét theo 3 mẫu chuyên biệt cho lập trình viên.",
+    "deterministicBadge": "Xử lý tức thì trên trình duyệt · Chuẩn ATS",
+    "openStudioAction": "Mở CV Builder Studio",
+    "tailorForJobAction": "Tùy biến CV cho tin này",
+    "tailorInApplyAction": "Tạo CV khớp JD trước khi nộp",
+    "createAtsCvAction": "Tạo CV chuẩn ATS",
+    "backToVaultAction": "Về Kho CV",
+    "backToProfileAction": "Cập nhật Hồ sơ IT",
+    "emptyProfileTitle": "Hồ sơ IT của bạn còn khá trống",
+    "emptyProfileDescription": "Bạn vẫn có thể nhập trực tiếp nội dung ngay tại Studio này, hoặc bổ sung Hồ sơ IT trước để tự động điền thông tin cho các lần tạo CV sau.",
+    "templatePickerTitle": "Chọn mẫu bố cục CV",
+    "templatePickerSubtitle": "Tất cả mẫu đều sử dụng cấu trúc 1 cột thuần văn bản, thân thiện tuyệt đối với hệ thống lọc ATS và nhà tuyển dụng kỹ thuật.",
+    "templateLinesHint": "~{lines} dòng / trang A4",
+    "templates": {
+      "classic_jake": {
+        "name": "Classic Tech (Jake)",
+        "subtitle": "Tối giản đơn sắc, phân tách rõ ràng theo chuẩn CV kỹ sư quốc tế.",
+        "bestFor": "Phù hợp Fresher, Junior, Backend & ứng tuyển công ty Product / Big Tech."
+      },
+      "modern_tech": {
+        "name": "Modern Emerald",
+        "subtitle": "Nhấn cấu trúc bằng điểm xanh Signal Emerald hiện đại, thoáng mắt.",
+        "bestFor": "Phù hợp Fullstack, Frontend, Mobile & Startup công nghệ tăng trưởng nhanh."
+      },
+      "compact_senior": {
+        "name": "Compact Senior",
+        "subtitle": "Mật độ thông tin cao, gom gọn nhiều năm kinh nghiệm và dự án trong 1 trang A4.",
+        "bestFor": "Phù hợp Senior, Tech Lead, DevOps & Engineering Manager giàu kinh nghiệm."
+      }
+    },
+    "tailor": {
+      "title": "Tùy biến theo tin tuyển dụng mục tiêu",
+      "subtitle": "Đối chiếu kỹ năng trực tiếp với JD để ưu tiên các từ khóa quan trọng lên đầu CV.",
+      "selectJobLabel": "Tin tuyển dụng mục tiêu",
+      "noJobOption": "Không gắn tin cụ thể (CV tổng quát)",
+      "savedGroupLabel": "Tin đã lưu",
+      "recentGroupLabel": "Tin IT đang tuyển",
+      "matchScoreLabel": "Độ khớp kỹ năng hiện tại",
+      "mustHaveLabel": "Bắt buộc ({matched}/{total})",
+      "niceToHaveLabel": "Điểm cộng ({matched}/{total})",
+      "matchedLabel": "Đã có trong CV",
+      "missingLabel": "Chưa xuất hiện trong CV",
+      "reorderSkillsAction": "Ưu tiên kỹ năng khớp JD lên đầu",
+      "reorderSkillsDone": "Đã đưa các kỹ năng khớp JD lên đầu danh sách và bật hiển thị.",
+      "applySuggestedLabelAction": "Đặt tên CV theo tin này",
+      "unavailableJobNotice": "Tin tuyển dụng bạn chọn hiện không còn mở hoặc không khả dụng. Studio đã chuyển về chế độ CV tổng quát.",
+      "noSkillsInJobNotice": "Tin tuyển dụng này chưa gắn danh sách kỹ năng cấu trúc để đối chiếu tự động.",
+      "emptyTailorJobsNotice": "Hãy lưu các tin tuyển dụng IT bạn quan tâm để tùy biến CV nhanh ngay tại đây."
+    },
+    "ats": {
+      "title": "Kiểm tra độ chuẩn ATS & độ dài trang A4",
+      "scoreLabel": "Đạt {passed}/{total} tiêu chí ATS",
+      "pageEstimate": "Ước tính {pages} trang A4 ({fill}% dung lượng trang 1)",
+      "status": {
+        "ideal_1_page": "Gọn đẹp trong 1 trang A4",
+        "tight_1_page": "Sát mép 1 trang A4 — cân nhắc giữ súc tích",
+        "overflow_2_pages": "Vượt 1 trang A4 — nên rút gọn hoặc dùng mẫu Compact Senior"
+      },
+      "checks": {
+        "contact_complete": {
+          "label": "Thông tin liên hệ đầy đủ",
+          "hint": "Cần có Họ tên, Email và ít nhất Số điện thoại hoặc Thành phố."
+        },
+        "tech_links": {
+          "label": "Có liên kết kỹ thuật (GitHub / LinkedIn / Portfolio)",
+          "hint": "Thêm ít nhất 1 liên kết GitHub, LinkedIn hoặc Portfolio hợp lệ (http/https)."
+        },
+        "skills_depth": {
+          "label": "Danh sách kỹ năng IT rõ ràng (từ 5 kỹ năng)",
+          "hint": "Bật hiển thị tối thiểu 5 kỹ năng chuyên môn liên quan để ATS nhận diện tốt."
+        },
+        "experience_or_projects": {
+          "label": "Có kinh nghiệm làm việc hoặc dự án thực tế",
+          "hint": "Bổ sung ít nhất 1 mục Kinh nghiệm làm việc hoặc Dự án nổi bật."
+        },
+        "quantified_impact": {
+          "label": "Có số liệu định lượng kết quả",
+          "hint": "Nên thêm chỉ số cụ thể trong mô tả (VD: giảm 40% latency, 120ms, 3x throughput, 50k users)."
+        }
+      }
+    },
+    "editor": {
+      "tabContent": "Nội dung CV",
+      "tabPreview": "Xem trước A4",
+      "cvLabelField": "Tên gợi nhớ CV trong Kho",
+      "cvLabelPlaceholder": "VD: CV Senior Backend Engineer — TechCorp",
+      "setAsDefaultLabel": "Đặt làm CV mặc định khi ứng tuyển",
+      "sectionVisible": "Đang hiện",
+      "sectionHidden": "Đang ẩn",
+      "toggleSectionAria": "Bật hoặc tắt hiển thị mục {section}",
+      "toggleItemAria": "Bật hoặc tắt hiển thị mục này trong CV",
+      "addItemAction": "Thêm mục",
+      "removeItemAction": "Xóa",
+      "moveUpAction": "Đưa lên",
+      "moveDownAction": "Đưa xuống",
+      "emptySectionHint": "Chưa có mục nào. Bấm \"Thêm mục\" để bổ sung nội dung.",
+      "sections": {
+        "contact": "Thông tin liên hệ",
+        "summary": "Giới thiệu chuyên môn",
+        "skills": "Kỹ năng chuyên môn",
+        "workExperience": "Kinh nghiệm làm việc",
+        "projects": "Dự án nổi bật",
+        "education": "Học vấn",
+        "certificates": "Chứng chỉ",
+        "languages": "Ngoại ngữ"
+      },
+      "fields": {
+        "fullName": "Họ và tên",
+        "fullNamePlaceholder": "Nguyễn Văn A",
+        "headline": "Chức danh / Headline",
+        "headlinePlaceholder": "Senior Fullstack Engineer (TypeScript · Next.js · PostgreSQL)",
+        "email": "Email liên hệ",
+        "emailPlaceholder": "name@example.com",
+        "phone": "Số điện thoại",
+        "phonePlaceholder": "0901 234 567",
+        "location": "Thành phố / Địa điểm",
+        "locationPlaceholder": "TP. Hồ Chí Minh",
+        "githubUrl": "GitHub URL",
+        "githubUrlPlaceholder": "https://github.com/username",
+        "linkedinUrl": "LinkedIn URL",
+        "linkedinUrlPlaceholder": "https://linkedin.com/in/username",
+        "portfolioUrl": "Portfolio / Website",
+        "portfolioUrlPlaceholder": "https://yourdomain.dev",
+        "summary": "Tóm tắt mục tiêu & thế mạnh kỹ thuật",
+        "summaryPlaceholder": "Tóm tắt 2–4 câu về số năm kinh nghiệm, mảng hệ thống mạnh nhất và thành tựu định lượng nổi bật...",
+        "skillName": "Tên kỹ năng",
+        "skillNamePlaceholder": "VD: TypeScript, PostgreSQL, Docker...",
+        "skillYears": "Số năm",
+        "company": "Công ty / Tổ chức",
+        "companyPlaceholder": "Tên công ty",
+        "role": "Vị trí / Vai trò",
+        "rolePlaceholder": "VD: Backend Software Engineer",
+        "period": "Thời gian",
+        "periodPlaceholder": "VD: 03/2023 – Hiện tại",
+        "workSummary": "Mô tả trách nhiệm & thành tựu (mỗi dòng 1 gạch đầu dòng)",
+        "workSummaryPlaceholder": "• Tối ưu truy vấn PostgreSQL giúp giảm thời gian phản hồi p95 từ 650ms xuống 110ms...",
+        "projectName": "Tên dự án",
+        "projectNamePlaceholder": "VD: Hệ thống thanh toán thời gian thực",
+        "projectRole": "Vai trò",
+        "projectRolePlaceholder": "VD: Tech Lead / Sole Developer",
+        "projectTechStack": "Công nghệ sử dụng",
+        "projectTechStackPlaceholder": "Next.js, TypeScript, PostgreSQL, Redis",
+        "projectUrl": "Liên kết dự án / Demo / Repo",
+        "projectUrlPlaceholder": "https://github.com/username/project",
+        "projectSummary": "Mô tả bài toán, kiến trúc & kết quả",
+        "projectSummaryPlaceholder": "Xây dựng kiến trúc xử lý 1.500 req/s với độ trễ dưới 80ms...",
+        "school": "Trường / Cơ sở đào tạo",
+        "schoolPlaceholder": "VD: Đại học Bách Khoa TP.HCM",
+        "degree": "Chuyên ngành / Bằng cấp",
+        "degreePlaceholder": "VD: Kỹ sư Khoa học Máy tính",
+        "educationPeriod": "Niên khóa / Năm tốt nghiệp",
+        "educationPeriodPlaceholder": "VD: 2019 – 2023",
+        "certificateText": "Tên chứng chỉ (kèm đơn vị cấp & năm)",
+        "certificatePlaceholder": "VD: AWS Certified Solutions Architect – Associate (2025)",
+        "languageText": "Ngoại ngữ & trình độ",
+        "languagePlaceholder": "VD: Tiếng Anh (IELTS 7.0 / Đọc hiểu tài liệu kỹ thuật tốt)"
+      }
+    },
+    "preview": {
+      "title": "Bản xem trước trực tiếp (Khổ A4)",
+      "subtitle": "Khớp nội dung và bố cục với tệp PDF xuất ra từ hệ thống.",
+      "emptyState": "Hãy nhập Họ tên và bật ít nhất một mục nội dung để xem trước CV."
+    },
+    "vaultQuota": {
+      "counterLabel": "Kho CV: {count}/{limit} CV",
+      "fullTitle": "Kho CV đã đầy ({count}/{limit} CV)",
+      "fullDescription": "Bạn đã dùng hết hạn mức 5 CV trong Kho CV. Bạn vẫn có thể tải trực tiếp tệp PDF về máy ngay lúc này, hoặc xóa bớt 1 CV cũ trong Kho CV để lưu bản mới này.",
+      "manageVaultAction": "Mở Kho CV để dọn chỗ"
+    },
+    "actions": {
+      "downloadPdf": "Tải PDF trực tiếp",
+      "downloadingPdf": "Đang xuất PDF...",
+      "saveToVault": "Lưu vào Kho CV",
+      "savingToVault": "Đang tạo & lưu CV...",
+      "saveSuccess": "Đã tạo và lưu CV chuẩn ATS vào Kho CV của bạn.",
+      "downloadSuccess": "Đã tải tệp CV PDF xuống thiết bị.",
+      "viewVaultAction": "Xem trong Kho CV",
+      "resetDraft": "Đặt lại bản gốc",
+      "validationError": "Vui lòng kiểm tra lại các trường thông tin chưa hợp lệ trước khi tiếp tục.",
+      "vaultFullError": "Kho CV đã đạt tối đa 5 CV. Vui lòng xóa bớt CV cũ trong Kho CV hoặc chọn Tải PDF trực tiếp.",
+      "genericError": "Không thể xử lý yêu cầu tạo CV lúc này. Vui lòng thử lại sau."
+    }
   }
 }

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Circle,
   FileDown,
+  FileText,
   FileUp,
   FolderGit2,
   GraduationCap,
@@ -26,7 +27,7 @@ import {
   GitHubLogoIcon,
 } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -1699,6 +1700,15 @@ export function CandidateProfileForm({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/candidate/cvs/builder"
+            data-testid="open-cv-builder-studio-link"
+            className={buttonVariants({ variant: "outline", size: "default" })}
+          >
+            <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("cvBuilder.openStudioAction")}</span>
+          </Link>
+
           <Button
             type="button"
             variant="outline"
