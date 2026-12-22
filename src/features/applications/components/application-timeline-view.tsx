@@ -13,7 +13,9 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
+  Eye,
   AlertCircle,
+  MessageSquareReply,
   ShieldAlert,
   Loader2,
   CircleDot,
@@ -498,6 +500,8 @@ export function ApplicationTimelineView({
             <fieldset disabled={isFrozenByModeration} className="m-0 min-w-0 border-0 p-0">
               <CandidateInterviewPicker
                 rounds={interviewRounds}
+                jobTitle={application.jobTitle}
+                organizationName={application.organizationName}
                 onSelectSlot={
                   isFrozenByModeration
                     ? async () => ({
@@ -534,6 +538,70 @@ export function ApplicationTimelineView({
               onGeneratePrep={onGenerateInterviewPrep}
             />
           ) : null}
+
+          <Card data-testid="application-read-receipt-card">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Eye
+                    className="h-4 w-4 text-[var(--accent-sky)]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{t("applications.readReceiptCardTitle")}</span>
+                </CardTitle>
+                {application.firstViewedAt !== null ? (
+                  <Badge variant="sky" data-testid="read-receipt-status-badge">
+                    <Eye className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t("applications.readReceiptViewed")}</span>
+                  </Badge>
+                ) : lifecycleState === "active" ? (
+                  <Badge
+                    variant="outline"
+                    data-testid="read-receipt-status-badge"
+                    className="text-[var(--text-muted)]"
+                  >
+                    <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t("applications.readReceiptPending")}</span>
+                  </Badge>
+                ) : null}
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-3 pt-0 sm:grid-cols-2">
+              <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 p-3">
+                <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                  <Eye className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("applications.readReceiptFirstViewedLabel")}</span>
+                </p>
+                <p
+                  data-testid="read-receipt-first-viewed"
+                  className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]"
+                >
+                  {application.firstViewedAt
+                    ? formatVnDateTime(application.firstViewedAt)
+                    : t("applications.readReceiptNotYet")}
+                </p>
+              </div>
+              <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 p-3">
+                <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                  <MessageSquareReply
+                    className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{t("applications.readReceiptFirstRespondedLabel")}</span>
+                </p>
+                <p
+                  data-testid="read-receipt-first-responded"
+                  className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]"
+                >
+                  {application.firstRespondedAt
+                    ? formatVnDateTime(application.firstRespondedAt)
+                    : t("applications.readReceiptNotYet")}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>

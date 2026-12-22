@@ -166,7 +166,7 @@ export async function markApplicationViewed(
   const app = await resolveApplicationWithJobAccess(ctx, applicationId);
   const now = options.now ?? new Date();
 
-  return await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     // Atomic conditional UPDATE prevents duplicate `application_viewed` events under concurrency
     const [updated] = await tx
       .update(applications)
@@ -205,6 +205,19 @@ export async function markApplicationViewed(
       firstViewedAt: updated.firstViewedAt,
     };
   });
+
+  if (result.newlyViewed) {
+    await broadcastRealtimeEvent({
+      topic: `app:${app.id}`,
+      event: "application_viewed",
+      payload: {
+        applicationId: app.id,
+        firstViewedAt: (result.firstViewedAt ?? now).toISOString(),
+      },
+    });
+  }
+
+  return result;
 }
 
 /**

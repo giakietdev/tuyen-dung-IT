@@ -3,6 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import {
+  bulkMoveApplicationStage,
+  bulkRejectApplications,
+  type BulkMoveApplicationStageResult,
+  type BulkRejectApplicationsResult,
+} from "@/features/ats/applicants/bulk-service";
+import {
   getWorkspaceApplicationDetail,
   listJobApplicants,
   listWorkspaceAtsJobs,
@@ -12,6 +18,8 @@ import {
 } from "@/features/ats/applicants/queries";
 import type {
   AddApplicationInternalNoteInput,
+  BulkMoveApplicationStageInput,
+  BulkRejectApplicationsInput,
   ListJobApplicantsFilterInput,
   MoveApplicationStageInput,
   RejectApplicationInput,
@@ -213,5 +221,53 @@ export async function rejectApplicationAction(
     return { ok: true, data };
   } catch (error) {
     return handleApplicantActionError(error, "rejectApplicationAction");
+  }
+}
+
+export async function bulkMoveApplicationStageAction(
+  orgSlug: string,
+  input: BulkMoveApplicationStageInput
+): Promise<AtsApplicantActionResult<BulkMoveApplicationStageResult>> {
+  try {
+    const reqHeaders = await headers();
+    const ctx = await requireOrgMember(orgSlug, ATS_APPLICANT_MUTATION_ROLES, {
+      headers: reqHeaders,
+    });
+    const data = await bulkMoveApplicationStage(ctx, input);
+    safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
+    safeRevalidatePath(`/workspace/${orgSlug}/jobs/${data.jobId}/ats`);
+    safeRevalidatePath(`/workspace/${orgSlug}/jobs/${data.jobId}/applicants`);
+    safeRevalidatePath("/candidate/applications");
+    for (const applicationId of data.succeededIds) {
+      safeRevalidatePath(`/workspace/${orgSlug}/applicants/${applicationId}`);
+      safeRevalidatePath(`/candidate/applications/${applicationId}`);
+    }
+    return { ok: true, data };
+  } catch (error) {
+    return handleApplicantActionError(error, "bulkMoveApplicationStageAction");
+  }
+}
+
+export async function bulkRejectApplicationsAction(
+  orgSlug: string,
+  input: BulkRejectApplicationsInput
+): Promise<AtsApplicantActionResult<BulkRejectApplicationsResult>> {
+  try {
+    const reqHeaders = await headers();
+    const ctx = await requireOrgMember(orgSlug, ATS_APPLICANT_MUTATION_ROLES, {
+      headers: reqHeaders,
+    });
+    const data = await bulkRejectApplications(ctx, input);
+    safeRevalidatePath(`/workspace/${orgSlug}/applicants`);
+    safeRevalidatePath(`/workspace/${orgSlug}/jobs/${data.jobId}/ats`);
+    safeRevalidatePath(`/workspace/${orgSlug}/jobs/${data.jobId}/applicants`);
+    safeRevalidatePath("/candidate/applications");
+    for (const applicationId of data.succeededIds) {
+      safeRevalidatePath(`/workspace/${orgSlug}/applicants/${applicationId}`);
+      safeRevalidatePath(`/candidate/applications/${applicationId}`);
+    }
+    return { ok: true, data };
+  } catch (error) {
+    return handleApplicantActionError(error, "bulkRejectApplicationsAction");
   }
 }

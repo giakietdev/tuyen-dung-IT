@@ -59,6 +59,8 @@ export interface AtsCvPaneProps {
   onApplicationMutated: () => void | Promise<void>;
   onOpenRightRail?: () => void;
   onBackToList?: () => void;
+  rejectOpen?: boolean;
+  onRejectOpenChange?: (open: boolean) => void;
 }
 
 const MAX_REJECTION_NOTE_LENGTH = 1000;
@@ -114,12 +116,16 @@ export function AtsCvPane({
   onApplicationMutated,
   onOpenRightRail,
   onBackToList,
+  rejectOpen: controlledRejectOpen,
+  onRejectOpenChange,
 }: AtsCvPaneProps) {
   const [stageOverride, setStageOverride] = React.useState<string | null>(null);
   const [stageBusy, setStageBusy] = React.useState(false);
   const [pdfLoadedUrl, setPdfLoadedUrl] = React.useState<string | null>(null);
   const [pdfErroredUrl, setPdfErroredUrl] = React.useState<string | null>(null);
-  const [rejectOpen, setRejectOpen] = React.useState(false);
+  const [uncontrolledRejectOpen, setUncontrolledRejectOpen] = React.useState(false);
+  const rejectOpen =
+    controlledRejectOpen !== undefined ? controlledRejectOpen : uncontrolledRejectOpen;
   const [rejectReason, setRejectReason] = React.useState<RejectionReasonCode | "">("");
   const [rejectNote, setRejectNote] = React.useState("");
   const [rejectTone, setRejectTone] = React.useState<RejectionDraftTone>("warm");
@@ -148,7 +154,7 @@ export function AtsCvPane({
   const [trackedAppId, setTrackedAppId] = React.useState<string | null>(currentAppId);
   if (trackedAppId !== currentAppId) {
     setTrackedAppId(currentAppId);
-    setRejectOpen(false);
+    setUncontrolledRejectOpen(false);
     setRejectReason("");
     setRejectNote("");
     setRejectTone("warm");
@@ -241,7 +247,10 @@ export function AtsCvPane({
     if (!nextOpen) {
       resetRejectDialogState();
     }
-    setRejectOpen(nextOpen);
+    if (controlledRejectOpen === undefined) {
+      setUncontrolledRejectOpen(nextOpen);
+    }
+    onRejectOpenChange?.(nextOpen);
   };
 
   const handleDraftRejectionNote = async () => {
@@ -313,8 +322,7 @@ export function AtsCvPane({
         setRejectError(res.error);
         return;
       }
-      setRejectOpen(false);
-      resetRejectDialogState();
+      handleRejectOpenChange(false);
       setFeedback({
         type: "success",
         message: "Đã từ chối hồ sơ ứng viên và cập nhật tiến trình.",
@@ -440,7 +448,7 @@ export function AtsCvPane({
                     type="button"
                     variant="destructive"
                     size="sm"
-                    onClick={() => setRejectOpen(true)}
+                    onClick={() => handleRejectOpenChange(true)}
                     className="min-h-[40px] xl:min-h-[36px]"
                   >
                     <UserX className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

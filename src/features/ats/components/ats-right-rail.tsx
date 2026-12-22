@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileCheck2,
@@ -75,6 +76,7 @@ import {
 } from "@/lib/constants";
 import { formatVnDateTime, formatVnMonthDay, VN_TIME_ZONE } from "@/lib/datetime";
 import { t, type MessageKey } from "@/lib/i18n";
+import { buildGoogleCalendarUrl } from "@/lib/ics";
 import { cn } from "@/lib/utils";
 
 export interface AtsRightRailProps {
@@ -690,6 +692,8 @@ function ScorecardTab({
 function InterviewsTab({
   orgSlug,
   applicationId,
+  jobTitle,
+  candidateName,
   canWrite,
   rounds,
   assignableMembers,
@@ -698,6 +702,8 @@ function InterviewsTab({
 }: {
   orgSlug: string;
   applicationId: string;
+  jobTitle: string;
+  candidateName: string;
   canWrite: boolean;
   rounds: readonly InterviewRoundItem[];
   assignableMembers: readonly AssignableOrgMemberItem[];
@@ -1109,6 +1115,38 @@ function InterviewsTab({
                     >
                       <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       <span>{t("scheduling.downloadIcsAction")}</span>
+                    </a>
+                  ) : null}
+
+                  {round.scheduledStartAt && round.scheduledEndAt ? (
+                    <a
+                      href={buildGoogleCalendarUrl({
+                        title: `Phỏng vấn ${jobTitle} — ${candidateName} (Vòng ${round.roundNumber}: ${round.title})`,
+                        startAt: round.scheduledStartAt,
+                        endAt: round.scheduledEndAt,
+                        location:
+                          round.locationType === "online"
+                            ? (round.meetingLink ?? "Online")
+                            : (round.locationAddress ?? "Trực tiếp"),
+                        details: [
+                          `Vị trí: ${jobTitle}`,
+                          `Ứng viên: ${candidateName}`,
+                          round.interviewers.length > 0
+                            ? `Hội đồng: ${round.interviewers.map((i) => i.name).join(", ")}`
+                            : null,
+                          round.meetingLink ? `Liên kết họp: ${round.meetingLink}` : null,
+                          round.notesPlain ? `Ghi chú: ${round.notesPlain}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join("\n"),
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`ats-gcal-link-${round.id}`}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{t("scheduling.addToGoogleCalendar")}</span>
                     </a>
                   ) : null}
 
@@ -1749,6 +1787,8 @@ export function AtsRightRail({
             <InterviewsTab
               orgSlug={orgSlug}
               applicationId={application.id}
+              jobTitle={application.jobTitle}
+              candidateName={application.candidate.name}
               canWrite={canWriteHr}
               rounds={initialRounds}
               assignableMembers={assignableMembers}
