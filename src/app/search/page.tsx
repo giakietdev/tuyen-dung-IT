@@ -17,7 +17,7 @@ import {
 import { listSkillsWithActiveCounts, searchPublicJobs } from "@/features/jobs/queries";
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -43,14 +43,14 @@ export async function generateMetadata({
 }: {
   searchParams: RawSearchParams;
 }): Promise<Metadata> {
-  const raw = await searchParams;
+  const [{ t }, raw] = await Promise.all([getServerI18n(), searchParams]);
   const filters = parseJobSearchParams(raw);
   const result = await searchPublicJobs(filters);
   const activeFacets = countActiveFilterFacets(filters);
   const shouldNoindex = activeFacets > 1 || result.total === 0;
 
   return {
-    title: filters.q ? `Tìm việc "${filters.q}"` : t("seo.searchMetaTitle"),
+    title: filters.q ? t("publicUi.searchMetaQuery", { q: filters.q }) : t("seo.searchMetaTitle"),
     description: t("seo.searchMetaDescription"),
     alternates: {
       canonical: `${APP_URL_DEFAULT}/search`,
@@ -78,7 +78,7 @@ export default async function SearchPage({
 }: {
   searchParams: RawSearchParams;
 }) {
-  const raw = await searchParams;
+  const [{ t }, raw] = await Promise.all([getServerI18n(), searchParams]);
   const filters = parseJobSearchParams(raw);
 
   const [result, skillsOptions, sessionUser] = await Promise.all([
@@ -111,8 +111,7 @@ export default async function SearchPage({
             {t("jobs.searchTitle")}
           </h1>
           <p className="mt-1.5 max-w-[64ch] text-[15px] text-[var(--text-secondary)]">
-            Tìm kiếm tiếng Việt hỗ trợ không dấu, chịu lỗi gõ và quy đổi mức lương Gross/Net chuẩn
-            luật 2026.
+            {t("publicUi.searchSubtitle")}
           </p>
         </header>
 
@@ -134,7 +133,7 @@ export default async function SearchPage({
               </p>
               {result.totalPages > 1 ? (
                 <p className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                  Trang {result.page} / {result.totalPages}
+                  {t("common.pageOf", { page: result.page, total: result.totalPages })}
                 </p>
               ) : null}
             </div>
@@ -177,7 +176,7 @@ export default async function SearchPage({
             {/* Pagination */}
             {result.totalPages > 1 ? (
               <nav
-                aria-label="Phân trang kết quả"
+                aria-label={t("publicUi.paginationAria")}
                 className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
               >
                 {result.page > 1 ? (
@@ -186,14 +185,14 @@ export default async function SearchPage({
                     className={buttonVariants({ variant: "outline", size: "default" })}
                   >
                     <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Trang trước</span>
+                    <span>{t("common.previousPage")}</span>
                   </Link>
                 ) : (
                   <span />
                 )}
 
                 <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                  Trang {result.page} / {result.totalPages}
+                  {t("common.pageOf", { page: result.page, total: result.totalPages })}
                 </span>
 
                 {result.page < result.totalPages ? (
@@ -201,7 +200,7 @@ export default async function SearchPage({
                     href={buildPageHref(result.page + 1)}
                     className={buttonVariants({ variant: "outline", size: "default" })}
                   >
-                    <span>Trang sau</span>
+                    <span>{t("common.nextPage")}</span>
                     <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 ) : (

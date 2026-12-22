@@ -3,10 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { RotateCcw, Search } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { COMPANY_MODELS, type CompanyModel } from "@/db/schema";
-import { t } from "@/lib/i18n";
-import { VN_LOCATIONS } from "@/lib/locations";
+import { VN_LOCATIONS, getLocationDisplayName } from "@/lib/locations";
 
 export interface CompaniesFilterFormProps {
   q: string;
@@ -15,6 +15,7 @@ export interface CompaniesFilterFormProps {
 }
 
 export function CompaniesFilterForm({ q, city, model }: CompaniesFilterFormProps) {
+  const { locale, t } = useI18n();
   const hasActiveFilters = Boolean(q || city || model);
 
   function handleSelectChange(event: React.ChangeEvent<HTMLSelectElement>) {
@@ -53,7 +54,7 @@ export function CompaniesFilterForm({ q, city, model }: CompaniesFilterFormProps
         <option value="">{t("jobs.allCities")}</option>
         {VN_LOCATIONS.map((loc) => (
           <option key={loc.slug} value={loc.slug}>
-            {loc.name}
+            {getLocationDisplayName(loc, locale)}
           </option>
         ))}
       </select>
@@ -65,7 +66,7 @@ export function CompaniesFilterForm({ q, city, model }: CompaniesFilterFormProps
         onChange={handleSelectChange}
         className="h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
       >
-        <option value="">Mọi mô hình</option>
+        <option value="">{t("publicUi.allCompanyModels")}</option>
         {COMPANY_MODELS.map((m) => (
           <option key={m} value={m}>
             {t(`companies.models.${m}`)}
@@ -74,7 +75,7 @@ export function CompaniesFilterForm({ q, city, model }: CompaniesFilterFormProps
       </select>
 
       <button type="submit" className={buttonVariants({ variant: "default", size: "default" })}>
-        Tìm kiếm
+        {t("publicUi.searchBtn")}
       </button>
 
       {hasActiveFilters ? (

@@ -18,20 +18,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { COMPANY_MODELS, type CompanyModel } from "@/db/schema";
 import { listVerifiedCompanies } from "@/features/companies/queries";
-import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
+import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { APP_URL_DEFAULT } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("seo.companiesMetaTitle"),
-  description: t("seo.companiesMetaDescription"),
-  alternates: {
-    canonical: `${APP_URL_DEFAULT}/companies`,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("seo.companiesMetaTitle"),
+    description: t("seo.companiesMetaDescription"),
+    alternates: {
+      canonical: `${APP_URL_DEFAULT}/companies`,
+    },
+  };
+}
 
 type CompaniesSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -51,7 +54,7 @@ export default async function CompaniesPage({
 }: {
   searchParams: CompaniesSearchParams;
 }) {
-  const raw = await searchParams;
+  const [{ locale, t }, raw] = await Promise.all([getServerI18n(), searchParams]);
   const q = pickFirst(raw.q);
   const city = pickFirst(raw.city);
   const rawModel = pickFirst(raw.model);
@@ -87,7 +90,7 @@ export default async function CompaniesPage({
         <div className="mx-auto w-full max-w-[1100px] px-4 py-11 sm:px-6 sm:py-14 lg:px-8">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#bae6fd] bg-white/95 px-3.5 py-1 text-xs font-semibold text-[var(--accent-sky-text)] shadow-2xs">
             <VerifiedSealIcon className="h-4 w-4" />
-            <span>Xác minh tên miền · Đo SLA phản hồi 90 ngày</span>
+            <span>{t("publicUi.companiesHeroBadge")}</span>
           </div>
           <h1 className="font-display text-[28px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[var(--text-primary)] sm:text-[38px]">
             {t("companies.title")}
@@ -158,7 +161,7 @@ export default async function CompaniesPage({
                         ) : null}
                         {isPortfolioDemoOrg(company.slug) ? (
                           <Badge variant="outline" className="text-[var(--text-muted)]">
-                            {PORTFOLIO_DEMO_BADGE_LABEL}
+                            {getPortfolioDemoBadgeLabel(locale)}
                           </Badge>
                         ) : null}
                         {company.reviewSummary.displayState === "official" &&
@@ -179,7 +182,9 @@ export default async function CompaniesPage({
                           company.reviewSummary.bayesianScore !== null ? (
                           <Badge variant="coral" className="tabular-nums">
                             <span>
-                              Tham khảo · {company.reviewSummary.bayesianScore.toFixed(1)}★
+                              {t("publicUi.communityReferenceBadgeInline", {
+                                score: company.reviewSummary.bayesianScore.toFixed(1),
+                              })}
                             </span>
                           </Badge>
                         ) : null}
@@ -188,7 +193,9 @@ export default async function CompaniesPage({
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)]">
                         <span className="inline-flex items-center gap-1">
                           <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          {company.citySlug ? formatCityLabel(company.citySlug) : "Việt Nam"}
+                          {company.citySlug
+                            ? formatCityLabel(company.citySlug, locale)
+                            : t("homeUi.vietnamLabel")}
                         </span>
                         {company.companyModel ? (
                           <span>· {t(`companies.models.${company.companyModel}`)}</span>
@@ -212,12 +219,14 @@ export default async function CompaniesPage({
                       <span className="inline-flex items-center gap-1 font-medium tabular-nums text-[var(--accent-coral-text)]">
                         <Clock className="h-3.5 w-3.5 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                         <span>
-                          Phản hồi {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
-                          {formatNumberTrimmed(trust!.medianResponseHours90d!)}h
+                          {t("publicUi.slaResponseFormat", {
+                            rate: formatNumberTrimmed(trust!.responseRate90d!),
+                            hours: formatNumberTrimmed(trust!.medianResponseHours90d!),
+                          })}
                         </span>
                       </span>
                     ) : (
-                      <span className="text-[var(--text-muted)]">Đang thu thập SLA</span>
+                      <span className="text-[var(--text-muted)]">{t("publicUi.slaCollecting")}</span>
                     )}
                   </div>
                 </article>
@@ -239,7 +248,7 @@ export default async function CompaniesPage({
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
                 <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Xem tất cả công ty</span>
+                <span>{t("publicUi.viewAllCompanies")}</span>
               </Link>
             </CardContent>
           </Card>
@@ -248,7 +257,7 @@ export default async function CompaniesPage({
         {/* Pagination */}
         {result.totalPages > 1 ? (
           <nav
-            aria-label="Phân trang công ty"
+            aria-label={t("publicUi.paginationCompaniesAria")}
             className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
           >
             {result.page > 1 ? (
@@ -257,14 +266,14 @@ export default async function CompaniesPage({
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Trang trước</span>
+                <span>{t("common.previousPage")}</span>
               </Link>
             ) : (
               <span />
             )}
 
             <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              Trang {result.page} / {result.totalPages}
+              {t("common.pageOf", { page: result.page, total: result.totalPages })}
             </span>
 
             {result.page < result.totalPages ? (
@@ -272,7 +281,7 @@ export default async function CompaniesPage({
                 href={buildPageHref(result.page + 1)}
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
-                <span>Trang sau</span>
+                <span>{t("common.nextPage")}</span>
                 <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             ) : (

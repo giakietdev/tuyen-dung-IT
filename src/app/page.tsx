@@ -45,37 +45,40 @@ import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { auth } from "@/lib/auth";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import {
+  getPortfolioDemoBadgeLabel,
   isPortfolioDemoOrg,
   isShowcaseOrg,
-  PORTFOLIO_DEMO_BADGE_LABEL,
 } from "@/lib/demo-showcase";
-import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
+import { VN_LOCATIONS, formatCityLabel, getLocationDisplayName } from "@/lib/locations";
 import { APP_URL_DEFAULT, FREE_ACTIVE_JOB_LIMIT } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("seo.homeTitle"),
-  description: t("seo.homeDescription"),
-  alternates: {
-    canonical: APP_URL_DEFAULT,
-  },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getServerI18n();
+  return {
     title: t("seo.homeTitle"),
     description: t("seo.homeDescription"),
-    siteName: t("common.brand"),
-    locale: "vi_VN",
-    type: "website",
-    url: "/",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: t("seo.homeTitle"),
-    description: t("seo.homeDescription"),
-  },
-};
+    alternates: {
+      canonical: APP_URL_DEFAULT,
+    },
+    openGraph: {
+      title: t("seo.homeTitle"),
+      description: t("seo.homeDescription"),
+      siteName: t("common.brand"),
+      locale: locale === "en" ? "en_US" : "vi_VN",
+      type: "website",
+      url: "/",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: t("seo.homeTitle"),
+      description: t("seo.homeDescription"),
+    },
+  };
+}
 
 // Fallback stack for a freshly launched DB: links into full-text search so
 // they never 404 even before SEO skill pages have active jobs.
@@ -97,19 +100,19 @@ const FALLBACK_STACK = [
 const QUICK_CHIPS = [
   {
     href: "/viec-lam-it/remote",
-    label: "Remote",
+    labelKey: "homeUi.chipRemote" as const,
     icon: RemoteWaveIcon,
     hoverClass: "hover:border-[#7dd3fc] hover:bg-[#f0f9ff]",
   },
   {
     href: "/viec-lam-it/tai-ho-chi-minh",
-    label: "TP.HCM",
+    labelKey: "homeUi.chipHcm" as const,
     icon: HcmTowerIcon,
     hoverClass: "hover:border-[#fdba74] hover:bg-[#fff7ed]",
   },
   {
     href: "/viec-lam-it/tai-ha-noi",
-    label: "Hà Nội",
+    labelKey: "homeUi.chipHanoi" as const,
     icon: HanoiTowerIcon,
     hoverClass: "hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
   },
@@ -149,12 +152,14 @@ function SectionHeading({
 }
 
 export default async function HomePage() {
-  const [stats, featuredJobsResult, allSkills, verifiedCompaniesResult] = await Promise.all([
-    getHomepageStats(),
-    searchPublicJobs({ page: 1, pageSize: 6, sort: "newest" }),
-    listSkillsWithActiveCounts(),
-    listVerifiedCompanies({ page: 1, pageSize: 4 }),
-  ]);
+  const [{ locale, t }, stats, featuredJobsResult, allSkills, verifiedCompaniesResult] =
+    await Promise.all([
+      getServerI18n(),
+      getHomepageStats(),
+      searchPublicJobs({ page: 1, pageSize: 6, sort: "newest" }),
+      listSkillsWithActiveCounts(),
+      listVerifiedCompanies({ page: 1, pageSize: 4 }),
+    ]);
 
   let personalizedJobs: PersonalizedJobsResult | null = null;
   try {
@@ -210,13 +215,16 @@ export default async function HomePage() {
     }
   }
   const heroDeckJobs: HeroDeckJob[] = heroPool.slice(0, 6).map((job) => {
-    const salary = formatSalaryDisplay({
-      salaryCurrency: job.salaryCurrency,
-      salaryType: job.salaryType,
-      salaryMin: job.salaryMin,
-      salaryMax: job.salaryMax,
-      isNegotiable: job.isNegotiable,
-    });
+    const salary = formatSalaryDisplay(
+      {
+        salaryCurrency: job.salaryCurrency,
+        salaryType: job.salaryType,
+        salaryMin: job.salaryMin,
+        salaryMax: job.salaryMax,
+        isNegotiable: job.isNegotiable,
+      },
+      locale,
+    );
     const mustHaveSkills = job.skills.filter((skill) => skill.requirementType === "must_have");
     const chosenSkills = (mustHaveSkills.length > 0 ? mustHaveSkills : job.skills).slice(0, 4);
     return {
@@ -228,18 +236,18 @@ export default async function HomePage() {
       companyLogoUrl: job.organization.logoUrl,
       hasVerifiedDomain: job.organization.hasVerifiedDomain,
       isPortfolioDemo: isPortfolioDemoOrg(job.organization.slug),
-      locationLabel: `${formatCityLabel(job.citySlug)} · ${t(`jobs.workingForms.${job.workingForm}`)}`,
+      locationLabel: `${formatCityLabel(job.citySlug, locale)} · ${t(`jobs.workingForms.${job.workingForm}`)}`,
       salaryPrimary: salary.primaryText,
       salarySubtext: salary.typeLabel
-        ? `${salary.typeLabel} / tháng · Chuẩn Luật Thuế 2026`
-        : "Trao đổi trực tiếp khi phỏng vấn",
+        ? t("homeUi.salarySubtextWithType", { type: salary.typeLabel })
+        : t("homeUi.salarySubtextNegotiable"),
       skills: chosenSkills.map((skill) => ({ name: skill.name, category: skill.category })),
     };
   });
   const slaDisplay =
     stats.avgResponseRate !== null && stats.medianResponseHours !== null
       ? `${formatNumberTrimmed(stats.avgResponseRate)}% · ~${formatNumberTrimmed(stats.medianResponseHours)}h`
-      : "Đang thu thập";
+      : t("homeUi.slaCollecting");
 
   const fullHeroTitle = t("home.heroTitle");
   const commaIdx = fullHeroTitle.indexOf(", ");
@@ -258,7 +266,7 @@ export default async function HomePage() {
           <div className="text-left">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[var(--status-success-text)] shadow-[0_2px_10px_-4px_rgba(5,150,105,0.22)] backdrop-blur-sm">
               <span className="h-2 w-2 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
-              <span>Công khai lương 2026 · Đo SLA phản hồi thật</span>
+              <span>{t("homeUi.heroBadge")}</span>
             </div>
 
             <PlayfulHeroHeadline lead={heroTitleLead} />
@@ -303,7 +311,7 @@ export default async function HomePage() {
                   <option value="">{t("jobs.allCities")}</option>
                   {VN_LOCATIONS.map((loc) => (
                     <option key={loc.slug} value={loc.slug}>
-                      {loc.name}
+                      {getLocationDisplayName(loc, locale)}
                     </option>
                   ))}
                 </select>
@@ -318,8 +326,8 @@ export default async function HomePage() {
               </button>
             </form>
 
-            <nav aria-label="Khám phá nhanh" className="mt-4 flex flex-wrap items-center gap-2">
-              {QUICK_CHIPS.map(({ href, label, icon: Icon, hoverClass }) => (
+            <nav aria-label={t("homeUi.quickExploreAria")} className="mt-4 flex flex-wrap items-center gap-2">
+              {QUICK_CHIPS.map(({ href, labelKey, icon: Icon, hoverClass }) => (
                 <Link
                   key={href}
                   href={href}
@@ -329,7 +337,7 @@ export default async function HomePage() {
                   )}
                 >
                   <Icon className="h-4 w-4" />
-                  <span>{label}</span>
+                  <span>{t(labelKey)}</span>
                 </Link>
               ))}
             </nav>
@@ -355,7 +363,7 @@ export default async function HomePage() {
           {hasLiveJobs ? (
             <>
               <section
-                aria-label="Chỉ số minh bạch"
+                aria-label={t("homeUi.transparencyAria")}
                 className="vn-reveal grid divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-crisp)] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
               >
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
@@ -363,14 +371,14 @@ export default async function HomePage() {
                   <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-primary)]">
                     {stats.activeJobsCount}
                   </span>
-                  <span className="text-sm text-[var(--text-secondary)]">vị trí IT đang tuyển</span>
+                  <span className="text-sm text-[var(--text-secondary)]">{t("homeUi.kpiActiveJobs")}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-sky)]" aria-hidden="true" />
                   <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-sky-text)]">
                     {stats.verifiedOrgsCount}
                   </span>
-                  <span className="text-sm text-[var(--text-secondary)]">doanh nghiệp đã xác thực</span>
+                  <span className="text-sm text-[var(--text-secondary)]">{t("homeUi.kpiVerifiedOrgs")}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-coral)]" aria-hidden="true" />
@@ -378,7 +386,7 @@ export default async function HomePage() {
                     {slaDisplay}
                   </span>
                   <span className="whitespace-nowrap text-sm text-[var(--text-secondary)]">
-                    phản hồi 90 ngày
+                    {t("homeUi.kpiResponse90d")}
                   </span>
                 </div>
               </section>
@@ -392,23 +400,23 @@ export default async function HomePage() {
                 />
               ) : null}
 
-              <section aria-label="Việc làm IT nổi bật" className="vn-reveal">
+              <section aria-label={t("homeUi.featuredJobsAria")} className="vn-reveal">
                 <SectionHeading
-                  title="Việc làm IT mới nhất"
+                  title={t("homeUi.featuredJobsTitle")}
                   badge={
                     hasShowcaseData ? (
                       <Badge
                         variant="sky"
-                        title="Dữ liệu minh họa giai đoạn Beta để trải nghiệm đầy đủ tìm việc, lương Gross/Net và Mini-ATS."
+                        title={t("homeUi.betaShowcaseTitle")}
                       >
-                        Dữ liệu mẫu Beta
+                        {t("homeUi.betaShowcaseBadge")}
                       </Badge>
                     ) : null
                   }
-                  description="Công khai mức lương, kỹ năng bắt buộc và tốc độ phản hồi CV 90 ngày."
+                  description={t("homeUi.featuredJobsDesc")}
                   action={
                     <Link href="/search" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                      <span>Xem tất cả</span>
+                      <span>{t("homeUi.viewAll")}</span>
                       <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </Link>
                   }
@@ -421,10 +429,10 @@ export default async function HomePage() {
               </section>
             </>
           ) : (
-            <section aria-label="Bắt đầu cùng VN.ITJobs" className="vn-reveal">
+            <section aria-label={t("homeUi.getStartedAria")} className="vn-reveal">
               <SectionHeading
-                title="Nền tảng vừa mở, chọn con đường của bạn"
-                description="Ứng viên chuẩn bị hồ sơ trước, doanh nghiệp mở Workspace tuyển dụng miễn phí trong giai đoạn Beta."
+                title={t("homeUi.getStartedTitle")}
+                description={t("homeUi.getStartedDesc")}
               />
               <div className="grid gap-4 md:grid-cols-2">
                 <article className="flex flex-col gap-5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-raised)] sm:p-7">
@@ -433,25 +441,25 @@ export default async function HomePage() {
                   </span>
                   <div>
                     <h3 className="font-display text-[22px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                      Dành cho ứng viên
+                      {t("homeUi.forCandidatesTitle")}
                     </h3>
                     <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                      Tạo hồ sơ một lần, nhận thông báo khi có việc khớp kỹ năng và lương bạn muốn.
+                      {t("homeUi.forCandidatesDesc")}
                     </p>
                   </div>
                   <ul className="flex flex-col gap-2.5 text-[15px] text-[var(--text-secondary)]">
                     <li className="flex items-center gap-2.5">
                       <FileText className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
-                      Kho CV bảo mật, ứng tuyển 1 chạm
+                      {t("homeUi.forCandidatesBullet1")}
                     </li>
                     <li className="flex items-center gap-2.5">
                       <Bell className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
-                      Job Alert theo kỹ năng và thành phố
+                      {t("homeUi.forCandidatesBullet2")}
                     </li>
                     <li className="flex items-center gap-2.5">
                       <Calculator className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
                       <Link href="/salary" className="underline-offset-4 hover:text-[var(--accent-primary)] hover:underline">
-                        Tính lương Gross/Net 2026
+                        {t("homeUi.forCandidatesBullet3")}
                       </Link>
                     </li>
                   </ul>
@@ -459,7 +467,7 @@ export default async function HomePage() {
                     href="/auth/sign-up?next=%2Fcandidate"
                     className={cn(buttonVariants({ size: "lg" }), "mt-auto self-start")}
                   >
-                    Tạo hồ sơ ứng viên
+                    {t("homeUi.forCandidatesCta")}
                     <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 </article>
@@ -470,25 +478,26 @@ export default async function HomePage() {
                   </span>
                   <div>
                     <h3 className="font-display text-[22px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                      Dành cho nhà tuyển dụng
+                      {t("homeUi.forEmployersTitle")}
                     </h3>
                     <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                      Đăng tin minh bạch và duyệt hồ sơ trên Mini-ATS 3 cột ngay trong trình duyệt.
+                      {t("homeUi.forEmployersDesc")}
                     </p>
                   </div>
                   <ul className="flex flex-col gap-2.5 text-[15px] text-[var(--text-secondary)]">
                     <li className="flex items-center gap-2.5">
                       <VerifiedSealIcon className="h-4 w-4" />
-                      Huy hiệu xác minh tên miền doanh nghiệp
+                      {t("homeUi.forEmployersBullet1")}
                     </li>
                     <li className="flex items-center gap-2.5">
                       <Clock className="h-4 w-4 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
-                      Lịch phỏng vấn tự chọn, Scorecard ẩn danh
+                      {t("homeUi.forEmployersBullet2")}
                     </li>
                     <li className="flex items-center gap-2.5">
                       <Building2 className="h-4 w-4 text-[var(--accent-coral)]" strokeWidth={1.75} aria-hidden="true" />
                       <span>
-                        <span className="font-mono tabular-nums">{FREE_ACTIVE_JOB_LIMIT}</span> tin đang mở miễn phí
+                        <span className="font-mono tabular-nums">{FREE_ACTIVE_JOB_LIMIT}</span>{" "}
+                        {t("homeUi.forEmployersBullet3Suffix")}
                       </span>
                     </li>
                   </ul>
@@ -496,7 +505,7 @@ export default async function HomePage() {
                     href="/auth/sign-up?next=%2Fworkspace"
                     className={cn(buttonVariants({ variant: "mono", size: "lg" }), "mt-auto self-start")}
                   >
-                    Tạo Workspace ATS miễn phí
+                    {t("homeUi.forEmployersCta")}
                     <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 </article>
@@ -505,12 +514,12 @@ export default async function HomePage() {
           )}
 
           {popularSkills.length > 0 ? (
-            <section aria-label="Kỹ năng IT phổ biến" className="vn-reveal">
+            <section aria-label={t("homeUi.popularSkillsAria")} className="vn-reveal">
               <SectionHeading
-                title="Tìm việc theo kỹ năng phổ biến"
+                title={t("homeUi.popularSkillsTitle")}
                 action={
                   <Link href="/search" className="text-sm font-semibold text-[var(--accent-primary)] hover:underline">
-                    Mở bộ lọc đầy đủ
+                    {t("homeUi.openFullFilters")}
                   </Link>
                 }
               />
@@ -539,14 +548,14 @@ export default async function HomePage() {
           ) : null}
 
           {verifiedCompaniesResult.items.length > 0 ? (
-            <section aria-label="Doanh nghiệp công nghệ tiêu biểu" className="vn-reveal">
+            <section aria-label={t("homeUi.verifiedCompaniesAria")} className="vn-reveal">
               <SectionHeading
-                title="Doanh nghiệp công nghệ đã xác thực"
+                title={t("homeUi.verifiedCompaniesTitle")}
                 description={t("companies.subtitle")}
                 action={
                   <Link href="/companies" className={buttonVariants({ variant: "outline", size: "sm" })}>
                     <Building2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Danh bạ công ty</span>
+                    <span>{t("homeUi.companyDirectory")}</span>
                   </Link>
                 }
               />
@@ -581,7 +590,9 @@ export default async function HomePage() {
                             <p className="flex items-center gap-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
                               <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                               <span className="truncate">
-                                {company.citySlug ? formatCityLabel(company.citySlug) : "Việt Nam"}
+                                {company.citySlug
+                                  ? formatCityLabel(company.citySlug, locale)
+                                  : t("homeUi.vietnamLabel")}
                                 {company.companyModel
                                   ? ` · ${t(`companies.models.${company.companyModel}`)}`
                                   : ""}
@@ -599,7 +610,7 @@ export default async function HomePage() {
                           ) : null}
                           {isPortfolioDemoOrg(company.slug) ? (
                             <Badge variant="outline" className="text-[var(--text-muted)]">
-                              {PORTFOLIO_DEMO_BADGE_LABEL}
+                              {getPortfolioDemoBadgeLabel(locale)}
                             </Badge>
                           ) : null}
                         </div>
@@ -618,7 +629,7 @@ export default async function HomePage() {
                             </span>
                           </span>
                         ) : (
-                          <span className="text-[var(--text-muted)]">Đang thu thập SLA</span>
+                          <span className="text-[var(--text-muted)]">{t("homeUi.slaCollectingFull")}</span>
                         )}
                       </div>
                     </Link>
@@ -639,7 +650,7 @@ export default async function HomePage() {
               aria-hidden="true"
               className="hidden rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-1 text-xs font-semibold tabular-nums text-[#065f46] shadow-xs sm:inline-flex"
             >
-              Free Beta · 0₫ / tháng
+              {t("homeUi.ctaBadge")}
             </span>
             <div className="mx-auto mt-5 flex max-w-[60ch] flex-col items-center gap-5">
               <h2 className="font-display text-[26px] font-extrabold leading-[1.24] tracking-[-0.015em] text-[var(--text-primary)] sm:text-[36px]">
@@ -653,14 +664,14 @@ export default async function HomePage() {
                   href="/auth/sign-up"
                   className={cn(buttonVariants({ size: "lg" }), "vn-spring-lift rounded-xl px-6")}
                 >
-                  Tạo tài khoản miễn phí
+                  {t("homeUi.ctaSignUp")}
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
                 <Link
                   href="/search"
                   className={cn(buttonVariants({ variant: "outline", size: "lg" }), "rounded-xl bg-white/90 px-5")}
                 >
-                  Xem việc làm đang tuyển
+                  {t("homeUi.ctaBrowseJobs")}
                 </Link>
               </div>
             </div>

@@ -16,8 +16,8 @@ import {
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getSkillCategoryTone } from "@/lib/brand-color";
-import { VN_LOCATIONS, getLocationBySlug } from "@/lib/locations";
-import { t } from "@/lib/i18n";
+import { VN_LOCATIONS, getLocationBySlug, getLocationDisplayName } from "@/lib/locations";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -64,12 +64,12 @@ export async function generateMetadata({
 }: {
   params: SeoSlugParams;
 }): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ locale, t }, { slug }] = await Promise.all([getServerI18n(), params]);
   const target = await resolveSeoTarget(slug);
 
   if (!target) {
     return {
-      title: "Không tìm thấy trang",
+      title: t("publicUi.pageNotFoundMeta"),
       robots: { index: false, follow: false },
     };
   }
@@ -79,14 +79,15 @@ export async function generateMetadata({
       ? await searchPublicJobs({ city: target.location.slug, page: 1, pageSize: 1 })
       : await searchPublicJobs({ skills: [target.skill.canonicalSlug], page: 1, pageSize: 1 });
 
+  const cityName = target.kind === "city" ? getLocationDisplayName(target.location, locale) : "";
   const title =
     target.kind === "city"
-      ? t("seo.cityPageTitle", { city: target.location.name })
+      ? t("seo.cityPageTitle", { city: cityName })
       : t("seo.skillPageTitle", { skill: target.skill.name });
 
   const description =
     target.kind === "city"
-      ? t("seo.cityPageDescription", { city: target.location.name, count: result.total })
+      ? t("seo.cityPageDescription", { city: cityName, count: result.total })
       : t("seo.skillPageDescription", { skill: target.skill.name, count: result.total });
 
   return {
@@ -109,7 +110,11 @@ export default async function SeoSlugPage({
   params: SeoSlugParams;
   searchParams: SeoSearchParams;
 }) {
-  const [{ slug }, rawSearch] = await Promise.all([params, searchParams]);
+  const [{ locale, t }, { slug }, rawSearch] = await Promise.all([
+    getServerI18n(),
+    params,
+    searchParams,
+  ]);
   const target = await resolveSeoTarget(slug);
 
   if (!target) {
@@ -144,14 +149,17 @@ export default async function SeoSlugPage({
       : [],
   );
 
+  const targetCityName =
+    target.kind === "city" ? getLocationDisplayName(target.location, locale) : "";
+
   const heading =
     target.kind === "city"
-      ? `Việc làm IT tại ${target.location.name}`
-      : `Việc làm ${target.skill.name} tại Việt Nam`;
+      ? t("publicUi.itJobsInCity", { city: targetCityName })
+      : t("publicUi.skillJobsInVietnam", { skill: target.skill.name });
 
   const description =
     target.kind === "city"
-      ? t("seo.cityPageDescription", { city: target.location.name, count: result.total })
+      ? t("seo.cityPageDescription", { city: targetCityName, count: result.total })
       : t("seo.skillPageDescription", { skill: target.skill.name, count: result.total });
 
   const searchHref =
@@ -176,7 +184,7 @@ export default async function SeoSlugPage({
           </Link>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span className="font-medium text-[var(--text-primary)]">
-            {target.kind === "city" ? target.location.name : target.skill.name}
+            {target.kind === "city" ? targetCityName : target.skill.name}
           </span>
         </nav>
 
@@ -199,7 +207,7 @@ export default async function SeoSlugPage({
             {t("jobs.resultsCount", { count: result.total })}
           </p>
           <Link href={searchHref} className="text-xs font-medium text-[var(--accent-primary)] hover:underline">
-            Lọc nâng cao theo lương &amp; cấp bậc
+            {t("publicUi.advancedFilterSalaryLevel")}
           </Link>
         </div>
 
@@ -224,7 +232,7 @@ export default async function SeoSlugPage({
                 {t("jobs.emptyTitle")}
               </p>
               <Link href="/search" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Xem tất cả việc làm IT
+                {t("publicUi.viewAllItJobs")}
               </Link>
             </CardContent>
           </Card>
@@ -232,7 +240,7 @@ export default async function SeoSlugPage({
 
         {result.totalPages > 1 ? (
           <nav
-            aria-label="Phân trang"
+            aria-label={t("publicUi.paginationSimpleAria")}
             className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
           >
             {result.page > 1 ? (
@@ -241,20 +249,20 @@ export default async function SeoSlugPage({
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Trang trước</span>
+                <span>{t("common.previousPage")}</span>
               </Link>
             ) : (
               <span />
             )}
             <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              Trang {result.page} / {result.totalPages}
+              {t("common.pageOf", { page: result.page, total: result.totalPages })}
             </span>
             {result.page < result.totalPages ? (
               <Link
                 href={`${basePath}?page=${result.page + 1}`}
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
-                <span>Trang sau</span>
+                <span>{t("common.nextPage")}</span>
                 <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             ) : (
@@ -267,8 +275,8 @@ export default async function SeoSlugPage({
         <section className="mt-12 border-t border-[var(--border-default)] pt-8">
           <h2 className="mb-3 font-display text-lg font-semibold text-[var(--text-primary)]">
             {target.kind === "skill"
-              ? `Việc làm ${target.skill.name} theo thành phố`
-              : `Kỹ năng IT nổi bật tại ${target.location.name}`}
+              ? t("publicUi.skillJobsByCityTitle", { skill: target.skill.name })
+              : t("publicUi.topSkillsInCityTitle", { city: targetCityName })}
           </h2>
           <div className="flex flex-wrap gap-2">
             {target.kind === "skill"
@@ -278,7 +286,10 @@ export default async function SeoSlugPage({
                     href={`/viec-lam-it/${target.skill.canonicalSlug}/${loc.slug}`}
                     className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150 hover:border-[var(--accent-coral)] hover:text-[var(--accent-coral-text)]"
                   >
-                    {target.skill.name} tại {loc.name}
+                    {t("publicUi.skillInCity", {
+                      skill: target.skill.name,
+                      city: getLocationDisplayName(loc, locale),
+                    })}
                   </Link>
                 ))
               : topSkills.map((skill) => {
@@ -293,7 +304,7 @@ export default async function SeoSlugPage({
                       )}
                     >
                       <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
-                      {skill.name} tại {target.location.name}
+                      {t("publicUi.skillInCity", { skill: skill.name, city: targetCityName })}
                     </Link>
                   );
                 })}
@@ -301,7 +312,7 @@ export default async function SeoSlugPage({
               href="/viec-lam-it/remote"
               className="rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)]/50 px-3 py-1.5 text-xs font-medium text-[var(--accent-sky-text)] transition-colors duration-150 hover:bg-[var(--accent-sky-soft)]"
             >
-              Việc làm IT Remote
+              {t("publicUi.remoteItJobs")}
             </Link>
           </div>
         </section>

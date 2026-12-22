@@ -1,17 +1,23 @@
 "use client";
 
 import * as React from "react";
+import { useT } from "@/components/i18n/locale-provider";
 
-const HERO_PHRASES = ["phản hồi thật.", "lương rõ ràng.", "không ghost CV."] as const;
+const HERO_PHRASE_KEYS = [
+  "homeUi.heroPhrase1",
+  "homeUi.heroPhrase2",
+  "homeUi.heroPhrase3",
+] as const;
 const ROTATE_INTERVAL_MS = 3400;
 
 /**
  * Playful Startup Craft headline: static lead phrase + smoothly rotating
  * accent phrase underlined by a hand-drawn SVG highlighter swoosh.
  * Pauses automatically on hover/focus and stays static under
- * prefers-reduced-motion: reduce (always shows "phản hồi thật." on SSR).
+ * prefers-reduced-motion: reduce (always shows the first phrase on SSR).
  */
 export function PlayfulHeroHeadline({ lead }: { lead: string }) {
+  const t = useT();
   const [index, setIndex] = React.useState(0);
   const [paused, setPaused] = React.useState(false);
 
@@ -26,14 +32,14 @@ export function PlayfulHeroHeadline({ lead }: { lead: string }) {
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        setIndex((prev) => (prev + 1) % HERO_PHRASES.length);
+        setIndex((prev) => (prev + 1) % HERO_PHRASE_KEYS.length);
       }
     }, ROTATE_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
   }, [paused]);
 
-  const activePhrase = HERO_PHRASES[index] ?? HERO_PHRASES[0];
+  const activePhrase = t(HERO_PHRASE_KEYS[index] ?? HERO_PHRASE_KEYS[0]);
 
   return (
     <h1

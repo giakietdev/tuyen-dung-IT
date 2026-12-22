@@ -17,26 +17,22 @@ import {
   SalaryCoinsIcon,
   ScorecardBoardIcon,
 } from "@/components/icons/craft-icons";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { grossToNet2026 } from "@/features/salary/calculator-2026";
 import { cn } from "@/lib/utils";
 
-const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
 const SALARY_PRESETS = [20, 35, 55, 80] as const;
 
 const DEMO_SLOTS = [
-  { id: "wed", day: "Thứ Tư", time: "10:00 – 10:45", host: "Tech Lead + HR" },
-  { id: "thu", day: "Thứ Năm", time: "14:00 – 14:45", host: "Tech Lead + HR" },
-  { id: "fri", day: "Thứ Sáu", time: "09:30 – 10:15", host: "Engineering Manager" },
+  { id: "wed", dayKey: "homeUi.bentoSlotWed" as const, time: "10:00 – 10:45", host: "Tech Lead + HR" },
+  { id: "thu", dayKey: "homeUi.bentoSlotThu" as const, time: "14:00 – 14:45", host: "Tech Lead + HR" },
+  { id: "fri", dayKey: "homeUi.bentoSlotFri" as const, time: "09:30 – 10:15", host: "Engineering Manager" },
 ] as const;
 
-const COPILOT_STARTERS = [
-  "Việc React / Next.js lương trên 35 triệu?",
-  "45 triệu Gross theo luật 2026 còn bao nhiêu Net?",
+const COPILOT_STARTER_KEYS = [
+  "homeUi.bentoCopilotStarter1",
+  "homeUi.bentoCopilotStarter2",
 ] as const;
-
-function formatVnd(amount: number): string {
-  return `${VND_FORMATTER.format(Math.round(amount))} ₫`;
-}
 
 /**
  * Playful Startup Craft 4-tile Interactive Bento Grid (Mint · Coral · Sky · Deep Slate).
@@ -45,6 +41,12 @@ function formatVnd(amount: number): string {
  * Blind Scorecard dot/star rating).
  */
 export function PlayfulBentoGrid() {
+  const { intlLocale, t } = useI18n();
+  const vndFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
+  const formatVnd = React.useCallback(
+    (amount: number) => `${vndFormatter.format(Math.round(amount))} ₫`,
+    [vndFormatter],
+  );
   // Tile 1: Live 2026 Gross -> Net slider (real calculator engine)
   const [grossMillions, setGrossMillions] = React.useState(40);
   const salary = React.useMemo(
@@ -77,19 +79,19 @@ export function PlayfulBentoGrid() {
   }
 
   return (
-    <section aria-label="Trải nghiệm tương tác nhanh VN.ITJobs" className="vn-reveal">
+    <section aria-label={t("homeUi.bentoAria")} className="vn-reveal">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[60ch]">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#fed7aa] bg-[#fff7ed] px-3 py-1 text-xs font-semibold text-[var(--accent-coral-text)]">
             <PlayfulTouchIcon className="h-4 w-4" />
-            <span>Chạm thử trực tiếp</span>
+            <span>{t("homeUi.bentoEyebrow")}</span>
           </span>
           <h2 className="mt-3 font-display text-[26px] font-extrabold leading-[1.26] tracking-[-0.012em] text-[var(--text-primary)] sm:text-[31px]">
-            Mọi công cụ tuyển &amp; tìm việc IT gói gọn trong một chạm
+            {t("homeUi.bentoHeading")}
           </h2>
         </div>
         <p className="max-w-[38ch] text-sm leading-relaxed text-[var(--text-secondary)]">
-          Kéo thử thanh lương 2026, bấm chốt lịch phỏng vấn hay gọi Trợ lý AI ngay bên dưới.
+          {t("homeUi.bentoSubtitle")}
         </p>
       </div>
 
@@ -103,10 +105,10 @@ export function PlayfulBentoGrid() {
               <SalaryCoinsIcon className="h-11 w-11 transition-transform duration-300 group-hover:-rotate-6 motion-reduce:transform-none" />
               <div className="space-y-1">
                 <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-[var(--text-primary)]">
-                  Tính nhanh Gross → Net 2026
+                  {t("homeUi.bentoSalaryTitle")}
                 </h3>
                 <p className="text-xs font-medium leading-relaxed text-[#065f46]/85">
-                  Biểu thuế 5 bậc mới · Giảm trừ bản thân 15,5 triệu
+                  {t("homeUi.bentoSalarySubtitle")}
                 </p>
               </div>
             </div>
@@ -115,7 +117,7 @@ export function PlayfulBentoGrid() {
               href="/salary"
               className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#a7f3d0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#065f46] transition-colors duration-150 hover:bg-[#d1fae5]"
             >
-              <span>Bảng chi tiết</span>
+              <span>{t("homeUi.bentoSalaryLink")}</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             </Link>
           </div>
@@ -126,10 +128,10 @@ export function PlayfulBentoGrid() {
                 htmlFor="bento-gross-slider"
                 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]"
               >
-                Lương Gross tháng
+                {t("homeUi.bentoSalaryLabel")}
               </label>
               <span className="text-xl font-bold tracking-[-0.01em] tabular-nums text-[var(--text-primary)]">
-                {grossMillions} triệu ₫
+                {t("homeUi.bentoSalaryUnit", { amount: grossMillions })}
               </span>
             </div>
 
@@ -157,26 +159,26 @@ export function PlayfulBentoGrid() {
                       : "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
                   )}
                 >
-                  {preset}tr
+                  {t("homeUi.bentoSalaryPreset", { amount: preset })}
                 </button>
               ))}
             </div>
 
             <div className="mt-4 grid gap-3.5 border-t border-[var(--border-default)]/70 pt-4 sm:grid-cols-3">
               <div className="space-y-1">
-                <p className="text-xs font-medium text-[var(--text-muted)]">Thực nhận Net</p>
+                <p className="text-xs font-medium text-[var(--text-muted)]">{t("homeUi.bentoSalaryNet")}</p>
                 <p className="text-lg font-bold tabular-nums text-[var(--accent-primary)]">
                   {formatVnd(salary.netVnd)}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-medium text-[var(--text-muted)]">BHXH / YT / TN</p>
+                <p className="text-xs font-medium text-[var(--text-muted)]">{t("homeUi.bentoSalaryInsurance")}</p>
                 <p className="text-sm font-semibold tabular-nums text-[var(--accent-sky-text)]">
                   -{formatVnd(salary.totalInsuranceVnd)}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-medium text-[var(--text-muted)]">Thuế TNCN</p>
+                <p className="text-xs font-medium text-[var(--text-muted)]">{t("homeUi.bentoSalaryPit")}</p>
                 <p className="text-sm font-semibold tabular-nums text-[var(--accent-coral-text)]">
                   -{formatVnd(salary.pitVnd)}
                 </p>
@@ -213,16 +215,16 @@ export function PlayfulBentoGrid() {
               <CalendarPinIcon className="h-11 w-11 transition-transform duration-300 group-hover:rotate-6 motion-reduce:transform-none" />
               <div className="space-y-1">
                 <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-[var(--text-primary)]">
-                  Tự chọn lịch phỏng vấn
+                  {t("homeUi.bentoSlotTitle")}
                 </h3>
                 <p className="text-xs font-medium leading-relaxed text-[var(--accent-coral-text)]/85">
-                  Khóa slot chống trùng · Gửi ngay file .ics
+                  {t("homeUi.bentoSlotSubtitle")}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col gap-2" role="radiogroup" aria-label="Chọn thử khung giờ phỏng vấn">
+          <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("homeUi.bentoSlotGroupAria")}>
             {DEMO_SLOTS.map((slot) => {
               const selected = slot.id === selectedSlotId;
               return (
@@ -241,7 +243,7 @@ export function PlayfulBentoGrid() {
                 >
                   <div className="space-y-0.5">
                     <p className="text-sm font-semibold leading-snug text-[var(--text-primary)]">
-                      {slot.day} · <span className="tabular-nums">{slot.time}</span>
+                      {t(slot.dayKey)} · <span className="tabular-nums">{slot.time}</span>
                     </p>
                     <p className="text-xs text-[var(--text-muted)]">{slot.host}</p>
                   </div>
@@ -266,7 +268,10 @@ export function PlayfulBentoGrid() {
           >
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={2.25} aria-hidden="true" />
-              Đã chốt {activeSlot.day} ({activeSlot.time.split(" ")[0]})
+              {t("homeUi.bentoSlotConfirmed", {
+                day: t(activeSlot.dayKey),
+                time: activeSlot.time.split(" ")[0] ?? activeSlot.time,
+              })}
             </span>
             <span className="font-mono text-[11px]">.ics ready</span>
           </div>
@@ -281,10 +286,10 @@ export function PlayfulBentoGrid() {
               <CopilotPrismIcon className="h-11 w-11 transition-transform duration-300 group-hover:rotate-12 motion-reduce:transform-none" />
               <div className="space-y-1">
                 <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-[var(--text-primary)]">
-                  Hỏi nhanh AI Copilot
+                  {t("homeUi.bentoCopilotTitle")}
                 </h3>
                 <p className="text-xs font-medium leading-relaxed text-[var(--accent-sky-text)]/85">
-                  Khóa đúng miền IT · Dẫn link việc làm thật
+                  {t("homeUi.bentoCopilotSubtitle")}
                 </p>
               </div>
             </div>
@@ -294,21 +299,24 @@ export function PlayfulBentoGrid() {
           </div>
 
           <div className="flex flex-col gap-2">
-            {COPILOT_STARTERS.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                onClick={() => openCopilotDrawer(prompt)}
-                className="group flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#bae6fd]/90 bg-white/90 px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-sky)] hover:bg-[#e0f2fe]/50"
-              >
-                <span>“{prompt}”</span>
-                <ArrowRight
-                  className="h-3.5 w-3.5 shrink-0 text-[var(--accent-sky)] transition-transform duration-150 group-hover:translate-x-0.5"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </button>
-            ))}
+            {COPILOT_STARTER_KEYS.map((starterKey) => {
+              const prompt = t(starterKey);
+              return (
+                <button
+                  key={starterKey}
+                  type="button"
+                  onClick={() => openCopilotDrawer(prompt)}
+                  className="group flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#bae6fd]/90 bg-white/90 px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-sky)] hover:bg-[#e0f2fe]/50"
+                >
+                  <span>“{prompt}”</span>
+                  <ArrowRight
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--accent-sky)] transition-transform duration-150 group-hover:translate-x-0.5"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
           </div>
 
           <button
@@ -319,7 +327,7 @@ export function PlayfulBentoGrid() {
             <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95">
               <CopilotCompassMark className="h-3.5 w-3.5" />
             </span>
-            <span>Mở Trợ lý AI ngay</span>
+            <span>{t("homeUi.bentoCopilotCta")}</span>
           </button>
         </article>
 
@@ -332,17 +340,17 @@ export function PlayfulBentoGrid() {
               <ScorecardBoardIcon className="h-11 w-11 transition-transform duration-300 group-hover:-rotate-3 motion-reduce:transform-none" />
               <div className="space-y-1">
                 <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.008em] text-white">
-                  Mini-ATS 3 cột &amp; Blind Scorecard
+                  {t("homeUi.bentoAtsTitle")}
                 </h3>
                 <p className="text-xs leading-relaxed text-[#94a3b8]">
-                  Chấm điểm độc lập chống hiệu ứng mỏ neo · Mở khóa sau khi nộp
+                  {t("homeUi.bentoAtsSubtitle")}
                 </p>
               </div>
             </div>
 
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold tabular-nums text-[#38bdf8]">
               <Star className="h-3.5 w-3.5 fill-[#fbbf24] text-[#fbbf24]" aria-hidden="true" />
-              <span>Trung bình {avgScore} / 5</span>
+              <span>{t("homeUi.bentoAtsAvg", { score: avgScore })}</span>
             </span>
           </div>
 
@@ -350,18 +358,18 @@ export function PlayfulBentoGrid() {
             {/* Criterion 1 */}
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#e2e8f0]">Thiết kế hệ thống</span>
+                <span className="font-medium text-[#e2e8f0]">{t("homeUi.bentoAtsCriterion1")}</span>
                 <span className="font-bold tabular-nums text-[#34d399]">
                   {designScore}/5
                 </span>
               </div>
-              <div className="mt-2.5 flex items-center gap-1.5" role="group" aria-label="Chấm thử điểm Thiết kế hệ thống">
+              <div className="mt-2.5 flex items-center gap-1.5" role="group" aria-label={t("homeUi.bentoAtsCriterion1Aria")}>
                 {[1, 2, 3, 4, 5].map((value) => (
                   <button
                     key={value}
                     type="button"
                     onClick={() => setDesignScore(value)}
-                    aria-label={`${value} điểm Thiết kế hệ thống`}
+                    aria-label={t("homeUi.bentoAtsCriterion1ScoreAria", { value })}
                     className={cn(
                       "min-h-9 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
                       value <= designScore
@@ -378,18 +386,18 @@ export function PlayfulBentoGrid() {
             {/* Criterion 2 */}
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#e2e8f0]">Go &amp; Concurrency</span>
+                <span className="font-medium text-[#e2e8f0]">{t("homeUi.bentoAtsCriterion2")}</span>
                 <span className="font-bold tabular-nums text-[#38bdf8]">
                   {codeScore}/5
                 </span>
               </div>
-              <div className="mt-2.5 flex items-center gap-1.5" role="group" aria-label="Chấm thử điểm Go và Concurrency">
+              <div className="mt-2.5 flex items-center gap-1.5" role="group" aria-label={t("homeUi.bentoAtsCriterion2Aria")}>
                 {[1, 2, 3, 4, 5].map((value) => (
                   <button
                     key={value}
                     type="button"
                     onClick={() => setCodeScore(value)}
-                    aria-label={`${value} điểm Go và Concurrency`}
+                    aria-label={t("homeUi.bentoAtsCriterion2ScoreAria", { value })}
                     className={cn(
                       "min-h-9 flex-1 cursor-pointer rounded-md text-xs font-bold tabular-nums transition-colors duration-150",
                       value <= codeScore
@@ -418,12 +426,12 @@ export function PlayfulBentoGrid() {
               {scorecardUnlocked ? (
                 <>
                   <LockOpen className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                  <span>Đã nộp phiếu · Mở khóa nhận xét đồng đội (4.6/5)</span>
+                  <span>{t("homeUi.bentoAtsUnlocked")}</span>
                 </>
               ) : (
                 <>
                   <EyeOff className="h-3.5 w-3.5 text-[#fb923c]" strokeWidth={2} aria-hidden="true" />
-                  <span>Nộp thử Scorecard để mở khóa điểm đồng đội</span>
+                  <span>{t("homeUi.bentoAtsSubmit")}</span>
                 </>
               )}
             </button>
@@ -432,7 +440,7 @@ export function PlayfulBentoGrid() {
               href="/auth/sign-up?next=%2Fworkspace"
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#34d399] hover:underline"
             >
-              <span>Tạo Workspace miễn phí</span>
+              <span>{t("homeUi.bentoAtsCta")}</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             </Link>
           </div>

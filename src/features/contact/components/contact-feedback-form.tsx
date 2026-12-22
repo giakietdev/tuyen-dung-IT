@@ -2,22 +2,23 @@
 
 import * as React from "react";
 import { AlertCircle, CheckCircle2, Loader2, Send } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ReportFeedbackType } from "@/db/schema";
 import { submitContactFeedbackAction } from "@/features/admin/ops-actions";
-import { t } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
 
 const FEEDBACK_TYPE_OPTIONS: ReadonlyArray<{
   value: ReportFeedbackType;
-  label: string;
+  labelKey: MessageKey;
 }> = [
-  { value: "feature_feedback", label: "Góp ý cải tiến sản phẩm" },
-  { value: "bug_report", label: "Báo lỗi kỹ thuật" },
-  { value: "scam_job", label: "Báo cáo tin tuyển dụng lừa đảo / thu phí" },
-  { value: "spam_company", label: "Báo cáo công ty giả mạo / spam" },
-  { value: "abuse_message", label: "Báo cáo nội dung / tin nhắn vi phạm" },
+  { value: "feature_feedback", labelKey: "staticUi.contactTypeFeature" },
+  { value: "bug_report", labelKey: "staticUi.contactTypeBug" },
+  { value: "scam_job", labelKey: "staticUi.contactTypeScam" },
+  { value: "spam_company", labelKey: "staticUi.contactTypeSpam" },
+  { value: "abuse_message", labelKey: "staticUi.contactTypeAbuse" },
 ];
 
 export interface ContactFeedbackFormProps {
@@ -37,6 +38,7 @@ export function ContactFeedbackForm({
   initialEmail = null,
   isAuthenticated = false,
 }: ContactFeedbackFormProps) {
+  const t = useT();
   const [type, setType] = React.useState<ReportFeedbackType>("feature_feedback");
   const [title, setTitle] = React.useState("");
   const [descriptionPlain, setDescriptionPlain] = React.useState("");
@@ -52,13 +54,13 @@ export function ContactFeedbackForm({
 
     const trimmedDesc = descriptionPlain.trim();
     if (trimmedDesc.length < 10) {
-      setErrorMessage("Vui lòng nhập nội dung chi tiết tối thiểu 10 ký tự.");
+      setErrorMessage(t("staticUi.contactDescMinError"));
       return;
     }
 
     const trimmedEmail = reporterEmail.trim();
     if (!isAuthenticated && trimmedEmail.length === 0) {
-      setErrorMessage("Vui lòng nhập email liên hệ hoặc đăng nhập để gửi phản hồi.");
+      setErrorMessage(t("staticUi.contactEmailRequiredError"));
       return;
     }
 
@@ -80,7 +82,7 @@ export function ContactFeedbackForm({
       setTitle("");
       setDescriptionPlain("");
     } catch {
-      setErrorMessage("Không thể gửi phản hồi lúc này. Vui lòng thử lại sau.");
+      setErrorMessage(t("staticUi.contactGenericError"));
     } finally {
       setIsSubmitting(false);
     }
@@ -97,7 +99,7 @@ export function ContactFeedbackForm({
           <div className="space-y-1">
             <p className="font-semibold">{t("staticPages.contactSuccess")}</p>
             <p className="text-xs">
-              Mã tiếp nhận:{" "}
+              {t("staticUi.contactReceiptLabel")}{" "}
               <span
                 className="font-mono font-semibold"
                 title={submittedReportId}
@@ -132,7 +134,7 @@ export function ContactFeedbackForm({
         >
           {FEEDBACK_TYPE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {t(option.labelKey)}
             </option>
           ))}
         </select>
@@ -147,7 +149,7 @@ export function ContactFeedbackForm({
           onChange={(event) => setTitle(event.target.value)}
           maxLength={150}
           disabled={isSubmitting}
-          placeholder="VD: Đề xuất thêm bộ lọc theo chứng chỉ AWS / Báo cáo tin yêu cầu đặt cọc"
+          placeholder={t("staticUi.contactTitlePlaceholder")}
         />
       </div>
 
@@ -170,7 +172,7 @@ export function ContactFeedbackForm({
           maxLength={4000}
           rows={5}
           disabled={isSubmitting}
-          placeholder="Mô tả chi tiết vấn đề, đường dẫn tin tuyển dụng (nếu báo cáo vi phạm) hoặc góp ý của bạn (tối thiểu 10 ký tự)..."
+          placeholder={t("staticUi.contactDescPlaceholder")}
           className="flex w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] transition-colors duration-150 placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60"
         />
       </div>
@@ -189,7 +191,7 @@ export function ContactFeedbackForm({
           maxLength={255}
           required={!isAuthenticated}
           disabled={isSubmitting}
-          placeholder="ban@example.com"
+          placeholder={t("publicUi.emailPlaceholder")}
         />
       </div>
 
@@ -198,7 +200,7 @@ export function ContactFeedbackForm({
           {isSubmitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-              <span>Đang gửi...</span>
+              <span>{t("staticUi.contactSending")}</span>
             </>
           ) : (
             <>

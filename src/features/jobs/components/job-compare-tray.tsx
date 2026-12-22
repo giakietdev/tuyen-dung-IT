@@ -2,9 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { Scale, Trash2, X } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { useJobCompare } from "@/features/jobs/components/job-compare-context";
-import { t } from "@/lib/i18n";
 
 const HIDDEN_PATH_PREFIXES = ["/workspace", "/admin", "/auth"] as const;
 
@@ -17,6 +17,7 @@ export function isCompareTrayHiddenPath(pathname: string | null): boolean {
 
 export function JobCompareTray() {
   const pathname = usePathname();
+  const t = useT();
   const { items, removeJob, clearAll, openDrawer } = useJobCompare();
 
   if (items.length === 0 || isCompareTrayHiddenPath(pathname)) {

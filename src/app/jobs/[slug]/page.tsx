@@ -25,10 +25,10 @@ import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-
 import { auth } from "@/lib/auth";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { APP_URL_DEFAULT } from "@/lib/constants";
-import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
+import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -41,24 +41,28 @@ export async function generateMetadata({
 }: {
   params: JobDetailParams;
 }): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ locale, t }, { slug }] = await Promise.all([getServerI18n(), params]);
   const job = await getPublicJobBySlug(slug);
 
   if (!job) {
     return {
-      title: "Không tìm thấy tin tuyển dụng",
+      title: t("publicUi.jobNotFoundTitle"),
       robots: { index: false, follow: false },
     };
   }
 
   const plainExcerpt = stripHtmlToPlainText(job.descriptionHtml).slice(0, 155);
-  const cityLabel = formatCityLabel(job.citySlug);
+  const cityLabel = formatCityLabel(job.citySlug, locale);
 
   return {
     title: `${job.title} — ${job.organization.name}`,
     description:
       plainExcerpt ||
-      `Ứng tuyển vị trí ${job.title} tại ${job.organization.name} (${cityLabel}) trên VN.ITJobs.`,
+      t("publicUi.jobFallbackDesc", {
+        title: job.title,
+        company: job.organization.name,
+        city: cityLabel,
+      }),
     alternates: {
       canonical: `${APP_URL_DEFAULT}/jobs/${job.slug}`,
     },
@@ -110,7 +114,7 @@ export default async function JobDetailPage({
 }: {
   params: JobDetailParams;
 }) {
-  const { slug } = await params;
+  const [{ locale, t }, { slug }] = await Promise.all([getServerI18n(), params]);
   const [job, sessionUser] = await Promise.all([
     getPublicJobBySlug(slug),
     getOptionalAuthUser(),
@@ -138,7 +142,7 @@ export default async function JobDetailPage({
   const mustHaveSkills = job.skills.filter((s) => s.requirementType === "must_have");
   const niceToHaveSkills = job.skills.filter((s) => s.requirementType === "nice_to_have");
   const sanitizedDescription = sanitizeRichHtml(job.descriptionHtml);
-  const cityLabel = formatCityLabel(job.citySlug);
+  const cityLabel = formatCityLabel(job.citySlug, locale);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
 
@@ -178,9 +182,8 @@ export default async function JobDetailPage({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <p className="leading-relaxed">
-            <strong>{PORTFOLIO_DEMO_BADGE_LABEL}:</strong> Tin tuyển dụng, khung lương và tốc độ
-            phản hồi này là <strong>dữ liệu minh họa</strong> cho dự án VN.ITJobs, không phải thông
-            báo tuyển dụng chính thức từ {job.organization.name}.
+            <strong>{getPortfolioDemoBadgeLabel(locale)}:</strong>{" "}
+            {t("publicUi.jobDemoNotice", { company: job.organization.name })}
           </p>
         </div>
       ) : null}
@@ -196,8 +199,7 @@ export default async function JobDetailPage({
             <div>
               <p className="font-semibold">{t("jobs.closedNotice")}</p>
               <p className="text-xs opacity-90">
-                Trạng thái hiện tại: {t(`jobs.statuses.${job.status}`)}. Bạn có thể xem các vị trí
-                tương tự đang mở bên dưới.
+                {t("publicUi.jobClosedDetail", { status: t(`jobs.statuses.${job.status}`) })}
               </p>
             </div>
           </div>
@@ -205,7 +207,7 @@ export default async function JobDetailPage({
             href="/search"
             className="text-xs font-semibold underline underline-offset-4 hover:opacity-80"
           >
-            Tìm việc làm đang mở
+            {t("publicUi.browseOpenJobs")}
           </Link>
         </div>
       ) : null}
@@ -388,7 +390,7 @@ export default async function JobDetailPage({
                           {question.questionText}
                         </p>
                         {question.isRequired ? (
-                          <Badge variant="outline">Bắt buộc</Badge>
+                          <Badge variant="outline">{t("publicUi.requiredBadge")}</Badge>
                         ) : null}
                       </div>
                     </li>

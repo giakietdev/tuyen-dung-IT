@@ -16,6 +16,7 @@ import {
   FileText,
 } from "lucide-react";
 import { CompanyMapCard } from "@/components/companies/company-map-card";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -37,7 +38,7 @@ import { formatVnDate } from "@/lib/datetime";
 import { resolveJobBranchMapLocation } from "@/lib/google-maps";
 import { getLocationBySlug } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface JobDetailSidebarProps {
@@ -48,17 +49,15 @@ export interface JobDetailSidebarProps {
   isSaved?: boolean;
 }
 
-const VI_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
-
-function formatVndMillions(amount: number): string {
-  return `${VI_DECIMAL.format(amount / 1_000_000)} triệu`;
-}
-
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-function computeConvertedEstimate(job: PublicJobDetail): {
+function computeConvertedEstimate(
+  job: PublicJobDetail,
+  intlLocale: "vi-VN" | "en-US",
+  t: Translator,
+): {
   label: string;
   rangeText: string;
 } | null {
@@ -71,6 +70,10 @@ function computeConvertedEstimate(job: PublicJobDetail): {
   if (minVal === null && maxVal === null) {
     return null;
   }
+
+  const decimalFormatter = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 });
+  const formatVndMillions = (amount: number): string =>
+    t("publicUi.millionsVnd", { amount: decimalFormatter.format(amount / 1_000_000) });
 
   const region = getLocationBySlug(job.citySlug)?.region ?? 1;
   const toVnd = (val: number) =>
@@ -86,8 +89,8 @@ function computeConvertedEstimate(job: PublicJobDetail): {
 
   const label =
     job.salaryType === "gross"
-      ? `${t("jobs.salaryEstimateNet")} ước tính 2026`
-      : `${t("jobs.salaryEstimateGross")} tương đương 2026`;
+      ? t("publicUi.estimateNet2026", { label: t("jobs.salaryEstimateNet") })
+      : t("publicUi.estimateGross2026", { label: t("jobs.salaryEstimateGross") });
 
   if (minVal !== null && maxVal !== null) {
     const convertedMin = convert(minVal);
@@ -104,13 +107,13 @@ function computeConvertedEstimate(job: PublicJobDetail): {
   if (minVal !== null) {
     return {
       label,
-      rangeText: `Từ ${formatVndMillions(convert(minVal))}`,
+      rangeText: t("publicUi.fromAmount", { amount: formatVndMillions(convert(minVal)) }),
     };
   }
 
   return {
     label,
-    rangeText: `Đến ${formatVndMillions(convert(maxVal!))}`,
+    rangeText: t("publicUi.upToAmount", { amount: formatVndMillions(convert(maxVal!)) }),
   };
 }
 
@@ -121,17 +124,21 @@ export function JobDetailSidebar({
   applyContext,
   isSaved = false,
 }: JobDetailSidebarProps) {
+  const { locale, intlLocale, t } = useI18n();
   const [applyDrawerOpen, setApplyDrawerOpen] = React.useState(false);
 
-  const salary = formatSalaryDisplay({
-    salaryCurrency: job.salaryCurrency,
-    salaryType: job.salaryType,
-    salaryMin: job.salaryMin,
-    salaryMax: job.salaryMax,
-    isNegotiable: job.isNegotiable,
-  });
+  const salary = formatSalaryDisplay(
+    {
+      salaryCurrency: job.salaryCurrency,
+      salaryType: job.salaryType,
+      salaryMin: job.salaryMin,
+      salaryMax: job.salaryMax,
+      isNegotiable: job.isNegotiable,
+    },
+    locale,
+  );
 
-  const estimate = computeConvertedEstimate(job);
+  const estimate = computeConvertedEstimate(job, intlLocale, t);
   const trust = job.organization.trustMetrics;
   const hasQualifiedSla =
     Boolean(trust?.sampleQualified) &&
@@ -164,7 +171,9 @@ export function JobDetailSidebar({
       <Card className="shadow-[var(--shadow-crisp)]">
         <CardContent className="flex flex-col gap-4 p-5">
           <div>
-            <p className="text-xs font-medium text-[var(--text-muted)]">Mức lương công bố</p>
+            <p className="text-xs font-medium text-[var(--text-muted)]">
+              {t("publicUi.publishedSalaryLabel")}
+            </p>
             <p
               className={cn(
                 "mt-1 font-display text-2xl font-bold tabular-nums tracking-[-0.01em]",
@@ -177,7 +186,10 @@ export function JobDetailSidebar({
             </p>
             {salary.typeLabel ? (
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                {salary.typeLabel} / tháng ({job.salaryCurrency})
+                {t("publicUi.perMonthCurrency", {
+                  type: salary.typeLabel,
+                  currency: job.salaryCurrency,
+                })}
               </p>
             ) : null}
           </div>
@@ -204,7 +216,7 @@ export function JobDetailSidebar({
                 <span>{t("jobs.headcountLabel")}</span>
               </span>
               <span className="font-medium tabular-nums text-[var(--text-primary)]">
-                {job.headcount} vị trí
+                {t("publicUi.headcountPositions", { count: job.headcount })}
               </span>
             </div>
             {job.deadlineAt ? (
@@ -223,7 +235,7 @@ export function JobDetailSidebar({
           {/* Apply CTA */}
           {!job.isAcceptingApplications ? (
             <Button type="button" disabled className="min-h-[44px] w-full">
-              Tin đã đóng nhận hồ sơ
+              {t("publicUi.jobClosedButton")}
             </Button>
           ) : !isSignedIn ? (
             <Link
@@ -243,7 +255,7 @@ export function JobDetailSidebar({
                 href={`/candidate/applications/${activeApplicationId}`}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[40px] w-full bg-[var(--bg-surface)]")}
               >
-                <span>Theo dõi đơn ứng tuyển</span>
+                <span>{t("publicUi.trackApplicationCta")}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             </div>
@@ -254,7 +266,7 @@ export function JobDetailSidebar({
                 <span>{t("apply.cooldownBanner")}</span>
               </div>
               <p className="text-[11px] tabular-nums">
-                Mở lại từ {formatVnDate(cooldownDate)}
+                {t("publicUi.cooldownReopensOn", { date: formatVnDate(cooldownDate) })}
               </p>
               <Button type="button" disabled className="min-h-[40px] w-full">
                 {t("jobs.applyNow")}
@@ -351,7 +363,7 @@ export function JobDetailSidebar({
                 href={signInHref}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[40px] w-full")}
               >
-                <span>Đăng nhập để so khớp CV</span>
+                <span>{t("publicUi.signInForFitCta")}</span>
               </Link>
             </CardContent>
           </Card>
@@ -388,13 +400,13 @@ export function JobDetailSidebar({
           {hasQualifiedSla ? (
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
-                <p className="text-[11px] text-[var(--text-muted)]">Phản hồi trong 14 ngày</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("publicUi.responseRate14d")}</p>
                 <p className="mt-1 font-display text-lg font-bold tabular-nums text-[var(--accent-primary)]">
                   {formatNumberTrimmed(trust!.responseRate90d!)}%
                 </p>
               </div>
               <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
-                <p className="text-[11px] text-[var(--text-muted)]">Trung vị phản hồi</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("publicUi.medianResponseTime")}</p>
                 <p className="mt-1 font-display text-lg font-bold tabular-nums text-[var(--accent-coral-text)]">
                   ~{formatNumberTrimmed(trust!.medianResponseHours90d!)}h
                 </p>
@@ -412,7 +424,7 @@ export function JobDetailSidebar({
               href={`/companies/${job.organization.slug}`}
               className="font-medium text-[var(--accent-primary)] hover:underline"
             >
-              Xem hồ sơ công ty
+              {t("publicUi.viewCompanyProfile")}
             </Link>
             {safeWebsiteUrl ? (
               <a

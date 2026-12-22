@@ -14,6 +14,7 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,7 +38,7 @@ import {
 } from "@/features/reviews/schemas";
 import type { PublicCompanyReviewItem } from "@/features/reviews/types";
 import { REVIEW_EMPLOYER_REPLY_MAX_CHARS } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ReviewCardProps {
@@ -48,9 +49,12 @@ export interface ReviewCardProps {
   canEmployerReply: boolean;
 }
 
-function renderStarsRow(rating: number) {
+function renderStarsRow(rating: number, t: Translator) {
   return (
-    <div className="inline-flex items-center gap-0.5" aria-label={`${rating} trên 5 sao`}>
+    <div
+      className="inline-flex items-center gap-0.5"
+      aria-label={t("publicUi.reviewStarsAria", { rating })}
+    >
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}
@@ -72,6 +76,7 @@ export function ReviewCard({
   canEmployerReply,
 }: ReviewCardProps) {
   const router = useRouter();
+  const t = useT();
   const [voted, setVoted] = React.useState(review.viewerHasVotedHelpful);
   const [helpfulCount, setHelpfulCount] = React.useState(review.helpfulCount);
   const [isVoting, startVoteTransition] = React.useTransition();
@@ -96,7 +101,7 @@ export function ReviewCard({
 
   const handleToggleHelpful = () => {
     if (!isSignedIn) {
-      toast.info("Vui lòng đăng nhập để bình chọn bài đánh giá hữu ích.");
+      toast.info(t("publicUi.reviewSignInVoteToast"));
       return;
     }
 
@@ -117,7 +122,7 @@ export function ReviewCard({
     const trimmed = replyPlain.trim();
     if (trimmed.length < 10 || trimmed.length > REVIEW_EMPLOYER_REPLY_MAX_CHARS) {
       setReplyError(
-        `Phản hồi chính thức cần từ 10 đến ${REVIEW_EMPLOYER_REPLY_MAX_CHARS} ký tự.`
+        t("publicUi.reviewReplyLengthError", { max: REVIEW_EMPLOYER_REPLY_MAX_CHARS })
       );
       return;
     }
@@ -133,10 +138,10 @@ export function ReviewCard({
         return;
       }
       setLocalReply(trimmed);
-      setLocalRepliedLabel("Vừa phản hồi");
+      setLocalRepliedLabel(t("publicUi.reviewJustReplied"));
       setReplyOpen(false);
       setReplyPlain("");
-      toast.success("Đã đăng phản hồi chính thức của doanh nghiệp.");
+      toast.success(t("publicUi.reviewReplySuccessToast"));
       router.refresh();
     });
   };
@@ -146,7 +151,7 @@ export function ReviewCard({
     setReportError(null);
     const trimmed = reportDetails.trim();
     if (trimmed.length < 15 || trimmed.length > 1_000) {
-      setReportError("Vui lòng mô tả chi tiết lý do báo cáo (từ 15 đến 1.000 ký tự).");
+      setReportError(t("publicUi.reviewReportLengthError"));
       return;
     }
 
@@ -161,7 +166,7 @@ export function ReviewCard({
         return;
       }
       setReportSubmitted(true);
-      toast.success("Đã gửi báo cáo vi phạm tới Quản trị viên.");
+      toast.success(t("publicUi.reviewReportSuccessToast"));
     });
   };
 
@@ -224,7 +229,7 @@ export function ReviewCard({
 
         <div className="flex items-center gap-2.5">
           <div className="inline-flex items-center gap-1.5">
-            {renderStarsRow(review.overallRating)}
+            {renderStarsRow(review.overallRating, t)}
             <span className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
               {review.overallRating}.0
             </span>
@@ -417,7 +422,7 @@ export function ReviewCard({
             onClick={(event) => {
               if (!isSignedIn) {
                 event.preventDefault();
-                toast.info("Vui lòng đăng nhập để báo cáo bài đánh giá vi phạm.");
+                toast.info(t("publicUi.reviewSignInReportToast"));
               }
             }}
           >
@@ -435,9 +440,9 @@ export function ReviewCard({
               <div className="mt-4 flex flex-col gap-3 rounded-lg border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] p-4 text-sm text-[var(--status-success-text)]">
                 <div className="flex items-center gap-2 font-semibold">
                   <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Đã tiếp nhận báo cáo vi phạm</span>
+                  <span>{t("publicUi.reviewReportAcceptedTitle")}</span>
                 </div>
-                <p>Đội ngũ Quản trị viên sẽ kiểm tra nội dung bài viết trong thời gian sớm nhất.</p>
+                <p>{t("publicUi.reviewReportAcceptedBody")}</p>
                 <DialogFooter className="mt-2">
                   <Button type="button" onClick={() => setReportOpen(false)}>
                     {t("common.close")}

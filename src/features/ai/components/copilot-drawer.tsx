@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   Star,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { CopilotCompassMark, VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ import type {
   CopilotSalarySummary,
 } from "@/features/ai/copilot";
 import { COPILOT_MAX_MESSAGE_CHARS } from "@/lib/constants";
-import { t, type MessageKey } from "@/lib/i18n";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CopilotDrawerProps {
@@ -114,25 +115,12 @@ export function deriveCopilotPageContext(
   return undefined;
 }
 
-const DEFAULT_QUICK_ACTIONS: readonly CopilotQuickAction[] = [
-  { label: t("copilot.quickActionJobs"), href: "/search" },
-  { label: t("copilot.quickActionSalary"), href: "/salary" },
-];
-
-const WORKING_FORM_LABELS: Readonly<Record<CopilotJobCard["workingForm"], string>> = {
-  onsite: "Tại văn phòng",
-  hybrid: "Hybrid",
-  remote: "Remote",
-};
-
-const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
-
-function formatVnd(amount: number): string {
-  return `${VND_FORMATTER.format(Math.round(amount))}\u00A0₫`;
+function formatVnd(amount: number, intlLocale: "vi-VN" | "en-US"): string {
+  return `${new Intl.NumberFormat(intlLocale).format(Math.round(amount))}\u00A0₫`;
 }
 
 const SALARY_BULLET_LINE_RE =
-  /^\s*(?:[-•*]|\d+\.)\s*(?:Lương\s+Gross|Lương\s+Net|Thực\s+nhận|BHXH|BHYT|BHTN|Bảo\s+hiểm|Thuế\s+TNCN|Tổng\s+chi\s+phí)/i;
+  /^\s*(?:[-•*]|\d+\.)\s*(?:Lương\s+Gross|Lương\s+Net|Thực\s+nhận|BHXH|BHYT|BHTN|Bảo\s+hiểm|Thuế\s+TNCN|Tổng\s+chi\s+phí|Gross\s+Salary|Reference\s+Gross|Net\s+Salary|Take-home|Employee\s+Insurance|Personal\s+Income\s+Tax|PIT\b|Total\s+Employer\s+Cost)/i;
 
 /**
  * Strips duplicated Gross/Net/BHXH/PIT bullet lines from the assistant text bubble
@@ -303,9 +291,11 @@ export function renderInlineFormattedText(
 function CopilotJobCardItem({
   job,
   onNavigate,
+  t,
 }: {
   job: CopilotJobCard;
   onNavigate: () => void;
+  t: Translator;
 }) {
   return (
     <Link
@@ -347,7 +337,7 @@ function CopilotJobCardItem({
 
         <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
           <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-          {job.cityLabel} · {WORKING_FORM_LABELS[job.workingForm]}
+          {job.cityLabel} · {t(`jobs.workingForms.${job.workingForm}` as MessageKey)}
         </span>
       </div>
 
@@ -372,16 +362,22 @@ function CopilotJobCardItem({
 function CopilotSalarySummaryCard({
   summary,
   onNavigate,
+  intlLocale,
+  t,
 }: {
   summary: CopilotSalarySummary;
   onNavigate: () => void;
+  intlLocale: "vi-VN" | "en-US";
+  t: Translator;
 }) {
   const modeLabel =
-    summary.mode === "net_to_gross" ? "Net → Gross 2026" : "Gross → Net 2026";
+    summary.mode === "net_to_gross"
+      ? t("copilotUi.modeNetToGross")
+      : t("copilotUi.modeGrossToNet");
   const policyLabel =
     summary.policyCode === "vn_2026_h2_decree_161"
-      ? "NĐ 161/2026 (từ 01/07/2026)"
-      : "01/01–30/06/2026";
+      ? t("copilotUi.policyH2")
+      : t("copilotUi.policyH1");
 
   return (
     <div
@@ -398,28 +394,35 @@ function CopilotSalarySummaryCard({
           <span>{modeLabel}</span>
         </div>
         <Badge variant="outline" className="text-[10px] tabular-nums">
-          Vùng {summary.region} · {summary.dependents} NPT
+          {t("copilotUi.regionDependents", {
+            region: summary.region,
+            dependents: summary.dependents,
+          })}
         </Badge>
       </div>
 
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-2.5">
-          <p className="text-[11px] text-[var(--text-muted)]">Lương Gross</p>
+          <p className="text-[11px] text-[var(--text-muted)]">{t("copilotUi.grossLabel")}</p>
           <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-            {formatVnd(summary.grossVnd)}
+            {formatVnd(summary.grossVnd, intlLocale)}
           </p>
         </div>
         <div className="rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] p-2.5">
-          <p className="text-[11px] text-[var(--status-success-text)]">Thực nhận (Net)</p>
+          <p className="text-[11px] text-[var(--status-success-text)]">{t("copilotUi.netLabel")}</p>
           <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--status-success-text)]">
-            {formatVnd(summary.netVnd)}
+            {formatVnd(summary.netVnd, intlLocale)}
           </p>
         </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] tabular-nums">
-        <span className="text-[var(--accent-sky-text)]">BH 10,5%: {formatVnd(summary.totalInsuranceVnd)}</span>
-        <span className="text-[var(--accent-coral-text)]">Thuế TNCN: {formatVnd(summary.pitVnd)}</span>
+        <span className="text-[var(--accent-sky-text)]">
+          {t("copilotUi.insuranceShort")}: {formatVnd(summary.totalInsuranceVnd, intlLocale)}
+        </span>
+        <span className="text-[var(--accent-coral-text)]">
+          {t("copilotUi.pitShort")}: {formatVnd(summary.pitVnd, intlLocale)}
+        </span>
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2">
@@ -429,7 +432,7 @@ function CopilotSalarySummaryCard({
           onClick={onNavigate}
           className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
         >
-          <span>Mở bảng tính chi tiết</span>
+          <span>{t("copilotUi.openFullCalc")}</span>
           <ArrowUpRight className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
         </Link>
       </div>
@@ -440,9 +443,11 @@ function CopilotSalarySummaryCard({
 function CopilotCompanyTrustCardItem({
   company,
   onNavigate,
+  t,
 }: {
   company: CopilotCompanyTrustCard;
   onNavigate: () => void;
+  t: Translator;
 }) {
   const reviewSummary = company.reviewSummary;
   const showReviewScore =
@@ -478,7 +483,7 @@ function CopilotCompanyTrustCardItem({
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             {company.cityLabel} ·{" "}
             <span className="tabular-nums text-[var(--accent-primary)]">
-              {company.activeJobsCount} việc đang mở
+              {t("copilotUi.openJobsCount", { count: company.activeJobsCount })}
             </span>
           </p>
         </div>
@@ -492,15 +497,13 @@ function CopilotCompanyTrustCardItem({
       <div className="mt-2 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs">
         {company.sampleQualified && company.responseRate90d !== null ? (
           <span className="tabular-nums text-[var(--accent-coral-text)]">
-            Phản hồi 90 ngày: {company.responseRate90d}%
+            {t("copilotUi.sla90d", { rate: company.responseRate90d })}
             {company.medianResponseHours90d !== null
-              ? ` · Trung vị ~${company.medianResponseHours90d} giờ`
+              ? ` · ${t("copilotUi.slaMedianHours", { hours: company.medianResponseHours90d })}`
               : ""}
           </span>
         ) : (
-          <span className="text-[var(--text-muted)]">
-            Chưa đủ mẫu thống kê SLA 90 ngày (&lt; 5 hồ sơ)
-          </span>
+          <span className="text-[var(--text-muted)]">{t("copilotUi.slaInsufficient")}</span>
         )}
       </div>
 
@@ -519,12 +522,16 @@ function CopilotCompanyTrustCardItem({
               variant={reviewSummary.displayState === "official" ? "success" : "coral"}
               className="px-1.5 py-0 text-[10px]"
             >
-              {reviewSummary.displayState === "official" ? "Chính thức" : "Tham khảo"}
+              {reviewSummary.displayState === "official"
+                ? t("copilotUi.reviewOfficial")
+                : t("copilotUi.reviewReference")}
             </Badge>
           </div>
           <span className="tabular-nums text-[var(--text-muted)]">
-            {reviewSummary.totalCount} đánh giá
-            {reviewSummary.verifiedCount > 0 ? ` · ${reviewSummary.verifiedCount} xác thực` : ""}
+            {t("copilotUi.reviewsCount", { count: reviewSummary.totalCount })}
+            {reviewSummary.verifiedCount > 0
+              ? ` · ${t("copilotUi.verifiedCount", { count: reviewSummary.verifiedCount })}`
+              : ""}
           </span>
         </div>
       ) : null}
@@ -534,6 +541,14 @@ function CopilotCompanyTrustCardItem({
 
 export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
   const pathname = usePathname();
+  const { locale, intlLocale, t } = useI18n();
+  const defaultQuickActions = React.useMemo<readonly CopilotQuickAction[]>(
+    () => [
+      { label: t("copilot.quickActionJobs"), href: "/search" },
+      { label: t("copilot.quickActionSalary"), href: "/salary" },
+    ],
+    [t]
+  );
   const pageContext = React.useMemo(() => deriveCopilotPageContext(pathname), [pathname]);
   const [messages, setMessages] = React.useState<CopilotChatMessage[]>([]);
   const [inputValue, setInputValue] = React.useState("");
@@ -600,6 +615,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: trimmed,
+          locale,
           ...(interactionId ? { previousInteractionId: interactionId } : {}),
           ...(pageContext ? { pageContext } : {}),
         }),
@@ -684,7 +700,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                 className="min-h-[36px] shrink-0 px-2 text-xs text-[var(--text-secondary)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span className="hidden sm:inline">Làm mới</span>
+                <span className="hidden sm:inline">{t("copilotUi.resetShort")}</span>
               </Button>
             ) : null}
           </div>
@@ -769,7 +785,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                 const quickActions =
                   res?.quickActions && res.quickActions.length > 0
                     ? res.quickActions
-                    : DEFAULT_QUICK_ACTIONS;
+                    : defaultQuickActions;
 
                 return (
                   <div key={msg.id} className="flex flex-col gap-2.5">
@@ -824,6 +840,8 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                           <CopilotSalarySummaryCard
                             summary={res.salarySummary}
                             onNavigate={closeDrawer}
+                            intlLocale={intlLocale}
+                            t={t}
                           />
                         ) : null}
 
@@ -834,6 +852,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                                 key={job.id}
                                 job={job}
                                 onNavigate={closeDrawer}
+                                t={t}
                               />
                             ))}
                           </div>
@@ -846,6 +865,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
                                 key={company.id}
                                 company={company}
                                 onNavigate={closeDrawer}
+                                t={t}
                               />
                             ))}
                           </div>

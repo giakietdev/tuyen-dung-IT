@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { MAX_COMPARE_JOBS } from "@/lib/constants";
-import { t } from "@/lib/i18n";
 import { JobCompareDrawer } from "@/features/jobs/components/job-compare-drawer";
 import { JobCompareTray } from "@/features/jobs/components/job-compare-tray";
 
@@ -157,6 +157,7 @@ export function useJobCompare(): JobCompareContextValue {
 }
 
 export function JobCompareProvider({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const items = React.useSyncExternalStore(
     subscribeCompareStore,
     getClientCompareSnapshot,
@@ -169,20 +170,23 @@ export function JobCompareProvider({ children }: { children: React.ReactNode }) 
     [items]
   );
 
-  const toggleJob = React.useCallback((job: CompareJobPreview) => {
-    const prev = getClientCompareSnapshot();
-    if (prev.some((item) => item.id === job.id)) {
-      writeStoredItems(prev.filter((item) => item.id !== job.id));
-      return;
-    }
-    if (prev.length >= MAX_COMPARE_JOBS) {
-      toast.warning(t("compare.fullTitle"), {
-        description: t("compare.fullNotice"),
-      });
-      return;
-    }
-    writeStoredItems([...prev, job]);
-  }, []);
+  const toggleJob = React.useCallback(
+    (job: CompareJobPreview) => {
+      const prev = getClientCompareSnapshot();
+      if (prev.some((item) => item.id === job.id)) {
+        writeStoredItems(prev.filter((item) => item.id !== job.id));
+        return;
+      }
+      if (prev.length >= MAX_COMPARE_JOBS) {
+        toast.warning(t("compare.fullTitle"), {
+          description: t("compare.fullNotice"),
+        });
+        return;
+      }
+      writeStoredItems([...prev, job]);
+    },
+    [t],
+  );
 
   const removeJob = React.useCallback((jobId: string) => {
     const prev = getClientCompareSnapshot();

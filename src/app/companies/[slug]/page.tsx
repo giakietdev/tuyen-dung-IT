@@ -36,12 +36,12 @@ import {
 import { buildOrganizationJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
-import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
+import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { resolveCompanyMapLocation } from "@/lib/google-maps";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -74,22 +74,25 @@ export async function generateMetadata({
 }: {
   params: CompanyDetailParams;
 }): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ t }, { slug }] = await Promise.all([getServerI18n(), params]);
   const company = await getPublicCompanyBySlug(slug);
 
   if (!company) {
     return {
-      title: "Không tìm thấy công ty",
+      title: t("publicUi.companyNotFoundTitle"),
       robots: { index: false, follow: false },
     };
   }
 
   const excerpt = company.descriptionHtml
     ? stripHtmlToPlainText(company.descriptionHtml).slice(0, 155)
-    : `Khám phá ${company.activeJobsCount} vị trí IT đang tuyển dụng tại ${company.name} trên VN.ITJobs.`;
+    : t("publicUi.companyFallbackDesc", {
+        count: company.activeJobsCount,
+        name: company.name,
+      });
 
   return {
-    title: `${company.name} — Tuyển dụng IT`,
+    title: t("publicUi.companyMetaTitle", { name: company.name }),
     description: excerpt,
     alternates: {
       canonical: `${APP_URL_DEFAULT}/companies/${company.slug}`,
@@ -149,7 +152,11 @@ export default async function CompanyDetailPage({
   params: CompanyDetailParams;
   searchParams: CompanyDetailSearchParams;
 }) {
-  const [{ slug }, rawSearchParams] = await Promise.all([params, searchParams]);
+  const [{ locale, t }, { slug }, rawSearchParams] = await Promise.all([
+    getServerI18n(),
+    params,
+    searchParams,
+  ]);
   const [company, sessionUser] = await Promise.all([
     getPublicCompanyBySlug(slug),
     getOptionalAuthUser(),
@@ -236,9 +243,8 @@ export default async function CompanyDetailPage({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <p className="leading-relaxed">
-            <strong>{PORTFOLIO_DEMO_BADGE_LABEL}:</strong> Hồ sơ doanh nghiệp, chỉ số phản hồi SLA
-            và danh sách vị trí tuyển dụng tại đây là <strong>dữ liệu minh họa</strong> cho dự án
-            VN.ITJobs, không phải thông báo tuyển dụng chính thức của {company.name}.
+            <strong>{getPortfolioDemoBadgeLabel(locale)}:</strong>{" "}
+            {t("publicUi.companyDemoNotice", { name: company.name })}
           </p>
         </div>
       ) : null}
@@ -275,7 +281,7 @@ export default async function CompanyDetailPage({
                 {company.citySlug ? (
                   <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                     <MapPin className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    {formatCityLabel(company.citySlug)}
+                    {formatCityLabel(company.citySlug, locale)}
                   </span>
                 ) : null}
                 {company.companyModel ? (
@@ -308,7 +314,7 @@ export default async function CompanyDetailPage({
 
           <div className="flex shrink-0 flex-col items-stretch gap-2.5 sm:items-end">
             <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 py-3 text-left sm:text-right">
-              <p className="text-xs text-[var(--text-muted)]">Đang tuyển dụng</p>
+              <p className="text-xs text-[var(--text-muted)]">{t("publicUi.hiringNowLabel")}</p>
               <p className="mt-0.5 text-xl font-bold tabular-nums text-[var(--accent-primary)]">
                 {t("companies.openJobsCount", { count: company.activeJobsCount })}
               </p>
@@ -329,7 +335,7 @@ export default async function CompanyDetailPage({
           {sanitizedDescription ? (
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Giới thiệu doanh nghiệp</CardTitle>
+                <CardTitle className="text-lg">{t("publicUi.aboutCompanyTitle")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <div
@@ -361,7 +367,7 @@ export default async function CompanyDetailPage({
             ) : (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-[var(--text-secondary)]">
-                  Hiện tại {company.name} chưa có vị trí nào đang mở nhận hồ sơ.
+                  {t("publicUi.noOpenJobsCompany", { name: company.name })}
                 </CardContent>
               </Card>
             )}
@@ -392,13 +398,13 @@ export default async function CompanyDetailPage({
               {hasQualifiedSla ? (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
-                    <p className="text-[11px] text-[var(--text-muted)]">Phản hồi trong 14 ngày</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">{t("publicUi.responseRate14d")}</p>
                     <p className="mt-1 text-lg font-bold tabular-nums text-[var(--accent-primary)]">
                       {formatNumberTrimmed(trust!.responseRate90d!)}%
                     </p>
                   </div>
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
-                    <p className="text-[11px] text-[var(--text-muted)]">Trung vị phản hồi</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">{t("publicUi.medianResponseTime")}</p>
                     <p className="mt-1 text-lg font-bold tabular-nums text-[var(--accent-coral-text)]">
                       ~{formatNumberTrimmed(trust!.medianResponseHours90d!)}h
                     </p>

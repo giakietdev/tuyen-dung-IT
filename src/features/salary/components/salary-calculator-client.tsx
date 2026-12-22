@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +27,7 @@ import {
   type SalaryBreakdown2026,
 } from "@/features/salary/calculator-2026";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import type { VnRegionCode } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
@@ -40,11 +41,11 @@ const EFFECTIVE_DATE_BY_PERIOD: Readonly<Record<PolicyPeriod, Date>> = {
 };
 
 const VND_PRESETS = [
-  { label: "20tr", value: 20_000_000 },
-  { label: "35tr", value: 35_000_000 },
-  { label: "50tr", value: 50_000_000 },
-  { label: "70tr", value: 70_000_000 },
-  { label: "100tr", value: 100_000_000 },
+  { millions: 20, value: 20_000_000 },
+  { millions: 35, value: 35_000_000 },
+  { millions: 50, value: 50_000_000 },
+  { millions: 70, value: 70_000_000 },
+  { millions: 100, value: 100_000_000 },
 ] as const;
 
 const USD_PRESETS = [
@@ -57,27 +58,22 @@ const USD_PRESETS = [
 
 const REGION_OPTIONS: ReadonlyArray<{
   code: VnRegionCode;
-  label: string;
-  minWageShort: string;
-  examples: string;
+  labelKey: MessageKey;
+  minWageKey: MessageKey;
+  examplesKey: MessageKey;
 }> = [
-  { code: 1, label: "Vùng I", minWageShort: "5,31tr", examples: "TP.HCM, Hà Nội, Hải Phòng" },
-  { code: 2, label: "Vùng II", minWageShort: "4,73tr", examples: "Đà Nẵng, Cần Thơ, Bắc Ninh" },
-  { code: 3, label: "Vùng III", minWageShort: "4,14tr", examples: "Thành phố trực thuộc tỉnh" },
-  { code: 4, label: "Vùng IV", minWageShort: "3,70tr", examples: "Các địa bàn còn lại" },
+  { code: 1, labelKey: "publicUi.salaryRegion1", minWageKey: "publicUi.salaryRegion1Min", examplesKey: "publicUi.salaryRegion1Ex" },
+  { code: 2, labelKey: "publicUi.salaryRegion2", minWageKey: "publicUi.salaryRegion2Min", examplesKey: "publicUi.salaryRegion2Ex" },
+  { code: 3, labelKey: "publicUi.salaryRegion3", minWageKey: "publicUi.salaryRegion3Min", examplesKey: "publicUi.salaryRegion3Ex" },
+  { code: 4, labelKey: "publicUi.salaryRegion4", minWageKey: "publicUi.salaryRegion4Min", examplesKey: "publicUi.salaryRegion4Ex" },
 ];
 
 const MAX_DEPENDENTS = 10;
 const DEFAULT_AMOUNT_VND = 50_000_000;
 
-const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
 const USD_FORMATTER = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
 });
-
-function formatVnd(amount: number): string {
-  return `${VND_FORMATTER.format(Math.round(amount))}\u00A0₫`;
-}
 
 function formatUsdFromVnd(vndAmount: number, rate: number): string {
   if (rate <= 0) {
@@ -95,16 +91,16 @@ function parseNumericInput(raw: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function formatBracketRange(bracket: PitBracketBreakdown): string {
+function formatBracketRange(bracket: PitBracketBreakdown, t: Translator): string {
   const fromMil = Math.round(bracket.fromVnd / 1_000_000);
   if (bracket.toVnd === null) {
-    return `Trên ${fromMil} triệu`;
+    return t("publicUi.salaryBracketAbove", { from: fromMil });
   }
   const toMil = Math.round(bracket.toVnd / 1_000_000);
   if (fromMil === 0) {
-    return `Đến ${toMil} triệu`;
+    return t("publicUi.salaryBracketUpTo", { to: toMil });
   }
-  return `Trên ${fromMil} – ${toMil} triệu`;
+  return t("publicUi.salaryBracketRange", { from: fromMil, to: toMil });
 }
 
 export interface SalaryCalculatorClientProps {
@@ -114,6 +110,12 @@ export interface SalaryCalculatorClientProps {
 export function SalaryCalculatorClient({
   initialAmountVnd = DEFAULT_AMOUNT_VND,
 }: SalaryCalculatorClientProps) {
+  const { intlLocale, t } = useI18n();
+  const numberFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
+  const formatVnd = React.useCallback(
+    (val: number) => `${numberFormatter.format(Math.round(val))}\u00A0₫`,
+    [numberFormatter],
+  );
   const [mode, setMode] = React.useState<CalculatorMode>("gross_to_net");
   const [currency, setCurrency] = React.useState<CurrencyCode>("VND");
   const [amount, setAmount] = React.useState<number>(initialAmountVnd);
@@ -193,12 +195,18 @@ export function SalaryCalculatorClient({
       : t("salaryPage.resultNetLabel");
   const secondaryValueVnd = mode === "gross_to_net" ? breakdown.grossVnd : breakdown.netVnd;
 
-  const presets = currency === "VND" ? VND_PRESETS : USD_PRESETS;
+  const presets =
+    currency === "VND"
+      ? VND_PRESETS.map((p) => ({
+          label: t("publicUi.salaryPresetMil", { amount: p.millions }),
+          value: p.value,
+        }))
+      : USD_PRESETS;
   const totalGrossForBar = Math.max(1, breakdown.grossVnd);
   const ratioSegments = [
     {
       key: "net",
-      label: "Lương Net",
+      label: t("publicUi.salaryRatioNet"),
       value: breakdown.netVnd,
       pct: Math.round((breakdown.netVnd / totalGrossForBar) * 1000) / 10,
       barClass: "bg-[var(--accent-primary)]",
@@ -206,7 +214,7 @@ export function SalaryCalculatorClient({
     },
     {
       key: "insurance",
-      label: "BHXH / BHYT / BHTN",
+      label: t("publicUi.salaryRatioInsurance"),
       value: breakdown.totalInsuranceVnd,
       pct: Math.round((breakdown.totalInsuranceVnd / totalGrossForBar) * 1000) / 10,
       barClass: "bg-[var(--accent-sky)]",
@@ -214,7 +222,7 @@ export function SalaryCalculatorClient({
     },
     {
       key: "pit",
-      label: "Thuế TNCN",
+      label: t("publicUi.salaryRatioPit"),
       value: breakdown.pitVnd,
       pct: Math.round((breakdown.pitVnd / totalGrossForBar) * 1000) / 10,
       barClass: "bg-[var(--accent-coral)]",
@@ -232,20 +240,18 @@ export function SalaryCalculatorClient({
               <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
                 <Calculator className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </div>
-              <CardTitle>Thông số tính lương</CardTitle>
+              <CardTitle>{t("publicUi.salaryParamsTitle")}</CardTitle>
             </div>
-            <CardDescription>
-              Cập nhật tức thì theo từng thay đổi mức lương, hiệu lực NĐ 161/2026, vùng lương và người phụ thuộc.
-            </CardDescription>
+            <CardDescription>{t("publicUi.salaryParamsDesc")}</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
             {/* Mode Toggle */}
             <div className="space-y-2">
-              <Label>Chiều quy đổi</Label>
+              <Label>{t("publicUi.salaryDirectionLabel")}</Label>
               <div
                 role="group"
-                aria-label="Chiều quy đổi lương"
+                aria-label={t("publicUi.salaryDirectionAria")}
                 className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1"
               >
                 <button
@@ -313,9 +319,9 @@ export function SalaryCalculatorClient({
                 <Input
                   id="salary-amount-input"
                   inputMode="numeric"
-                  value={amount > 0 ? VND_FORMATTER.format(amount) : ""}
+                  value={amount > 0 ? numberFormatter.format(amount) : ""}
                   onChange={handleAmountChange}
-                  placeholder={currency === "VND" ? "50.000.000" : "2.000"}
+                  placeholder={currency === "VND" ? "50.000.000" : "2,000"}
                   className="pr-14 text-base font-semibold tabular-nums"
                 />
                 <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-[var(--text-muted)]">
@@ -361,7 +367,7 @@ export function SalaryCalculatorClient({
                   <Input
                     id="salary-exchange-rate"
                     inputMode="numeric"
-                    value={exchangeRate > 0 ? VND_FORMATTER.format(exchangeRate) : ""}
+                    value={exchangeRate > 0 ? numberFormatter.format(exchangeRate) : ""}
                     onChange={handleExchangeRateChange}
                     className="pr-14 text-sm tabular-nums"
                   />
@@ -370,7 +376,7 @@ export function SalaryCalculatorClient({
                   </span>
                 </div>
                 <p className="text-xs tabular-nums text-[var(--text-muted)]">
-                  Quy đổi: {formatVnd(amountVnd)}
+                  {t("publicUi.salaryConvertedVnd", { amount: formatVnd(amountVnd) })}
                 </p>
               </div>
             ) : null}
@@ -397,7 +403,7 @@ export function SalaryCalculatorClient({
                     {t("salaryPage.periodH2")}
                   </span>
                   <span className="text-xs tabular-nums text-[var(--text-secondary)]">
-                    Lương cơ sở 2.530.000 ₫ · Trần BHXH/BHYT 50.600.000 ₫
+                    {t("publicUi.salaryPeriodH2Meta")}
                   </span>
                 </button>
 
@@ -416,7 +422,7 @@ export function SalaryCalculatorClient({
                     {t("salaryPage.periodH1")}
                   </span>
                   <span className="text-xs tabular-nums text-[var(--text-secondary)]">
-                    Lương cơ sở 2.340.000 ₫ · Trần BHXH/BHYT 46.800.000 ₫
+                    {t("publicUi.salaryPeriodH1Meta")}
                   </span>
                 </button>
               </div>
@@ -446,14 +452,14 @@ export function SalaryCalculatorClient({
                     >
                       <div className="flex w-full items-center justify-between">
                         <span className="text-sm font-semibold text-[var(--text-primary)]">
-                          {option.label}
+                          {t(option.labelKey)}
                         </span>
                         <span className="text-xs font-medium tabular-nums text-[var(--accent-primary)]">
-                          {option.minWageShort}
+                          {t(option.minWageKey)}
                         </span>
                       </div>
                       <span className="mt-0.5 text-[11px] leading-snug text-[var(--text-muted)]">
-                        {option.examples}
+                        {t(option.examplesKey)}
                       </span>
                     </button>
                   );
@@ -470,10 +476,13 @@ export function SalaryCalculatorClient({
               <div className="flex items-center justify-between rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2">
                 <div>
                   <p className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-                    <span data-testid="dependents-count">{dependents}</span> người phụ thuộc
+                    <span data-testid="dependents-count">{dependents}</span>{" "}
+                    {t("publicUi.salaryDependentsSuffix")}
                   </p>
                   <p className="text-xs tabular-nums text-[var(--text-muted)]">
-                    Giảm trừ: {formatVnd(breakdown.dependentDeductionVnd)} · Bản thân 15,5tr
+                    {t("publicUi.salaryDependentsSub", {
+                      amount: formatVnd(breakdown.dependentDeductionVnd),
+                    })}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -482,7 +491,7 @@ export function SalaryCalculatorClient({
                     size="icon"
                     onClick={decrementDependents}
                     disabled={dependents <= 0}
-                    aria-label="Giảm số người phụ thuộc"
+                    aria-label={t("publicUi.salaryDecDependentsAria")}
                     className="h-9 w-9"
                   >
                     <Minus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -492,7 +501,7 @@ export function SalaryCalculatorClient({
                     size="icon"
                     onClick={incrementDependents}
                     disabled={dependents >= MAX_DEPENDENTS}
-                    aria-label="Tăng số người phụ thuộc"
+                    aria-label={t("publicUi.salaryIncDependentsAria")}
                     className="h-9 w-9"
                   >
                     <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -514,8 +523,8 @@ export function SalaryCalculatorClient({
                     <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>
                       {breakdown.policy.policyCode === "vn_2026_h2_decree_161"
-                        ? "Hiệu lực từ 01/07/2026 · NĐ 161/2026"
-                        : "Hiệu lực 01/01 – 30/06/2026"}
+                        ? t("publicUi.salaryPolicyH2Badge")
+                        : t("publicUi.salaryPolicyH1Badge")}
                     </span>
                   </Badge>
                   <p className="text-sm font-medium text-[var(--status-success-text)]">
@@ -529,14 +538,16 @@ export function SalaryCalculatorClient({
                   </p>
                   {currency === "USD" ? (
                     <p className="mt-1 text-sm font-medium tabular-nums text-[var(--status-success-text)]/80">
-                      Tương đương {formatUsdFromVnd(primaryValueVnd, safeRate)} / tháng
+                      {t("publicUi.salaryUsdEquiv", {
+                        amount: formatUsdFromVnd(primaryValueVnd, safeRate),
+                      })}
                     </p>
                   ) : null}
                 </div>
 
                 <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 text-right shadow-[var(--shadow-crisp)]">
                   <p className="text-xs font-medium text-[var(--text-muted)]">
-                    Trần đóng BHXH / BHYT đang áp dụng
+                    {t("publicUi.salaryActiveCapLabel")}
                   </p>
                   <p
                     data-testid="active-sihi-cap"
@@ -555,7 +566,11 @@ export function SalaryCalculatorClient({
                 <div
                   className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"
                   role="img"
-                  aria-label={`Tỷ trọng lương Gross: Net ${ratioSegments[0]!.pct}%, Bảo hiểm ${ratioSegments[1]!.pct}%, Thuế TNCN ${ratioSegments[2]!.pct}%`}
+                  aria-label={t("publicUi.salaryRatioBarAria", {
+                    net: ratioSegments[0]!.pct,
+                    ins: ratioSegments[1]!.pct,
+                    pit: ratioSegments[2]!.pct,
+                  })}
                 >
                   {ratioSegments.map((segment) =>
                     segment.value > 0 ? (
@@ -635,9 +650,9 @@ export function SalaryCalculatorClient({
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-left text-xs font-medium text-[var(--text-muted)]">
-                      <th className="rounded-tl-lg px-3 py-2.5">Khoản mục</th>
+                      <th className="rounded-tl-lg px-3 py-2.5">{t("publicUi.salaryColItem")}</th>
                       <th className="whitespace-nowrap rounded-tr-lg px-3 py-2.5 text-right">
-                        Số tiền (VND)
+                        {t("publicUi.salaryColAmount")}
                       </th>
                     </tr>
                   </thead>
@@ -658,7 +673,9 @@ export function SalaryCalculatorClient({
                         <span>{t("salaryPage.bhxhEmployee")}</span>
                         {isSiHiCapped ? (
                           <span className="ml-2 inline-block text-xs text-[var(--text-muted)]">
-                            (trần {formatVnd(breakdown.policy.siHiCap)})
+                            {t("publicUi.salaryCapSuffix", {
+                              amount: formatVnd(breakdown.policy.siHiCap),
+                            })}
                           </span>
                         ) : null}
                       </td>
@@ -685,7 +702,10 @@ export function SalaryCalculatorClient({
                         <span>{t("salaryPage.bhtnEmployee")}</span>
                         {isUiCapped ? (
                           <span className="ml-2 inline-block text-xs text-[var(--text-muted)]">
-                            (trần Vùng {region}: {formatVnd(uiCap)})
+                            {t("publicUi.salaryUiCapSuffix", {
+                              region,
+                              amount: formatVnd(uiCap),
+                            })}
                           </span>
                         ) : null}
                       </td>
@@ -714,7 +734,8 @@ export function SalaryCalculatorClient({
                     </tr>
                     <tr>
                       <td className="px-3 py-2.5 text-[var(--text-secondary)]">
-                        {t("salaryPage.dependentDeduction")} ({dependents} người)
+                        {t("salaryPage.dependentDeduction")}{" "}
+                        {t("publicUi.salaryDependentsCountParen", { count: dependents })}
                       </td>
                       <td
                         data-testid="breakdown-dependent-deduction"
@@ -763,9 +784,7 @@ export function SalaryCalculatorClient({
           <Card className="shadow-[var(--shadow-crisp)]">
             <CardHeader>
               <CardTitle>{t("salaryPage.taxBracketsTitle")}</CardTitle>
-              <CardDescription>
-                Biểu thuế lũy tiến từng phần mới theo Luật 109/2025/QH15 &amp; NQ 110/2025/UBTVQH15.
-              </CardDescription>
+              <CardDescription>{t("publicUi.salaryPitDesc")}</CardDescription>
             </CardHeader>
             <CardContent>
               {/* Mobile stacked cards (< sm) */}
@@ -784,7 +803,8 @@ export function SalaryCalculatorClient({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-[var(--text-primary)]">
-                          Bậc {index + 1}: {formatBracketRange(bracket)}
+                          {t("publicUi.salaryBracketPrefix", { index: index + 1 })}{" "}
+                          {formatBracketRange(bracket, t)}
                         </span>
                         <Badge
                           variant={isActive ? "coral" : "secondary"}
@@ -854,9 +874,11 @@ export function SalaryCalculatorClient({
                           className={cn(isActive ? "bg-[var(--accent-coral-soft)]/55" : "")}
                         >
                           <td className="px-3 py-2.5 text-[var(--text-primary)]">
-                            <span className="font-medium">Bậc {index + 1}:</span>{" "}
+                            <span className="font-medium">
+                              {t("publicUi.salaryBracketPrefix", { index: index + 1 })}
+                            </span>{" "}
                             <span className="text-[var(--text-secondary)]">
-                              {formatBracketRange(bracket)}
+                              {formatBracketRange(bracket, t)}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">
@@ -891,9 +913,7 @@ export function SalaryCalculatorClient({
                 <Building2 className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
                 <CardTitle>{t("salaryPage.employerCostTitle")}</CardTitle>
               </div>
-              <CardDescription>
-                Bao gồm lương Gross và các khoản bảo hiểm bắt buộc phía doanh nghiệp đóng (21,5%).
-              </CardDescription>
+              <CardDescription>{t("publicUi.salaryEmployerCostDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {/* Mobile stacked summary (< sm) */}
@@ -988,11 +1008,7 @@ export function SalaryCalculatorClient({
 
               <div className="flex items-start gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-3 text-xs leading-relaxed text-[var(--text-muted)]">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-                <p>
-                  Kết quả tham khảo dựa trên giả định đóng bảo hiểm toàn phần trên lương chính thức
-                  (có áp dụng mức trần 20 lần lương cơ sở cho BHXH/BHYT và 20 lần lương tối thiểu vùng cho BHTN).
-                  Không bao gồm các khoản phụ cấp miễn thuế đặc thù của từng doanh nghiệp.
-                </p>
+                <p>{t("publicUi.salaryDisclaimer")}</p>
               </div>
             </CardContent>
           </Card>

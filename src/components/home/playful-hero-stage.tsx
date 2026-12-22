@@ -16,6 +16,8 @@ import {
   VerifiedSealIcon,
 } from "@/components/icons/craft-icons";
 import { TechLogo } from "@/components/icons/tech-logos";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { getPortfolioDemoBadgeLabel } from "@/lib/demo-showcase";
 import { cn } from "@/lib/utils";
 
 export interface HeroDeckJob {
@@ -53,8 +55,6 @@ const DEFAULT_HERO_JOB: HeroDeckJob = {
   ],
 };
 
-const DEFAULT_HERO_JOBS: readonly [HeroDeckJob] = [DEFAULT_HERO_JOB];
-
 const SKILL_PILL_TONES = [
   "border-[#bae6fd] bg-[#f0f9ff] text-[#075985]",
   "border-[#bae6fd] bg-[#f0f9ff] text-[#075985]",
@@ -71,16 +71,27 @@ const HERO_AUTO_ROTATE_MS = 4500;
  * mouse position via rAF-coalesced CSS variables.
  */
 export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
+  const { locale, t } = useI18n();
   const deckRef = React.useRef<HTMLDivElement>(null);
   const frameRef = React.useRef<number | null>(null);
 
-  const slides = jobs && jobs.length > 0 ? jobs : DEFAULT_HERO_JOBS;
+  const defaultJob = React.useMemo<HeroDeckJob>(
+    () => ({
+      ...DEFAULT_HERO_JOB,
+      locationLabel: t("homeUi.heroDefaultLocation"),
+      salaryPrimary: t("homeUi.heroDefaultSalary"),
+      salarySubtext: t("homeUi.heroDefaultSalarySub"),
+    }),
+    [t],
+  );
+
+  const slides = jobs && jobs.length > 0 ? jobs : [defaultJob];
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
   const [savedIds, setSavedIds] = React.useState<Record<string, boolean>>({});
 
   const safeIndex = activeIndex % slides.length;
-  const current: HeroDeckJob = slides[safeIndex] ?? DEFAULT_HERO_JOB;
+  const current: HeroDeckJob = slides[safeIndex] ?? defaultJob;
   const isCurrentSaved = Boolean(savedIds[current.id]);
 
   React.useEffect(() => {
@@ -162,7 +173,7 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
           setIsPaused(false);
         }
       }}
-      aria-label="Thẻ việc làm nổi bật và chỉ số minh bạch VN.ITJobs"
+      aria-label={t("homeUi.heroStageAria")}
       className="vn-hero-deck relative mx-auto w-full max-w-[520px] pb-6 pt-5 sm:px-4 sm:pb-10 sm:pt-10"
     >
       {/* Subtle hand-drawn curved dashed arrow pointing toward focal card */}
@@ -198,7 +209,7 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
           <span className="flex flex-col gap-0.5 leading-snug">
             <span className="text-[13px] font-bold tabular-nums">94% · ~18h</span>
             <span className="text-xs font-medium text-[var(--accent-coral-text)]/85">
-              SLA phản hồi thật
+              {t("homeUi.heroSlaLabel")}
             </span>
           </span>
         </Link>
@@ -238,7 +249,7 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
                     ) : null}
                     {current.isPortfolioDemo ? (
                       <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                        Demo
+                        {getPortfolioDemoBadgeLabel(locale)}
                       </span>
                     ) : null}
                   </div>
@@ -252,7 +263,9 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
               <button
                 type="button"
                 onClick={toggleSaveCurrent}
-                aria-label={isCurrentSaved ? "Bỏ lưu tin minh họa" : "Lưu thử tin minh họa"}
+                aria-label={
+                  isCurrentSaved ? t("homeUi.heroUnsaveDemoAria") : t("homeUi.heroSaveDemoAria")
+                }
                 className={cn(
                   "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors duration-150",
                   isCurrentSaved
@@ -263,12 +276,12 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
                 {isCurrentSaved ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={2.25} aria-hidden="true" />
-                    <span>Đã lưu!</span>
+                    <span>{t("homeUi.heroSavedLabel")}</span>
                   </>
                 ) : (
                   <>
                     <Bookmark className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Lưu thử</span>
+                    <span>{t("homeUi.heroSaveLabel")}</span>
                   </>
                 )}
               </button>
@@ -292,7 +305,7 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
                 href={current.href}
                 className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
               >
-                <span>Xem ngay</span>
+                <span>{t("homeUi.heroViewNow")}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               </Link>
             </div>
@@ -317,10 +330,10 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-default)]/80 pt-3 text-xs text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
               <Clock className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-              Ứng tuyển 1 chạm · Đổi CV tại chỗ
+              {t("homeUi.heroOneClickFooter")}
             </span>
             {slides.length > 1 ? (
-              <div className="flex items-center" role="group" aria-label="Chuyển việc làm nổi bật">
+              <div className="flex items-center" role="group" aria-label={t("homeUi.heroCarouselAria")}>
                 {slides.map((slide, idx) => {
                   const isActive = idx === safeIndex;
                   return (
@@ -328,7 +341,11 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
                       key={slide.id}
                       type="button"
                       onClick={() => setActiveIndex(idx)}
-                      aria-label={`Xem việc làm ${idx + 1}: ${slide.title} tại ${slide.companyName}`}
+                      aria-label={t("homeUi.heroSlideAria", {
+                        index: idx + 1,
+                        title: slide.title,
+                        company: slide.companyName,
+                      })}
                       aria-current={isActive ? "true" : undefined}
                       className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full"
                     >
@@ -346,7 +363,7 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
               </div>
             ) : (
               <span className="text-xs font-semibold tabular-nums text-[var(--accent-sky-text)]">
-                100% Minh bạch
+                {t("homeUi.heroTransparentBadge")}
               </span>
             )}
           </div>
@@ -362,11 +379,11 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold tabular-nums text-[var(--accent-sky-text)]">
-                  88% Fit AI
+                  {t("homeUi.heroFitStickerTitle")}
                 </span>
               </div>
               <p className="text-xs font-medium leading-snug text-[var(--text-muted)]">
-                Gợi ý 3 điểm nâng CV trước khi nộp
+                {t("homeUi.heroFitStickerSub")}
               </p>
             </div>
           </div>
@@ -376,7 +393,7 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
         <div className="vn-parallax-near relative z-20 sm:absolute sm:-bottom-1 sm:right-2">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-[#ecfdf5]/95 px-3 py-1.5 text-xs font-semibold text-[#065f46] shadow-[0_10px_24px_-14px_rgba(5,150,105,0.35)] transition-transform duration-300 hover:rotate-0 sm:rotate-[2.5deg]">
             <span className="h-2 w-2 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
-            <span>Không ghost CV · Có Timeline</span>
+            <span>{t("homeUi.heroZeroGhostSticker")}</span>
           </div>
         </div>
       </div>

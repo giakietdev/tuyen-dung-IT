@@ -34,8 +34,9 @@ import {
 } from "@/components/ui/sheet";
 import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
 import { authClient } from "@/lib/auth-client";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
 
 export interface PublicShellUser {
   name: string;
@@ -114,12 +115,13 @@ function useIsScrolled(): boolean {
 /** Isolated so `useRouter` is only required when a signed-in user is rendered. */
 function SignOutMenuItem() {
   const router = useRouter();
+  const t = useT();
 
   async function handleSignOut() {
     try {
       await authClient.signOut();
     } catch {
-      toast.error("Không thể đăng xuất lúc này. Vui lòng thử lại.");
+      toast.error(t("common.signOutError"));
       return;
     }
     router.push("/");
@@ -146,12 +148,13 @@ function SignOutActionButton({
   className?: string;
 }) {
   const router = useRouter();
+  const t = useT();
 
   async function handleSignOut() {
     try {
       await authClient.signOut();
     } catch {
-      toast.error("Không thể đăng xuất lúc này. Vui lòng thử lại.");
+      toast.error(t("common.signOutError"));
       return;
     }
     onAfterSignOut?.();
@@ -181,6 +184,7 @@ export function PublicShell({
   fullBleed = false,
 }: PublicShellProps) {
   const pathname = usePathname();
+  const t = useT();
   const [copilotOpen, setCopilotOpen] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const isScrolled = useIsScrolled();
@@ -235,7 +239,7 @@ export function PublicShell({
               <BrandWordmark className="text-[20px] sm:text-[21px]" />
             </Link>
 
-            <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 lg:flex">
+            <nav aria-label={t("common.mainNav")} className="hidden items-center gap-0.5 lg:flex">
               {PUBLIC_NAV_ITEMS.map(({ href, labelKey, matchPrefixes }) => {
                 const isActive = isPublicNavActive(pathname, matchPrefixes);
                 return (
@@ -253,6 +257,11 @@ export function PublicShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <LanguageSwitcher
+              tone={isDark ? "dark" : "light"}
+              size="sm"
+              className="hidden sm:inline-flex"
+            />
             <button
               type="button"
               onClick={() => setCopilotOpen(true)}
@@ -330,7 +339,7 @@ export function PublicShell({
 
             <button
               type="button"
-              aria-label="Mở menu điều hướng"
+              aria-label={t("publicUi.openNavMenu")}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
               className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 lg:hidden")}
@@ -348,10 +357,10 @@ export function PublicShell({
               <BrandMark variant="light" size={28} animated={false} />
               <SheetTitle className="font-display">VN.ITJobs</SheetTitle>
             </div>
-            <SheetDescription>Điều hướng nhanh danh mục việc làm & công cụ IT 2026</SheetDescription>
+            <SheetDescription>{t("publicUi.mobileSheetDesc")}</SheetDescription>
           </SheetHeader>
 
-          <nav aria-label="Điều hướng di động" className="flex flex-1 flex-col gap-1.5 p-4">
+          <nav aria-label={t("common.mobileNav")} className="flex flex-1 flex-col gap-1.5 p-4">
             {PUBLIC_NAV_ITEMS.map(({ href, labelKey, matchPrefixes }) => {
               const isActive = isPublicNavActive(pathname, matchPrefixes);
               return (
@@ -379,6 +388,15 @@ export function PublicShell({
             })}
 
             <div className="my-2 border-t border-[var(--border-default)]" />
+
+            <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                {t("common.switchLanguage")}
+              </span>
+              <LanguageSwitcher tone="light" size="default" />
+            </div>
+
+            <div className="my-1 border-t border-[var(--border-default)]" />
 
             {user ? (
               <div className="flex flex-col gap-1">
@@ -462,7 +480,7 @@ export function PublicShell({
             </Badge>
           </div>
 
-          <nav aria-label="Sản phẩm" className="flex flex-col gap-2.5 text-sm">
+          <nav aria-label={t("publicUi.footerProductAria")} className="flex flex-col gap-2.5 text-sm">
             <span className="font-semibold text-[var(--text-primary)]">{t("footer.groupProduct")}</span>
             {PUBLIC_NAV_ITEMS.map(({ href, labelKey }) => (
               <Link
@@ -475,7 +493,7 @@ export function PublicShell({
             ))}
           </nav>
 
-          <nav aria-label="Liên kết chân trang" className="flex flex-col gap-2.5 text-sm">
+          <nav aria-label={t("publicUi.footerCompanyAria")} className="flex flex-col gap-2.5 text-sm">
             <span className="font-semibold text-[var(--text-primary)]">{t("footer.groupCompany")}</span>
             <Link
               href="/about"

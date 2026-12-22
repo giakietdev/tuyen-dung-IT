@@ -11,8 +11,8 @@ import { listSkillsWithActiveCounts, searchPublicJobs } from "@/features/jobs/qu
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getSkillCategoryTone } from "@/lib/brand-color";
-import { VN_LOCATIONS } from "@/lib/locations";
-import { t } from "@/lib/i18n";
+import { VN_LOCATIONS, getLocationDisplayName } from "@/lib/locations";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -26,11 +26,14 @@ function parsePage(raw: Record<string, string | string[] | undefined>): number {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const result = await searchPublicJobs({
-    workingForm: ["remote"],
-    page: 1,
-    pageSize: 1,
-  });
+  const [{ t }, result] = await Promise.all([
+    getServerI18n(),
+    searchPublicJobs({
+      workingForm: ["remote"],
+      page: 1,
+      pageSize: 1,
+    }),
+  ]);
 
   return {
     title: t("seo.remotePageTitle"),
@@ -50,7 +53,7 @@ export default async function RemoteJobsSeoPage({
 }: {
   searchParams: RemoteSearchParams;
 }) {
-  const raw = await searchParams;
+  const [{ locale, t }, raw] = await Promise.all([getServerI18n(), searchParams]);
   const page = parsePage(raw);
 
   const [result, allSkills, sessionResult] = await Promise.all([
@@ -90,10 +93,10 @@ export default async function RemoteJobsSeoPage({
         <header className="mb-6">
           <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-sky-text)]">
             <Globe className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
-            <span>Làm việc từ xa (Remote)</span>
+            <span>{t("publicUi.remoteBadge")}</span>
           </div>
           <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[36px]">
-            Việc làm IT Remote tại Việt Nam
+            {t("publicUi.remoteHeading")}
           </h1>
           <p className="mt-2 max-w-[68ch] text-[15px] text-[var(--text-secondary)]">
             {t("seo.remotePageDescription", { count: result.total })}
@@ -115,7 +118,7 @@ export default async function RemoteJobsSeoPage({
             href="/search?workingForm=remote"
             className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
           >
-            Lọc nâng cao theo lương &amp; kỹ năng
+            {t("publicUi.advancedFilterSalarySkill")}
           </Link>
         </div>
 
@@ -140,7 +143,7 @@ export default async function RemoteJobsSeoPage({
                 {t("jobs.emptyTitle")}
               </p>
               <Link href="/search" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Xem tất cả việc làm IT
+                {t("publicUi.viewAllItJobs")}
               </Link>
             </CardContent>
           </Card>
@@ -148,7 +151,7 @@ export default async function RemoteJobsSeoPage({
 
         {result.totalPages > 1 ? (
           <nav
-            aria-label="Phân trang"
+            aria-label={t("publicUi.paginationSimpleAria")}
             className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
           >
             {result.page > 1 ? (
@@ -157,20 +160,20 @@ export default async function RemoteJobsSeoPage({
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Trang trước</span>
+                <span>{t("common.previousPage")}</span>
               </Link>
             ) : (
               <span />
             )}
             <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              Trang {result.page} / {result.totalPages}
+              {t("common.pageOf", { page: result.page, total: result.totalPages })}
             </span>
             {result.page < result.totalPages ? (
               <Link
                 href={`/viec-lam-it/remote?page=${result.page + 1}`}
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
-                <span>Trang sau</span>
+                <span>{t("common.nextPage")}</span>
                 <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             ) : (
@@ -182,7 +185,7 @@ export default async function RemoteJobsSeoPage({
         {/* Internal SEO Cross-links */}
         <section className="mt-12 border-t border-[var(--border-default)] pt-8">
           <h2 className="mb-3 font-display text-lg font-semibold text-[var(--text-primary)]">
-            Khám phá theo thành phố &amp; kỹ năng
+            {t("publicUi.exploreCitySkillTitle")}
           </h2>
           <div className="flex flex-wrap gap-2">
             {majorCities.map((loc) => (
@@ -191,7 +194,7 @@ export default async function RemoteJobsSeoPage({
                 href={`/viec-lam-it/tai-${loc.slug}`}
                 className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition-colors duration-150 hover:border-[var(--accent-coral)] hover:text-[var(--accent-coral-text)]"
               >
-                Việc làm IT tại {loc.name}
+                {t("publicUi.itJobsInCity", { city: getLocationDisplayName(loc, locale) })}
               </Link>
             ))}
             {topSkills.map((skill) => {
@@ -206,7 +209,7 @@ export default async function RemoteJobsSeoPage({
                   )}
                 >
                   <span className={cn("h-1.5 w-1.5 rounded-full", tone.dotLight)} aria-hidden="true" />
-                  Việc làm {skill.name}
+                  {t("publicUi.skillJobsShort", { skill: skill.name })}
                 </Link>
               );
             })}

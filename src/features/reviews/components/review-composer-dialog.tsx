@@ -10,6 +10,7 @@ import {
   Star,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,7 +41,6 @@ import {
   REVIEW_TITLE_MAX_CHARS,
   REVIEW_TITLE_MIN_CHARS,
 } from "@/lib/constants";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ReviewComposerDialogProps {
@@ -71,6 +71,7 @@ function StarRatingInput({
   onChange,
   size = "sm",
 }: StarRatingInputProps) {
+  const t = useT();
   return (
     <div className="flex items-center justify-between gap-3">
       <span id={id} className="text-sm font-medium text-[var(--text-primary)]">
@@ -87,7 +88,7 @@ function StarRatingInput({
             <button
               key={star}
               type="button"
-              aria-label={`${label}: ${star} sao`}
+              aria-label={t("publicUi.reviewStarOptionAria", { label, star })}
               aria-pressed={star === value}
               onClick={() => onChange(star)}
               className={cn(
@@ -126,6 +127,7 @@ function ReviewComposerForm({
   onSuccess,
 }: Omit<ReviewComposerDialogProps, "open">) {
   const router = useRouter();
+  const t = useT();
   const isEditing = Boolean(editingReview);
   const effectiveTier = editingReview?.proofTier ?? proofTier;
   const effectiveTrack: ReviewTrack =
@@ -203,32 +205,35 @@ function ReviewComposerForm({
     if (!touched.titlePlain && !submittedOnce) return undefined;
     const trimmed = titlePlain.trim();
     if (trimmed.length < REVIEW_TITLE_MIN_CHARS || trimmed.length > REVIEW_TITLE_MAX_CHARS) {
-      return `Tiêu đề cần từ ${REVIEW_TITLE_MIN_CHARS} đến ${REVIEW_TITLE_MAX_CHARS} ký tự.`;
+      return t("publicUi.reviewTitleLengthError", {
+        min: REVIEW_TITLE_MIN_CHARS,
+        max: REVIEW_TITLE_MAX_CHARS,
+      });
     }
     return undefined;
-  }, [titlePlain, touched.titlePlain, submittedOnce]);
+  }, [titlePlain, touched.titlePlain, submittedOnce, t]);
 
   const clientProsError = React.useMemo(() => {
     if (!touched.prosPlain && !submittedOnce) return undefined;
     if (prosStats.charCount < REVIEW_CONTENT_MIN_CHARS) {
-      return `Ưu điểm cần tối thiểu ${REVIEW_CONTENT_MIN_CHARS} ký tự.`;
+      return t("publicUi.reviewProsMinCharsError", { min: REVIEW_CONTENT_MIN_CHARS });
     }
     if (prosStats.wordCount < REVIEW_MIN_WORDS) {
-      return `Ưu điểm cần tối thiểu ${REVIEW_MIN_WORDS} từ có nghĩa.`;
+      return t("publicUi.reviewProsMinWordsError", { min: REVIEW_MIN_WORDS });
     }
     return undefined;
-  }, [prosStats, touched.prosPlain, submittedOnce]);
+  }, [prosStats, touched.prosPlain, submittedOnce, t]);
 
   const clientConsError = React.useMemo(() => {
     if (!touched.consPlain && !submittedOnce) return undefined;
     if (consStats.charCount < REVIEW_CONTENT_MIN_CHARS) {
-      return `Điểm cần cải thiện cần tối thiểu ${REVIEW_CONTENT_MIN_CHARS} ký tự.`;
+      return t("publicUi.reviewConsMinCharsError", { min: REVIEW_CONTENT_MIN_CHARS });
     }
     if (consStats.wordCount < REVIEW_MIN_WORDS) {
-      return `Điểm cần cải thiện cần tối thiểu ${REVIEW_MIN_WORDS} từ có nghĩa.`;
+      return t("publicUi.reviewConsMinWordsError", { min: REVIEW_MIN_WORDS });
     }
     return undefined;
-  }, [consStats, touched.consPlain, submittedOnce]);
+  }, [consStats, touched.consPlain, submittedOnce, t]);
 
   const activeTitleError = fieldErrors.titlePlain ?? clientTitleError;
   const activeProsError = fieldErrors.prosPlain ?? clientProsError;
@@ -249,24 +254,33 @@ function ReviewComposerForm({
       trimmedTitle.length < REVIEW_TITLE_MIN_CHARS ||
       trimmedTitle.length > REVIEW_TITLE_MAX_CHARS
     ) {
-      localErrors.titlePlain = `Tiêu đề cần từ ${REVIEW_TITLE_MIN_CHARS} đến ${REVIEW_TITLE_MAX_CHARS} ký tự.`;
+      localErrors.titlePlain = t("publicUi.reviewTitleLengthError", {
+        min: REVIEW_TITLE_MIN_CHARS,
+        max: REVIEW_TITLE_MAX_CHARS,
+      });
     }
     if (
       prosStats.charCount < REVIEW_CONTENT_MIN_CHARS ||
       prosStats.wordCount < REVIEW_MIN_WORDS
     ) {
-      localErrors.prosPlain = `Ưu điểm cần tối thiểu ${REVIEW_CONTENT_MIN_CHARS} ký tự và ${REVIEW_MIN_WORDS} từ có nghĩa.`;
+      localErrors.prosPlain = t("publicUi.reviewProsBothError", {
+        minChars: REVIEW_CONTENT_MIN_CHARS,
+        minWords: REVIEW_MIN_WORDS,
+      });
     }
     if (
       consStats.charCount < REVIEW_CONTENT_MIN_CHARS ||
       consStats.wordCount < REVIEW_MIN_WORDS
     ) {
-      localErrors.consPlain = `Điểm cần cải thiện cần tối thiểu ${REVIEW_CONTENT_MIN_CHARS} ký tự và ${REVIEW_MIN_WORDS} từ có nghĩa.`;
+      localErrors.consPlain = t("publicUi.reviewConsBothError", {
+        minChars: REVIEW_CONTENT_MIN_CHARS,
+        minWords: REVIEW_MIN_WORDS,
+      });
     }
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setFormError("Vui lòng hoàn thiện các trường còn thiếu trước khi gửi.");
+      setFormError(t("publicUi.reviewFormIncompleteError"));
       return;
     }
 
@@ -304,8 +318,8 @@ function ReviewComposerForm({
 
         toast.success(
           res.status === "pending_moderation"
-            ? "Đã lưu chỉnh sửa. Bài viết đang được kiểm duyệt trước khi xuất bản."
-            : "Đã cập nhật bài đánh giá thành công."
+            ? t("publicUi.reviewUpdateModerationToast")
+            : t("publicUi.reviewUpdateSuccessToast")
         );
         onOpenChange(false);
         onSuccess?.();
@@ -332,10 +346,10 @@ function ReviewComposerForm({
 
       toast.success(
         res.status === "pending_moderation"
-          ? "Đã tiếp nhận đánh giá. Bài viết đang chờ kiểm duyệt an toàn trước khi đưa vào lô xuất bản ẩn danh."
+          ? t("publicUi.reviewSubmitModerationToast")
           : res.receiptBurned
-            ? "Đã gửi đánh giá và cắt liên kết Blind Vault thành công! Bài viết sẽ xuất bản ẩn danh sau 2–5 ngày."
-            : "Đã gửi đánh giá thành công! Bạn có 24 giờ chỉnh sửa/rút bài trước khi bài xuất bản ẩn danh sau 2–5 ngày."
+            ? t("publicUi.reviewSubmitBurnedToast")
+            : t("publicUi.reviewSubmitSuccessToast")
       );
       onOpenChange(false);
       onSuccess?.();
@@ -537,7 +551,11 @@ function ReviewComposerForm({
                     : "text-[var(--text-muted)]"
                 )}
               >
-                {prosStats.charCount}/{REVIEW_CONTENT_MAX_CHARS} ký tự · {prosStats.wordCount} từ
+                {t("publicUi.reviewCharWordCount", {
+                  chars: prosStats.charCount,
+                  max: REVIEW_CONTENT_MAX_CHARS,
+                  words: prosStats.wordCount,
+                })}
               </span>
             </div>
             <p id="review-pros-hint" className="text-xs text-[var(--text-muted)]">
@@ -588,7 +606,11 @@ function ReviewComposerForm({
                     : "text-[var(--text-muted)]"
                 )}
               >
-                {consStats.charCount}/{REVIEW_CONTENT_MAX_CHARS} ký tự · {consStats.wordCount} từ
+                {t("publicUi.reviewCharWordCount", {
+                  chars: consStats.charCount,
+                  max: REVIEW_CONTENT_MAX_CHARS,
+                  words: consStats.wordCount,
+                })}
               </span>
             </div>
             <p id="review-cons-hint" className="text-xs text-[var(--text-muted)]">

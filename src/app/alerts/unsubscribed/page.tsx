@@ -4,15 +4,18 @@ import { CheckCircle2, AlertTriangle, Search, Bell } from "lucide-react";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("engagement.unsubscribedTitle"),
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("engagement.unsubscribedTitle"),
+    robots: { index: false, follow: false },
+  };
+}
 
 type UnsubscribedSearchParams = Promise<{ status?: string }>;
 
@@ -21,7 +24,7 @@ export default async function AlertsUnsubscribedPage({
 }: {
   searchParams: UnsubscribedSearchParams;
 }) {
-  const { status } = await searchParams;
+  const [{ t }, { status }] = await Promise.all([getServerI18n(), searchParams]);
   const isSuccess = status === "ok";
 
   return (
@@ -47,10 +50,10 @@ export default async function AlertsUnsubscribedPage({
                   <AlertTriangle className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
                 </div>
                 <h1 className="text-xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
-                  Liên kết hủy đăng ký không hợp lệ hoặc đã sử dụng
+                  {t("staticUi.unsubInvalidTitle")}
                 </h1>
                 <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                  Bạn có thể đăng nhập để quản lý toàn bộ Job Alerts trong mục Tài khoản ứng viên.
+                  {t("staticUi.unsubInvalidDesc")}
                 </p>
               </>
             )}
@@ -61,14 +64,14 @@ export default async function AlertsUnsubscribedPage({
                 className={cn(buttonVariants({ variant: "default", size: "default" }), "min-h-[40px]")}
               >
                 <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Tìm việc làm IT</span>
+                <span>{t("staticUi.unsubFindJobs")}</span>
               </Link>
               <Link
                 href="/candidate/alerts"
                 className={cn(buttonVariants({ variant: "outline", size: "default" }), "min-h-[40px]")}
               >
                 <Bell className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Quản lý Job Alerts</span>
+                <span>{t("staticUi.unsubManageAlerts")}</span>
               </Link>
             </div>
           </CardContent>

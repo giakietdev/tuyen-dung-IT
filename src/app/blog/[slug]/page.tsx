@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BLOG_ARTICLES, getBlogArticleBySlug } from "@/features/blog/articles";
 import { APP_URL_DEFAULT } from "@/lib/constants";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +19,12 @@ export async function generateMetadata({
 }: {
   params: BlogArticleParams;
 }): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ locale, t }, { slug }] = await Promise.all([getServerI18n(), params]);
   const article = getBlogArticleBySlug(slug);
 
   if (!article) {
     return {
-      title: "Không tìm thấy bài viết",
+      title: t("staticUi.blogNotFoundTitle"),
       robots: { index: false, follow: false },
     };
   }
@@ -40,7 +41,7 @@ export async function generateMetadata({
       url: `${APP_URL_DEFAULT}/blog/${article.slug}`,
       siteName: "VN.ITJobs",
       type: "article",
-      locale: "vi_VN",
+      locale: locale === "en" ? "en_US" : "vi_VN",
     },
   };
 }
@@ -50,7 +51,7 @@ export default async function BlogArticleDetailPage({
 }: {
   params: BlogArticleParams;
 }) {
-  const { slug } = await params;
+  const [{ t }, { slug }] = await Promise.all([getServerI18n(), params]);
   const article = getBlogArticleBySlug(slug);
 
   if (!article) {
@@ -67,11 +68,11 @@ export default async function BlogArticleDetailPage({
           className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]"
         >
           <Link href="/" className="hover:text-[var(--accent-primary)]">
-            Trang chủ
+            {t("common.home")}
           </Link>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           <Link href="/blog" className="hover:text-[var(--accent-primary)]">
-            Cẩm nang IT
+            {t("staticUi.blogBreadcrumbBlog")}
           </Link>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span className="truncate font-medium text-[var(--text-primary)]">{article.category}</span>
@@ -83,10 +84,12 @@ export default async function BlogArticleDetailPage({
               <Badge variant={article.badgeVariant}>{article.category}</Badge>
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>{article.readingMinutes} phút đọc</span>
+                <span>{t("staticUi.blogReadingTime", { minutes: article.readingMinutes })}</span>
               </span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums">Cập nhật {article.updatedAt}</span>
+              <span className="tabular-nums">
+                {t("staticUi.blogUpdatedAt", { date: article.updatedAt })}
+              </span>
             </div>
 
             <h1 className="font-display text-[28px] font-bold leading-[1.18] tracking-[-0.015em] text-[var(--text-primary)] sm:text-[36px]">
@@ -105,7 +108,9 @@ export default async function BlogArticleDetailPage({
               aria-hidden="true"
             />
             <div>
-              <p className="font-semibold text-[var(--accent-sky-text)]">Điểm cốt lõi cần nhớ</p>
+              <p className="font-semibold text-[var(--accent-sky-text)]">
+                {t("staticUi.blogKeyTakeaway")}
+              </p>
               <p className="mt-1 text-[var(--text-secondary)]">{article.keyTakeaway}</p>
             </div>
           </div>
@@ -140,7 +145,7 @@ export default async function BlogArticleDetailPage({
                 className={buttonVariants({ variant: "ghost", size: "default" })}
               >
                 <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Tất cả cẩm nang IT</span>
+                <span>{t("staticUi.blogAllGuides")}</span>
               </Link>
               <Link
                 href={article.ctaHref}
@@ -155,7 +160,7 @@ export default async function BlogArticleDetailPage({
 
         <section className="space-y-4 border-t border-[var(--border-default)] pt-8">
           <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-            Bài viết liên quan
+            {t("staticUi.blogRelatedArticles")}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {relatedArticles.map((related) => (

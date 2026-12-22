@@ -8,6 +8,7 @@ import {
   Loader2,
   TrendingUp,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,16 +22,9 @@ import { Label } from "@/components/ui/label";
 import { JOB_LEVELS, type JobLevel } from "@/db/schema/jobs";
 import type { SalaryBenchmarkResult } from "@/features/salary/benchmark";
 import { SalaryCalculatorClient } from "@/features/salary/components/salary-calculator-client";
-import { t, type MessageKey } from "@/lib/i18n";
-import { VN_LOCATIONS } from "@/lib/locations";
+import type { MessageKey } from "@/lib/i18n";
+import { VN_LOCATIONS, getLocationDisplayName } from "@/lib/locations";
 import { cn } from "@/lib/utils";
-
-const VI_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
-
-function formatMillions(vnd: number | null): string {
-  if (vnd === null) return "—";
-  return `${VI_DECIMAL.format(vnd / 1_000_000)} triệu`;
-}
 
 const SELECT_CLASS =
   "flex h-10 w-full items-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-0 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
@@ -46,6 +40,20 @@ export function SalaryBenchmarkSection({
   withCalculator = false,
   onApplyMedianGross,
 }: SalaryBenchmarkSectionProps) {
+  const { locale, intlLocale, t } = useI18n();
+  const decimalFormatter = React.useMemo(
+    () => new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 }),
+    [intlLocale]
+  );
+  const formatMillions = React.useCallback(
+    (vnd: number | null): string => {
+      if (vnd === null) return "—";
+      return t("publicUi.millionsVnd", {
+        amount: decimalFormatter.format(vnd / 1_000_000),
+      });
+    },
+    [decimalFormatter, t]
+  );
   const [benchmark, setBenchmark] = React.useState<SalaryBenchmarkResult>(initialBenchmark);
   const [level, setLevel] = React.useState<string>(initialBenchmark.filters.level ?? "");
   const [skill, setSkill] = React.useState<string>(initialBenchmark.filters.skillSlug ?? "");
@@ -198,7 +206,7 @@ export function SalaryBenchmarkSection({
                   <option value="">{t("salaryBenchmark.allCities")}</option>
                   {VN_LOCATIONS.map((loc) => (
                     <option key={loc.slug} value={loc.slug}>
-                      {loc.name}
+                      {getLocationDisplayName(loc, locale)}
                     </option>
                   ))}
                 </select>
@@ -281,7 +289,7 @@ export function SalaryBenchmarkSection({
                 </div>
                 <p className="text-xs tabular-nums text-[var(--text-muted)]">
                   {t("salaryBenchmark.sampleCount", { count: benchmark.stats.sampleCount })} ·{" "}
-                  {t("salaryBenchmark.grossLabel")} / tháng
+                  {t("publicUi.perMonth", { type: t("salaryBenchmark.grossLabel") })}
                 </p>
               </div>
             ) : null}
@@ -350,7 +358,7 @@ export function SalaryBenchmarkSection({
                               {item.name}
                             </p>
                             <p className="text-[11px] tabular-nums text-[var(--text-muted)]">
-                              {item.sampleCount} tin
+                              {t("publicUi.benchmarkJobsCount", { count: item.sampleCount })}
                             </p>
                           </div>
                           <Badge variant="outline" className="shrink-0 tabular-nums text-[var(--accent-primary)]">
