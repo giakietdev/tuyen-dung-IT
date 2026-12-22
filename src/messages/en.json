@@ -132,7 +132,7 @@
     "resume": "Resume"
   },
   "home": {
-    "heroTitle": "IT jobs with open salaries and real responses.",
+    "heroTitle": "IT jobs with open salaries, real responses.",
     "heroSubtitle": "Domain-verified employers, clear 2026 Gross/Net pay, and real CV response metrics.",
     "stageLabel": "Interactive preview",
     "stageTitle": "See how VN.ITJobs works",
@@ -1605,7 +1605,7 @@
     "chipHcm": "HCMC",
     "chipHanoi": "Hanoi",
     "heroPhrase1": "real responses.",
-    "heroPhrase2": "clear salaries.",
+    "heroPhrase2": "verified employers.",
     "heroPhrase3": "zero CV ghosting.",
     "salarySubtextWithType": "{type} / month · 2026 Vietnam Tax Law",
     "salarySubtextNegotiable": "Discussed directly during interview",
@@ -1654,7 +1654,7 @@
     "heroUnsaveDemoAria": "Unsave sample job",
     "heroSaveDemoAria": "Try saving sample job",
     "heroSavedLabel": "Saved!",
-    "heroSaveLabel": "Try save",
+    "heroSaveLabel": "Save sample",
     "heroViewNow": "View now",
     "heroOneClickFooter": "1-click apply · Swap CV inline",
     "heroCarouselAria": "Switch featured job",
