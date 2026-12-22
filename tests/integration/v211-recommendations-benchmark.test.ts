@@ -17,9 +17,7 @@ import {
 import { getPersonalizedJobsForCandidate } from "@/features/jobs/recommendations";
 import { getSalaryBenchmark } from "@/features/salary/benchmark";
 
-const hasDatabase = Boolean(process.env.DATABASE_URL);
-
-describe.skipIf(!hasDatabase)("v2.11 Recommendations & Salary Benchmark (Integration)", () => {
+describe("v2.11 Recommendations & Salary Benchmark (Integration)", () => {
   const createdUserIds: string[] = [];
   const createdOrgIds: string[] = [];
   const createdSkillIds: string[] = [];
