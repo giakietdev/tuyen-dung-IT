@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
+import { saveBuiltCvToVault } from "@/features/candidate/cvs/builder-service";
+import type { CvBuilderSaveInput } from "@/features/candidate/cvs/builder-types";
 import {
   CandidateCvServiceError,
   deleteCv,
@@ -11,6 +13,7 @@ import {
   type DeleteCvResult,
 } from "@/features/candidate/cvs/service";
 import { logger } from "@/lib/logger";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export type CandidateCvActionError = {
   ok: false;
@@ -89,5 +92,29 @@ export async function deleteCvAction(cvId: string): Promise<DeleteCvActionResult
     return { ok: true, result };
   } catch (error) {
     return handleCvActionError(error, "deleteCvAction");
+  }
+}
+
+export async function saveBuiltCvToVaultAction(
+  input: CvBuilderSaveInput
+): Promise<MutateCvActionResult> {
+  try {
+    const session = await requireSession();
+    const rate = await checkRateLimit("cv_upload", session.user.id);
+    if (!rate.allowed) {
+      return {
+        ok: false,
+        error: "Bạn tạo hoặc tải lên CV quá nhanh. Vui lòng thử lại sau ít phút.",
+        code: "RATE_LIMIT_EXCEEDED",
+        statusCode: 429,
+      };
+    }
+
+    const cv = await saveBuiltCvToVault(session.user.id, input);
+    revalidateCvVaultPaths();
+    revalidatePath("/candidate/cvs/builder");
+    return { ok: true, cv };
+  } catch (error) {
+    return handleCvActionError(error, "saveBuiltCvToVaultAction");
   }
 }
