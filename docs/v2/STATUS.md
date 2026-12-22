@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.12 IT CV Builder Studio, Live A4 Preview & Per-JD Tailor — DONE & LIVE**) · **Production Live:** `main` (`8c984be`, **v2.12 LIVE**, deploy `dpl_2mwbAiiDyDJFtvZygEHPKHskwYeK`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.12 LIVE 100% trên `https://vnitjobs.me` (`main @ 8c984be` · `0` DB migrations · `0` npm deps mới · `0` LLM tokens · `81/81` files · `622/622` tests PASS · `build` PASS · Local Browser QA `8/8` PASS · Live Smoke `8/8` PASS · Vercel Runtime Logs `0` lỗi)**
+- **Nhánh đang phát triển:** `v2` (**v2.13 Full Bilingual EN/VI — Wave 3 & Hoàn tất 100% Nhóm A — DONE & LIVE**) · **Production Live:** `main` (`0a6a7c5`, **v2.13 LIVE**, deploy `dpl_6Jf1L27rFSi7aKiW77QJgDZntjj1`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.13 LIVE 100% trên `https://vnitjobs.me` (`main @ 0a6a7c5` · `0` DB migrations · `0` npm deps mới · `2,585/2,585` khóa VI/EN khớp 100% · `83/83` files · `639/639` tests PASS · `build` PASS · Local Browser QA `5/5` cụm PASS · Live Smoke `8/8` PASS · Vercel Runtime Logs `0` lỗi) — hoàn tất 3/3 Wave Nhóm A (`v2.11 + v2.12 + v2.13`)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -495,3 +495,26 @@ Triển khai qua `/swarm` 3 giai đoạn không xung đột + 2 vòng polish h�
 - **Production Cutover LIVE (`main @ 8c984be`, `dpl_2mwbAiiDyDJFtvZygEHPKHskwYeK`, `READY` trong ~`75s`, `sin1`, `0` DB migrations, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
   - Live Smoke `https://vnitjobs.me` (**8/8 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/salary` `200`, `/candidate/cvs/builder` `307` → `/auth/sign-in?next=%2Fcandidate%2Fcvs%2Fbuilder` + `X-Robots-Tag: noindex, nofollow`, `POST /api/candidate/cvs/export-pdf` unauth `401` (`private, no-store`) & cross-origin `403` (`INVALID_ORIGIN`), `POST /api/ai/copilot` greeting `200` (`blocked: false`).
   - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_2mwbAiiDyDJFtvZygEHPKHskwYeK`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.13 Full Bilingual EN/VI (`v2` → `main` — Wave 3 & Chốt 100% Nhóm A, Option `A · A` · `0` DB Migrations · `0` npm Deps) — `DONE (LIVE)`
+
+Triển khai qua `/swarm` 3 giai đoạn không xung đột + verifier độc lập + polish hậu Local Browser QA (`ac6e2c4..73ce206`, **8 atomic commits** trên nhánh `v2`, `0` DB migrations, `0` thư viện npm mới, không nhân bản route `/en/*`):
+
+- **Wave 1 Core Infrastructure (`ac6e2c4`, `943fc72`):** `src/lib/i18n.ts` (`Locale = "vi" | "en"`, `DEFAULT_LOCALE = "vi"`, `LOCALE_COOKIE_NAME = "vnitjobs_locale"`, kiểm tra parity 2 chiều lúc compile TypeScript), `src/lib/i18n-server.ts` (`React.cache` bọc `cookies()` chống race RSC), thin 1-param `setLocaleAction(input)` (`PM-013`, `HttpOnly`, `SameSite=Lax`, `Max-Age=31536000`, `Secure` prod, `safeParse` fallback `"vi"`), `<LocaleProvider>`/`useI18n()`/`useLocale()`/`useT()`, `<LanguageSwitcher />` (`VI | EN`, `data-testid="language-switcher"`), nâng cấp `RootLayout` & `generateMetadata()` (chỉ giữ `metadataBase` theo `PM-001`), locale-aware `locations.ts`/`calculator-2026.ts`/`demo-showcase.ts`, và bản khởi tạo `src/messages/en.json`.
+- **Wave 2 Disjoint Rollout 3 Track (`bb6ba60`, `7392d82`, `aa39eca`, `2c37de9`, `73ce206`):**
+  - **Public, Discovery & Bilingual Copilot (Option A):** Gắn `<LanguageSwitcher />` trên `PublicShell` (Desktop + Mobile Sheet), song ngữ hóa toàn bộ Trang chủ, `/search`, `/jobs/[slug]`, `/companies`, `/salary`, trang tĩnh/lỗi, và `POST /api/ai/copilot` + `copilot.ts` (nhận `locale` tùy chọn, trả lời tiếng Anh chuẩn & giữ nguyên `PM-007` + tương thích ngược `"vi"`).
+  - **Auth, Candidate & IT CV Builder Studio:** Gắn `<LanguageSwitcher />` trên `AuthLayout` & `CandidateShell`, chuyển đổi 100% Auth, Portal Ứng viên, Hồ sơ, GitHub Sync, Multi-CV Vault, IT CV Builder Studio, Đơn ứng tuyển, Talent Pool, Welcome Splash & NotificationBell sang `useI18n()`/`getServerI18n()`.
+  - **Workspace ATS & Admin Console:** Gắn `<LanguageSwitcher />` trên `WorkspaceShell` & `AdminLayout`, chuyển đổi toàn bộ 3-Pane ATS, Availability, Talent, Settings, 7 trang Admin, khử sạch hằng số `t()` ở module-scope và hoàn thiện fallback label `workspace/[orgSlug]/layout.tsx` (`2c37de9`).
+- **Wave 3 Parity Guardrails & Runtime Tests (`a2bf140`):** `tests/unit/v213-i18n-parity.test.ts` (**5/5**: parity 2 chiều **`2,585/2,585`** leaf keys, parity `{placeholder}`, `0` dấu tiếng Việt lọt `en.json`, cấm import tĩnh `t` từ `@/lib/i18n` trong `src/**/*.tsx`, `0` key mồ côi) và `tests/unit/v213-i18n-runtime.test.tsx` (**12/12**).
+
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.13 (`v2 @ 73ce206` → `main @ 0a6a7c5`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**83/83 test files · 639/639 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, **5/5** `v213-i18n-parity.test.ts`, **12/12** `v213-i18n-runtime.test.tsx`)
+- `pnpm build` (`next build`): **PASS** (`0` errors, `12/12` static pages)
+- Local Browser QA (`http://localhost:3000`, `1440×900`, `1024×768`, `390×844`): **5/5 cụm PASS** (mặc định `vi` → bật `en` → F5 bền SSR cookie → `/search`, `/jobs/[slug]`, `/companies`, `/salary`, `/auth/sign-in` 100% EN → AI Copilot EN `200 OK` → Mobile Sheet chuyển lại `vi` + F5 bền, `0` lỗi console/hydration, `0` tràn ngang); bắt & vá ngay lỗi lặp cụm `"real responses."` ở `home.heroTitle` EN (`73ce206`).
+- **Production Cutover LIVE (`main @ 0a6a7c5`, `dpl_6Jf1L27rFSi7aKiW77QJgDZntjj1`, `READY`, `sin1`, `0` DB migrations, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**8/8 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` mặc định `lang="vi"` (`hasSwitcher=true`), `/` với `Cookie: vnitjobs_locale=en` `lang="en"` (`Transparent IT Recruiting in Vietnam`, `hasHeroLead=true`, `noDupPhrase=true`), `/search` & `/salary` & `/companies` EN `200` (`lang="en"`), `POST /api/ai/copilot` (`locale: "en"`) `200` trả lời tiếng Anh chuẩn (`blocked: false`), `/candidate` unauth `307` + `X-Robots-Tag: noindex, nofollow`.
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_6Jf1L27rFSi7aKiW77QJgDZntjj1`): **`0` bản ghi lỗi**.
