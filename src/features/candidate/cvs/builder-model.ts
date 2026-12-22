@@ -262,16 +262,38 @@ function mapProfileWorkExperience(
     const period = sanitizeOptionalSingleLine(item.period ?? periodFromLegacy, 80);
 
     const summaryParts: string[] = [];
+    const seenSummaryLines = new Set<string>();
+    const normalizeSummaryLineKey = (line: string) =>
+      line
+        .replace(/^[•\-*]\s*/, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
     const baseSummary = sanitizeMultiline(item.summary);
     if (baseSummary) {
       summaryParts.push(baseSummary);
+      for (const line of baseSummary.split("\n")) {
+        const key = normalizeSummaryLineKey(line);
+        if (key) {
+          seenSummaryLines.add(key);
+        }
+      }
     }
     if (Array.isArray(item.highlights) && item.highlights.length > 0) {
       for (const highlight of item.highlights) {
         const cleanHighlight = sanitizeSingleLine(highlight);
-        if (cleanHighlight) {
-          summaryParts.push(`• ${cleanHighlight}`);
+        if (!cleanHighlight) {
+          continue;
         }
+        const key = normalizeSummaryLineKey(cleanHighlight);
+        if (key && seenSummaryLines.has(key)) {
+          continue;
+        }
+        if (key) {
+          seenSummaryLines.add(key);
+        }
+        summaryParts.push(`• ${cleanHighlight}`);
       }
     }
 

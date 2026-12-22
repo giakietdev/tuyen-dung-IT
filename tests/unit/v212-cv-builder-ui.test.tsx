@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import {
   buildCvDocumentModel,
   buildSafeExportFilename,
+  createInitialDraftFromProfile,
   evaluateAtsReadability,
   reorderSkillsForJobMatch,
   suggestTailoredCvLabel,
@@ -158,6 +159,51 @@ describe("v2.12 CV Builder model helpers", () => {
     // skill-2 (PostgreSQL) has included: false
     expect(model.visibleCounts.skills).toBe(4);
     expect(model.pdfInput.skills).not.toContain("PostgreSQL (4 năm)");
+  });
+
+  it("createInitialDraftFromProfile deduplicates highlights already present in summary", () => {
+    const draft = createInitialDraftFromProfile({
+      user: { name: "Nguyễn Minh Quân", email: "dev.minh@example.com", phone: "0901234567" },
+      profile: {
+        userId: "u-1",
+        headline: "Senior Fullstack Engineer",
+        level: "senior",
+        yearsOfExperience: 5,
+        bio: "Backend & Frontend engineer.",
+        githubUrl: null,
+        linkedinUrl: null,
+        portfolioUrl: null,
+        openToWork: true,
+        expectedSalaryVndGross: 45_000_000,
+        preferredCitySlug: "ho-chi-minh",
+        preferredWorkingForm: "hybrid",
+        noticePeriod: "1 tháng",
+        skills: [],
+        workExperience: [
+          {
+            company: "TechViet Labs",
+            role: "Senior Engineer",
+            period: "2023 – Hiện tại",
+            summary: "Tối ưu truy vấn PostgreSQL giảm 65% p95 latency",
+            highlights: [
+              "Tối ưu truy vấn PostgreSQL giảm 65% p95 latency",
+              "Xây dựng pipeline CI/CD giảm thời gian deploy còn 3 phút",
+            ],
+          },
+        ],
+        projects: [],
+        education: [],
+        certificates: [],
+        languages: [],
+        profileCompletenessScore: 80,
+        updatedAt: null,
+      },
+    });
+
+    const summary = draft.workExperience[0]?.summary ?? "";
+    const matches = summary.match(/giảm 65% p95 latency/g) ?? [];
+    expect(matches).toHaveLength(1);
+    expect(summary).toContain("• Xây dựng pipeline CI/CD giảm thời gian deploy còn 3 phút");
   });
 
   it("evaluateAtsReadability scores all 5 checks and computes page fit", () => {
