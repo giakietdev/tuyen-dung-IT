@@ -2,10 +2,10 @@
 
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { LOCALE_COOKIE_NAME, type Locale } from "@/lib/i18n";
+import { DEFAULT_LOCALE, LOCALE_COOKIE_NAME, normalizeLocale, type Locale } from "@/lib/i18n";
 
 const setLocaleInputSchema = z.object({
-  locale: z.enum(["vi", "en"]),
+  locale: z.string().optional(),
 });
 
 const LOCALE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
@@ -13,10 +13,11 @@ const LOCALE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 export async function setLocaleAction(input: {
   locale: Locale;
 }): Promise<{ ok: true; locale: Locale }> {
-  const parsed = setLocaleInputSchema.parse(input);
+  const parsed = setLocaleInputSchema.safeParse(input);
+  const locale = parsed.success ? normalizeLocale(parsed.data.locale) : DEFAULT_LOCALE;
   const cookieStore = await cookies();
 
-  cookieStore.set(LOCALE_COOKIE_NAME, parsed.locale, {
+  cookieStore.set(LOCALE_COOKIE_NAME, locale, {
     path: "/",
     maxAge: LOCALE_COOKIE_MAX_AGE_SECONDS,
     sameSite: "lax",
@@ -24,5 +25,5 @@ export async function setLocaleAction(input: {
     secure: process.env.NODE_ENV === "production",
   });
 
-  return { ok: true, locale: parsed.locale };
+  return { ok: true, locale };
 }
