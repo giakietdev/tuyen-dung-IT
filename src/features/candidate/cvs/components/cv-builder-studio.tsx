@@ -479,7 +479,7 @@ export function CvBuilderStudio({ initialData, onSaveToVault }: CvBuilderStudioP
             onClick={handleResetDraft}
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>{t("common.back")}</span>
+            <span>{t("cvBuilder.actions.resetDraft")}</span>
           </Button>
         </div>
       </div>

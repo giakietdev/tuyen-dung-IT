@@ -1578,6 +1578,7 @@
       "saveSuccess": "Đã tạo và lưu CV chuẩn ATS vào Kho CV của bạn.",
       "downloadSuccess": "Đã tải tệp CV PDF xuống thiết bị.",
       "viewVaultAction": "Xem trong Kho CV",
+      "resetDraft": "Đặt lại bản gốc",
       "validationError": "Vui lòng kiểm tra lại các trường thông tin chưa hợp lệ trước khi tiếp tục.",
       "vaultFullError": "Kho CV đã đạt tối đa 5 CV. Vui lòng xóa bớt CV cũ trong Kho CV hoặc chọn Tải PDF trực tiếp.",
       "genericError": "Không thể xử lý yêu cầu tạo CV lúc này. Vui lòng thử lại sau."

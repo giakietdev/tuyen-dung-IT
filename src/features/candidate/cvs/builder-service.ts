@@ -16,7 +16,6 @@ import {
 } from "@/features/candidate/cvs/builder-types";
 import {
   CandidateCvServiceError,
-  listCandidateCvs,
   uploadCandidateCv,
   type CandidateCvItem,
 } from "@/features/candidate/cvs/service";
@@ -221,9 +220,8 @@ export async function getCvBuilderInitialData(
   const now = options?.now ?? new Date();
   const cleanJobSlug = options?.jobSlug?.trim() || null;
 
-  const [profileView, cvs, pickerJobs, requestedJob] = await Promise.all([
+  const [profileView, pickerJobs, requestedJob] = await Promise.all([
     getCandidateProfile(userId),
-    listCandidateCvs(userId),
     listTailorPickerJobs(userId, now),
     cleanJobSlug ? getActiveJobForCvTailor(cleanJobSlug, now) : Promise.resolve(null),
   ]);
@@ -265,7 +263,7 @@ export async function getCvBuilderInitialData(
 
   return {
     initialDraft,
-    cvCount: cvs.length,
+    cvCount: profileView.cvCount,
     vaultLimit: MAX_CV_COUNT_PER_CANDIDATE,
     tailorJobs,
     initialJobSlug: resolvedTargetJob?.slug ?? null,
