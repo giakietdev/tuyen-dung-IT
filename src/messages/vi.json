@@ -12,7 +12,21 @@
     "signIn": "Đăng nhập",
     "signUp": "Đăng ký",
     "signOut": "Đăng xuất",
-    "freeBeta": "Miễn phí 100% — Free Beta"
+    "freeBeta": "Miễn phí 100% — Free Beta",
+    "switchLanguage": "Chuyển ngôn ngữ",
+    "languageVi": "Tiếng Việt",
+    "languageEn": "English",
+    "demoBadge": "Mẫu minh họa",
+    "signOutError": "Không thể đăng xuất lúc này. Vui lòng thử lại.",
+    "home": "Trang chủ",
+    "previousPage": "Trang trước",
+    "nextPage": "Trang sau",
+    "pageOf": "Trang {page} / {total}",
+    "openMenu": "Mở menu",
+    "mainNav": "Điều hướng chính",
+    "mobileNav": "Điều hướng di động",
+    "expandSidebar": "Mở rộng thanh bên",
+    "collapseSidebar": "Thu gọn thanh bên"
   },
   "nav": {
     "jobs": "Việc làm IT",

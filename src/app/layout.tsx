@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
+import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { RouteProgressBar } from "@/components/motion/route-progress-bar";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
 import { JobCompareProvider } from "@/features/jobs/components/job-compare-context";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { sanitizeEnvString } from "@/lib/env";
-import { t } from "@/lib/i18n";
+import { getRequestLocale, getServerI18n } from "@/lib/i18n-server";
 import "./globals.css";
 
 // Unified geometric-humanist typeface for Display & UI/Body: round bowls,
@@ -45,53 +46,60 @@ function resolveMetadataBase(): URL {
   return new URL(APP_URL_DEFAULT);
 }
 
-const defaultTitle = `${t("common.brand")} — ${t("common.tagline")}`;
-const defaultDescription = t("common.tagline");
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getServerI18n();
+  const defaultTitle = `${t("common.brand")} — ${t("common.tagline")}`;
+  const defaultDescription = t("common.tagline");
 
-export const metadata: Metadata = {
-  metadataBase: resolveMetadataBase(),
-  manifest: "/manifest.webmanifest",
-  icons: {
-    icon: [
-      { url: "/icon.svg?v=2", type: "image/svg+xml" },
-      { url: "/favicon.ico?v=2", sizes: "any" },
-      { url: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
-    ],
-    apple: [{ url: "/icons/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }],
-    shortcut: ["/favicon.ico?v=2"],
-  },
-  title: {
-    default: defaultTitle,
-    template: `%s | ${t("common.brand")}`,
-  },
-  description: defaultDescription,
-  openGraph: {
-    title: defaultTitle,
+  return {
+    metadataBase: resolveMetadataBase(),
+    manifest: "/manifest.webmanifest",
+    icons: {
+      icon: [
+        { url: "/icon.svg?v=2", type: "image/svg+xml" },
+        { url: "/favicon.ico?v=2", sizes: "any" },
+        { url: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
+      ],
+      apple: [{ url: "/icons/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }],
+      shortcut: ["/favicon.ico?v=2"],
+    },
+    title: {
+      default: defaultTitle,
+      template: `%s | ${t("common.brand")}`,
+    },
     description: defaultDescription,
-    siteName: t("common.brand"),
-    locale: "vi_VN",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: defaultTitle,
-    description: defaultDescription,
-  },
-};
+    openGraph: {
+      title: defaultTitle,
+      description: defaultDescription,
+      siteName: t("common.brand"),
+      locale: locale === "en" ? "en_US" : "vi_VN",
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: defaultTitle,
+      description: defaultDescription,
+    },
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getRequestLocale();
+
   return (
     <html
-      lang="vi"
+      lang={locale}
       className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)]">
         <RouteProgressBar />
-        <JobCompareProvider>{children}</JobCompareProvider>
+        <LocaleProvider initialLocale={locale}>
+          <JobCompareProvider>{children}</JobCompareProvider>
+        </LocaleProvider>
         <ServiceWorkerRegistrar />
         <Toaster
           position="top-right"
