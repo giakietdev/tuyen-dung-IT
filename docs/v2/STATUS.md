@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.11 Smart Discovery, ATS Power-User & GitHub OAuth Sync — LIVE Production, sẵn sàng `/plan v2.12`**) · **Production Live:** `main` (`8d72147`, **v2.11 LIVE**, deploy `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.11 LIVE trên Production `https://vnitjobs.me` (`0` DB migrations · `0` LLM tokens · `78/78` files · `599/599` tests PASS · `build` PASS · Live Smoke `12/12` PASS · `0` Vercel runtime errors)**
+- **Nhánh đang phát triển:** `v2` (**v2.12 IT CV Builder Studio, Live A4 Preview & Per-JD Tailor — DONE trên `v2`, sẵn sàng cutover lên `main`**) · **Production Live:** `main` (`8d72147`, **v2.11 LIVE**, deploy `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.12 PASS 100% Full Release Gate trên `v2 @ 6479503` (`0` DB migrations · `0` npm deps mới · `0` LLM tokens · `81/81` files · `622/622` tests PASS · `build` PASS · Local Browser QA `6/6` PASS)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -473,3 +473,22 @@ Triển khai qua `/swarm` 3 track song song hoàn toàn tách biệt + 1 commit 
 - **Production Cutover LIVE (`main @ 8d72147`, `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`, `READY` trong `86.7s`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
   - Live Smoke `https://vnitjobs.me` (**12/12 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/salary` `200`, `GET /api/v1/salary/benchmark` `200` (`sampleCount: 9, p25GrossVnd: 23000000`), `GET /api/v1/salary/benchmark?level=senior&city=ho-chi-minh` `200` (`isLowSample: true`), `GET /api/v1/jobs/compare?ids=invalid-uuid` & empty `400` (`private, no-store`), `/auth/sign-in` `200` + `noindex, nofollow`, `/candidate` & `/admin` `307` + `noindex, nofollow`, `POST /api/ai/copilot` greeting `200` (`blocked: false`).
   - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.12 IT CV Builder Studio, Live A4 Preview & Per-JD Tailor (`v2` — Wave 2 Nhóm A, Option `A · A` · `0` DB Migrations · `0` LLM Tokens) — `DONE (Chờ duyệt Cutover)`
+
+Triển khai qua `/swarm` 3 giai đoạn không xung đột + 2 vòng polish hậu verifier & Browser QA (`c0635c6..6479503`, **7 atomic commits** trên nhánh `v2`, `0` DB migrations, `0` thư viện npm mới, `0` Gemini LLM tokens):
+
+- **Stage 0 Foundation (`c0635c6`):** Hằng số SSOT (`CV_TEMPLATE_IDS`, `DEFAULT_CV_TEMPLATE_ID = "modern_tech"`, `MAX_CV_BUILDER_BODY_BYTES = 64 KB`), `builder-types.ts` (Zod caps `skills <= 40`, `workExperience <= 20`, `projects <= 20`, strict `http:`/`https:` qua `toSafeHttpUrl`), `builder-model.ts` (pure-TS `buildCvDocumentModel`, `evaluateAtsReadability`, `reorderSkillsForJobMatch`, `suggestTailoredCvLabel`, `buildSafeExportFilename`), và `143` key `cvBuilder.*` trong `src/messages/vi.json`.
+- **Stage 1A PDF Engine (`17ec681`):** Nâng cấp `src/lib/pdf-generator.ts` hỗ trợ 3 mẫu ATS 100% vector text đơn cột bằng font bundled `Roboto-Regular.ttf`/`Roboto-Bold.ttf` (`classic_jake`, `modern_tech`, `compact_senior`), bảo toàn 100% tương thích ngược 1 tham số `generateCandidateProfilePdf(input)` + `tests/unit/v212-pdf-templates.test.ts` (`6/6` PASS).
+- **Stage 1B Backend Service, Action & Export API (`0b1de23`, `8fca550`):** `builder-service.ts` (không `"use server"` — PM-013, `activeJobWhere(now)` cho cả `?jobSlug=` lẫn picker tin đã lưu/gợi ý, 1 `inArray` batch `jobSkills + aliases`), thin 1-param `saveBuiltCvToVaultAction(input)` ủy quyền `uploadCandidateCv` (`FOR UPDATE` trần 5 CV + `scanPdfBuffer` + `extractPdfText`, không ghi đè `candidate_profiles`), `POST /api/candidate/cvs/export-pdf` (`isOriginAllowed` 403, `requireSession` 401, `cv_upload` 429, `readBodyWithByteLimit(64KB)` 413, fail-closed `scanPdfBuffer`, `Cache-Control: private, no-store`, `PDF_INLINE_CSP_HEADER`, `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`), SSR `/candidate/cvs/builder` (`robots: noindex, nofollow`) + `tests/integration/v212-cv-builder-vault.test.ts` (`5/5` real-Postgres PASS).
+- **Stage 1C Studio UI & Entry-Point Wiring (`722a520`):** `<CvTemplatePicker>`, `<CvTailorPanel>` (live `computeDeterministicSkillMatch` + 1-click reorder + thêm kỹ năng thiếu), `<CvLivePreview>` (khổ A4 1-1 + thanh đo ATS 5 tiêu chí & độ dài trang), `<CvBuilderStudio>` (Desktop split-pane + Mobile 2-tab, Option A đầy `5/5` vẫn tải PDF trực tiếp), gắn lối vào trên `/candidate/cvs`, `CvVaultManager`, `CandidateProfileForm`, `JobDetailSidebar`, và `ApplyJobDrawer` + `tests/unit/v212-cv-builder-ui.test.tsx`.
+- **Post-Verifier & QA Polish (`6985044`, `6479503`):** Bỏ 1 query `listCandidateCvs` thừa trên SSR (tái sử dụng `profileView.cvCount`), làm rõ nhãn nút `"Đặt lại bản gốc"`, và deduplicate dòng `highlights` trùng `summary` (fix-the-class ở cả `builder-model.ts` lẫn `profile/service.ts`).
+
+### Bằng Chứng Nghiệm Thu Full Gate & Local Browser QA v2.12 (`v2 @ 6479503`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**81/81 test files · 622/622 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, `v212-pdf-templates.test.ts` `6/6`, `v212-cv-builder-vault.test.ts` `5/5`, `v212-cv-builder-ui.test.tsx` `12/12`)
+- `pnpm build` (`next build`): **PASS** (`0` errors, xây dựng sạch `ƒ /candidate/cvs/builder` và `ƒ /api/candidate/cvs/export-pdf`)
+- Local Browser QA (`http://localhost:3000`, `dev.minh@example.com`, Desktop `1440×900` & Mobile `390×844`): **6/6 PASS** (`/candidate/cvs`, `/candidate/profile`, `/search` → `/jobs/[slug]` → `/candidate/cvs/builder?jobSlug=...`, đổi đủ 3 mẫu, reorder kỹ năng khớp JD `100%`, `POST /api/candidate/cvs/export-pdf` `HTTP 200 application/pdf` `private, no-store`, Lưu vào Kho CV `0/5 → 1/5` & Xóa sạch, Mobile 2-tab `0` horizontal overflow, `0` console error, `0` HTTP 5xx).
