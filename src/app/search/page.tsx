@@ -146,6 +146,7 @@ export default async function SearchPage({
                     key={job.id}
                     job={job}
                     showSaveButton
+                    showCompareButton
                     isSignedIn={Boolean(sessionUser)}
                     isSaved={savedJobIds.has(job.id)}
                     returnPath="/search"

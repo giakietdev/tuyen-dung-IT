@@ -2,9 +2,16 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, Download, Settings2 } from "lucide-react";
+import { BarChart3, Briefcase, Download, Keyboard, Settings2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetContent,
@@ -25,9 +32,12 @@ import type {
   KnockoutFilterOption,
 } from "@/features/ats/applicants/schemas";
 import { AtsApplicantList } from "@/features/ats/components/ats-applicant-list";
+import { AtsBulkActionBar } from "@/features/ats/components/ats-bulk-action-bar";
 import { AtsCvPane } from "@/features/ats/components/ats-cv-pane";
+import { AtsHiringFunnel } from "@/features/ats/components/ats-hiring-funnel";
 import { AtsRightRail } from "@/features/ats/components/ats-right-rail";
 import { PipelineCollaboratorsDialog } from "@/features/ats/components/pipeline-collaborators-dialog";
+import { useAtsKeyboardShortcuts } from "@/features/ats/components/use-ats-keyboard-shortcuts";
 import type { ApplicationMessagesThreadResult } from "@/features/ats/messages/schemas";
 import type { OfferDto } from "@/features/ats/offers/schemas";
 import type {
@@ -40,6 +50,7 @@ import type {
   InterviewRoundItem,
 } from "@/features/ats/scheduling/schemas";
 import type { ApplicationScorecardsSummary } from "@/features/ats/scorecards/schemas";
+import { MAX_BULK_ATS_APPLICATIONS } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -96,9 +107,31 @@ export function AtsWorkspace({
   );
   const [rightSheetOpen, setRightSheetOpen] = React.useState(false);
   const [pipelineDialogOpen, setPipelineDialogOpen] = React.useState(false);
+  const [showFunnel, setShowFunnel] = React.useState(false);
+  const [shortcutsHelpOpen, setShortcutsHelpOpen] = React.useState(false);
+  const [rejectDialogOpen, setRejectDialogOpen] = React.useState(false);
+  const [bulkSelectedIds, setBulkSelectedIds] = React.useState<string[]>([]);
+  const [trackedJobId, setTrackedJobId] = React.useState(activeJob.id);
+
+  if (trackedJobId !== activeJob.id) {
+    setTrackedJobId(activeJob.id);
+    setBulkSelectedIds([]);
+    setSelectedStageId(null);
+    setRejectDialogOpen(false);
+  }
 
   const selectedAppId =
     selectedApplication?.id ?? selectedAppOverride ?? applicants[0]?.id ?? null;
+
+  const validApplicantIds = React.useMemo(
+    () => new Set(applicants.map((item) => item.id)),
+    [applicants]
+  );
+
+  const effectiveBulkSelectedIds = React.useMemo(
+    () => bulkSelectedIds.filter((id) => validApplicantIds.has(id)),
+    [bulkSelectedIds, validApplicantIds]
+  );
 
   React.useEffect(() => {
     if (selectedApplication && selectedApplication.firstViewedAt === null) {
@@ -169,17 +202,105 @@ export function AtsWorkspace({
     }
   };
 
-  const handleSelectApplicant = (appId: string) => {
-    setSelectedAppOverride(appId);
-    setMobileStep("detail");
-    if (routeMode === "job-ats") {
-      router.push(`/workspace/${orgSlug}/jobs/${activeJob.id}/ats?appId=${encodeURIComponent(appId)}`);
-    } else {
-      router.push(
-        `/workspace/${orgSlug}/applicants?jobId=${encodeURIComponent(activeJob.id)}&appId=${encodeURIComponent(appId)}`
-      );
+  const handleSelectApplicant = React.useCallback(
+    (appId: string) => {
+      setSelectedAppOverride(appId);
+      setMobileStep("detail");
+      if (routeMode === "job-ats") {
+        router.push(
+          `/workspace/${orgSlug}/jobs/${activeJob.id}/ats?appId=${encodeURIComponent(appId)}`
+        );
+      } else {
+        router.push(
+          `/workspace/${orgSlug}/applicants?jobId=${encodeURIComponent(activeJob.id)}&appId=${encodeURIComponent(appId)}`
+        );
+      }
+    },
+    [activeJob.id, orgSlug, routeMode, router]
+  );
+
+  const handleToggleBulkSelect = React.useCallback((appId: string) => {
+    setBulkSelectedIds((prev) => {
+      if (prev.includes(appId)) {
+        return prev.filter((id) => id !== appId);
+      }
+      if (prev.length >= MAX_BULK_ATS_APPLICATIONS) {
+        return prev;
+      }
+      return [...prev, appId];
+    });
+  }, []);
+
+  const handleSelectAllFiltered = React.useCallback(() => {
+    setBulkSelectedIds(
+      filteredApplicants.slice(0, MAX_BULK_ATS_APPLICATIONS).map((item) => item.id)
+    );
+  }, [filteredApplicants]);
+
+  const handleClearBulkSelection = React.useCallback(() => {
+    setBulkSelectedIds([]);
+  }, []);
+
+  const handleNextApplicant = React.useCallback(() => {
+    if (filteredApplicants.length === 0) {
+      return;
     }
-  };
+    const currentIndex = filteredApplicants.findIndex((item) => item.id === selectedAppId);
+    const nextIndex =
+      currentIndex < 0 ? 0 : Math.min(filteredApplicants.length - 1, currentIndex + 1);
+    const nextApplicant = filteredApplicants[nextIndex];
+    if (nextApplicant && nextApplicant.id !== selectedAppId) {
+      handleSelectApplicant(nextApplicant.id);
+    }
+  }, [filteredApplicants, selectedAppId, handleSelectApplicant]);
+
+  const handlePrevApplicant = React.useCallback(() => {
+    if (filteredApplicants.length === 0) {
+      return;
+    }
+    const currentIndex = filteredApplicants.findIndex((item) => item.id === selectedAppId);
+    const prevIndex = currentIndex <= 0 ? 0 : currentIndex - 1;
+    const prevApplicant = filteredApplicants[prevIndex];
+    if (prevApplicant && prevApplicant.id !== selectedAppId) {
+      handleSelectApplicant(prevApplicant.id);
+    }
+  }, [filteredApplicants, selectedAppId, handleSelectApplicant]);
+
+  const handleFocusStageSelect = React.useCallback(() => {
+    const stageSelect = document.getElementById("ats-stage-select");
+    if (stageSelect instanceof HTMLSelectElement && !stageSelect.disabled) {
+      stageSelect.focus();
+    }
+  }, []);
+
+  const handleOpenRejectShortcut = React.useCallback(() => {
+    if (
+      canManagePipeline &&
+      selectedApplication &&
+      selectedApplication.permissions.canReject &&
+      selectedApplication.lifecycleState === "active"
+    ) {
+      setRejectDialogOpen(true);
+    }
+  }, [canManagePipeline, selectedApplication]);
+
+  const handleToggleShortcutsHelp = React.useCallback(() => {
+    setShortcutsHelpOpen((prev) => !prev);
+  }, []);
+
+  useAtsKeyboardShortcuts({
+    hasOpenOverlay:
+      rightSheetOpen || pipelineDialogOpen || shortcutsHelpOpen || rejectDialogOpen,
+    canMutate: canManagePipeline,
+    hasActiveApplicant: Boolean(
+      selectedApplication && selectedApplication.lifecycleState === "active"
+    ),
+    onNextApplicant: handleNextApplicant,
+    onPrevApplicant: handlePrevApplicant,
+    onFocusStageSelect: handleFocusStageSelect,
+    onOpenRejectDialog: handleOpenRejectShortcut,
+    onToggleHelp: handleToggleShortcutsHelp,
+  });
 
   const handleMutated = () => {
     router.refresh();
@@ -193,10 +314,10 @@ export function AtsWorkspace({
       {/* Top ATS Action Bar */}
       <div
         data-testid="ats-top-action-bar"
-        className="flex shrink-0 flex-col items-stretch gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+        className="flex shrink-0 flex-col items-stretch gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5"
       >
-        <div className="flex min-w-0 flex-1 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-2.5">
-          <div className="flex w-full min-w-0 max-w-full flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] sm:max-w-[400px]">
+        <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-2.5">
+          <div className="flex min-w-[200px] flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] xl:max-w-[400px]">
             <Briefcase
               className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
               strokeWidth={1.75}
@@ -227,7 +348,39 @@ export function AtsWorkspace({
           </Badge>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={showFunnel ? "default" : "outline"}
+            size="sm"
+            aria-pressed={showFunnel}
+            data-testid="ats-funnel-toggle"
+            onClick={() => setShowFunnel((prev) => !prev)}
+            className="min-h-[40px] whitespace-nowrap xl:min-h-[36px]"
+          >
+            <BarChart3
+              className={cn(
+                "h-4 w-4",
+                showFunnel ? "text-current" : "text-[var(--accent-sky)]"
+              )}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>{t("ats.funnelToggle")}</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="ats-shortcuts-trigger"
+            onClick={() => setShortcutsHelpOpen(true)}
+            className="min-h-[40px] whitespace-nowrap xl:min-h-[36px]"
+          >
+            <Keyboard className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("ats.shortcutsTrigger")}</span>
+          </Button>
+
           {canManagePipeline ? (
             <Button
               type="button"
@@ -256,6 +409,28 @@ export function AtsWorkspace({
         </div>
       </div>
 
+      {/* Collapsible Mini Hiring Funnel */}
+      {showFunnel ? (
+        <AtsHiringFunnel
+          stagesWithCounts={stagesWithCounts}
+          applicants={applicants}
+          selectedStageId={selectedStageId}
+          onSelectStage={setSelectedStageId}
+        />
+      ) : null}
+
+      {/* Bulk Action Bar (HR / Admin only) */}
+      {canManagePipeline ? (
+        <AtsBulkActionBar
+          orgSlug={orgSlug}
+          jobId={activeJob.id}
+          selectedIds={effectiveBulkSelectedIds}
+          stagesWithCounts={stagesWithCounts}
+          onClearSelection={handleClearBulkSelection}
+          onCompleted={handleMutated}
+        />
+      ) : null}
+
       {/* 3-Pane Responsive Grid — center CV pane >= 560px at 1280x720 with 64px collapsed sidebar */}
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[256px_minmax(0,1fr)_316px] 2xl:grid-cols-[300px_minmax(0,1fr)_360px]">
         {/* Left Pane: Applicant List */}
@@ -278,6 +453,12 @@ export function AtsWorkspace({
             onSearchQueryChange={setSearchQuery}
             selectedAppId={selectedAppId}
             onSelectApplicant={handleSelectApplicant}
+            canBulkSelect={canManagePipeline}
+            selectedBulkIds={effectiveBulkSelectedIds}
+            onToggleBulkSelect={handleToggleBulkSelect}
+            onSelectAllFiltered={handleSelectAllFiltered}
+            onClearBulkSelection={handleClearBulkSelection}
+            maxBulkSelection={MAX_BULK_ATS_APPLICATIONS}
           />
         </div>
 
@@ -296,6 +477,8 @@ export function AtsWorkspace({
             onApplicationMutated={handleMutated}
             onOpenRightRail={selectedApplication ? () => setRightSheetOpen(true) : undefined}
             onBackToList={() => setMobileStep("list")}
+            rejectOpen={rejectDialogOpen}
+            onRejectOpenChange={setRejectDialogOpen}
           />
         </div>
 
@@ -367,6 +550,73 @@ export function AtsWorkspace({
           onUpdated={handleMutated}
         />
       ) : null}
+
+      {/* ATS Power-User Keyboard Shortcuts Help Dialog */}
+      <Dialog open={shortcutsHelpOpen} onOpenChange={setShortcutsHelpOpen}>
+        <DialogContent data-testid="ats-shortcuts-dialog">
+          <DialogHeader>
+            <DialogTitle>{t("ats.shortcutsTitle")}</DialogTitle>
+            <DialogDescription>
+              Duyệt nhanh danh sách hồ sơ mà không cần rời tay khỏi bàn phím. Phím tắt tự động tạm nghỉ khi bạn đang nhập liệu hoặc mở hộp thoại.
+            </DialogDescription>
+          </DialogHeader>
+
+          <dl className="mt-4 divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] text-sm">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <dt className="text-[var(--text-secondary)]">{t("ats.shortcutsNext")}</dt>
+              <dd className="flex items-center gap-1.5">
+                <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  J
+                </kbd>
+                <span className="text-xs text-[var(--text-muted)]">/</span>
+                <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  ↓
+                </kbd>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <dt className="text-[var(--text-secondary)]">{t("ats.shortcutsPrev")}</dt>
+              <dd className="flex items-center gap-1.5">
+                <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  K
+                </kbd>
+                <span className="text-xs text-[var(--text-muted)]">/</span>
+                <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  ↑
+                </kbd>
+              </dd>
+            </div>
+            {canManagePipeline ? (
+              <>
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <dt className="text-[var(--text-secondary)]">{t("ats.shortcutsStage")}</dt>
+                  <dd>
+                    <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                      S
+                    </kbd>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <dt className="text-[var(--text-secondary)]">{t("ats.shortcutsReject")}</dt>
+                  <dd>
+                    <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                      R
+                    </kbd>
+                  </dd>
+                </div>
+              </>
+            ) : null}
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <dt className="text-[var(--text-secondary)]">{t("ats.shortcutsHelp")}</dt>
+              <dd>
+                <kbd className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  ?
+                </kbd>
+              </dd>
+            </div>
+          </dl>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

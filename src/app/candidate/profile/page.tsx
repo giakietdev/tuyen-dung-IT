@@ -6,8 +6,10 @@ import { requireSession } from "@/features/auth/guards";
 import { listCandidateCvs } from "@/features/candidate/cvs/service";
 import { getCandidateAiCvConsentStatus } from "@/features/candidate/privacy/ai-consent";
 import { CandidateProfileForm } from "@/features/candidate/profile/components/candidate-profile-form";
+import { getCandidateGithubConnection } from "@/features/candidate/profile/github-sync";
 import { getCandidateProfile } from "@/features/candidate/profile/service";
 import { listSkillsWithActiveCounts } from "@/features/jobs/queries";
+import { getServerEnv } from "@/lib/env";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -18,12 +20,19 @@ export const metadata: Metadata = {
 
 export default async function CandidateProfilePage() {
   const session = await requireSession();
+  const env = getServerEnv();
+  const githubAuthEnabled = Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
 
-  const [profileView, skills, candidateCvs, aiConsentStatus] = await Promise.all([
+  // Split into 2 sequential batches (3 + 2) to stay strictly <= 4 concurrent DB queries (PM-011)
+  const [profileView, skills, candidateCvs] = await Promise.all([
     getCandidateProfile(session.user.id),
     listSkillsWithActiveCounts(),
     listCandidateCvs(session.user.id),
+  ]);
+
+  const [aiConsentStatus, githubConnection] = await Promise.all([
     getCandidateAiCvConsentStatus(session.user.id),
+    getCandidateGithubConnection(session.user.id),
   ]);
 
   const skillOptions = skills.map((item) => ({
@@ -58,6 +67,8 @@ export default async function CandidateProfilePage() {
         availableSkills={skillOptions}
         availableCvs={candidateCvs}
         initialHasAiConsent={aiConsentStatus.granted}
+        githubAuthEnabled={githubAuthEnabled}
+        githubConnected={githubConnection.connected}
       />
     </div>
   );

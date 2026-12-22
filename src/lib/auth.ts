@@ -11,7 +11,7 @@ import { db, schema } from "@/db";
 import { users } from "@/db/schema";
 import { ac, orgRoles } from "@/features/auth/permissions";
 import { renderOrgInviteEmail, renderOtpEmail } from "@/lib/email-templates";
-import { getServerEnv } from "@/lib/env";
+import { getServerEnv, type ServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { sendEmail } from "@/lib/mail";
 import {
@@ -211,15 +211,72 @@ const ROLE_LABELS: Record<string, string> = {
   hiring_manager: "Hiring Manager / Interviewer",
 };
 
-const socialProviders =
-  env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-    ? {
-        google: {
-          clientId: env.GOOGLE_CLIENT_ID,
-          clientSecret: env.GOOGLE_CLIENT_SECRET,
-        },
-      }
-    : undefined;
+export interface AuthSocialProvidersConfig {
+  google?: {
+    clientId: string;
+    clientSecret: string;
+  };
+  github?: {
+    clientId: string;
+    clientSecret: string;
+    scope: string[];
+  };
+}
+
+export interface AuthAccountLinkingConfig {
+  enabled: true;
+  trustedProviders: string[];
+  requireLocalEmailVerified: true;
+  allowDifferentEmails: false;
+}
+
+/**
+ * Dynamically builds Better Auth `socialProviders` for Google and/or GitHub
+ * whenever each provider's client ID and client secret are both present.
+ */
+export function buildSocialProviders(
+  envConfig: Pick<
+    ServerEnv,
+    "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "GITHUB_CLIENT_ID" | "GITHUB_CLIENT_SECRET"
+  >
+): AuthSocialProvidersConfig | undefined {
+  const providers: AuthSocialProvidersConfig = {};
+
+  if (envConfig.GOOGLE_CLIENT_ID && envConfig.GOOGLE_CLIENT_SECRET) {
+    providers.google = {
+      clientId: envConfig.GOOGLE_CLIENT_ID,
+      clientSecret: envConfig.GOOGLE_CLIENT_SECRET,
+    };
+  }
+
+  if (envConfig.GITHUB_CLIENT_ID && envConfig.GITHUB_CLIENT_SECRET) {
+    providers.github = {
+      clientId: envConfig.GITHUB_CLIENT_ID,
+      clientSecret: envConfig.GITHUB_CLIENT_SECRET,
+      scope: ["read:user", "user:email"],
+    };
+  }
+
+  return Object.keys(providers).length > 0 ? providers : undefined;
+}
+
+/**
+ * PM-003 OAuth Pre-Hijacking guard:
+ * - `trustedProviders: []` prevents silent implicit linking for untrusted IdPs.
+ * - `requireLocalEmailVerified: true` prevents pre-registered unverified local accounts
+ *   from absorbing a victim's OAuth identity on first sign-in.
+ * - `allowDifferentEmails: false` enforces identical email on explicit account linking.
+ */
+export function buildAuthAccountLinkingConfig(): AuthAccountLinkingConfig {
+  return {
+    enabled: true,
+    trustedProviders: [],
+    requireLocalEmailVerified: true,
+    allowDifferentEmails: false,
+  };
+}
+
+const socialProviders = buildSocialProviders(env);
 
 const trustedOrigins =
   process.env.NODE_ENV !== "production"
@@ -329,6 +386,9 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+  },
+  account: {
+    accountLinking: buildAuthAccountLinkingConfig(),
   },
   socialProviders,
   plugins: [

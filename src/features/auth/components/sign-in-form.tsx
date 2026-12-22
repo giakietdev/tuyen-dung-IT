@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { toast } from "sonner";
-import { GoogleLogoIcon } from "@/components/icons/craft-icons";
+import { GitHubLogoIcon, GoogleLogoIcon } from "@/components/icons/craft-icons";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
@@ -22,11 +22,19 @@ import { appendWelcomeQuery, markLoginWelcomePending } from "@/lib/welcome-splas
 export interface SignInFormProps {
   nextPath?: string;
   googleAuthEnabled?: boolean;
+  githubAuthEnabled?: boolean;
+  initialError?: string;
 }
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
+type SocialProviderId = "google" | "github";
 
-export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormProps) {
+export function SignInForm({
+  nextPath,
+  googleAuthEnabled = true,
+  githubAuthEnabled = false,
+  initialError,
+}: SignInFormProps) {
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, POST_LOGIN_DEFAULT_PATH);
 
@@ -39,9 +47,9 @@ export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormPro
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
-  const [formError, setFormError] = React.useState<string | null>(null);
+  const [formError, setFormError] = React.useState<string | null>(initialError ?? null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [isSocialLoading, setIsSocialLoading] = React.useState(false);
+  const [loadingProvider, setLoadingProvider] = React.useState<SocialProviderId | null>(null);
   const [formRef, shake] = useShake<HTMLFormElement>();
 
   function validateField(field: "email" | "password", value: string) {
@@ -110,31 +118,38 @@ export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormPro
     }
   }
 
-  async function handleGoogleSignIn() {
-    if (!googleAuthEnabled) {
+  async function handleSocialSignIn(provider: SocialProviderId) {
+    if (provider === "google" && !googleAuthEnabled) {
       return;
     }
+    if (provider === "github" && !githubAuthEnabled) {
+      return;
+    }
+    const providerLabel = provider === "github" ? "GitHub" : "Google";
     setFormError(null);
-    setIsSocialLoading(true);
+    setLoadingProvider(provider);
     try {
       const result = await authClient.signIn.social({
-        provider: "google",
+        provider,
         callbackURL: appendWelcomeQuery(safeNext),
       });
       if (result.error) {
         setFormError(
           translateAuthError(
             result.error,
-            "Đăng nhập Google chưa khả dụng trong môi trường này.",
+            `Đăng nhập ${providerLabel} chưa khả dụng trong môi trường này.`,
           ),
         );
       }
     } catch {
-      setFormError("Không thể khởi tạo đăng nhập Google. Vui lòng thử lại.");
+      setFormError(`Không thể khởi tạo đăng nhập ${providerLabel}. Vui lòng thử lại.`);
     } finally {
-      setIsSocialLoading(false);
+      setLoadingProvider(null);
     }
   }
+
+  const hasSocialAuth = googleAuthEnabled || githubAuthEnabled;
+  const isSocialLoading = loadingProvider !== null;
 
   const signUpHref =
     safeNext && safeNext !== "/candidate" && safeNext !== POST_LOGIN_DEFAULT_PATH
@@ -256,7 +271,7 @@ export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormPro
       </form>
 
       <div className="vn-rise-late flex flex-col gap-5">
-      {googleAuthEnabled ? (
+      {hasSocialAuth ? (
         <>
           <div className="relative flex items-center gap-3">
             <Separator className="flex-1" />
@@ -264,20 +279,42 @@ export function SignInForm({ nextPath, googleAuthEnabled = true }: SignInFormPro
             <Separator className="flex-1" />
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleGoogleSignIn}
-            disabled={isSocialLoading || isSubmitting}
-            className="w-full"
-          >
-            {isSocialLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <GoogleLogoIcon className="h-[18px] w-[18px]" />
-            )}
-            <span>{t("auth.continueWithGoogle")}</span>
-          </Button>
+          <div className="flex flex-col gap-2.5">
+            {googleAuthEnabled ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleSocialSignIn("google")}
+                disabled={isSocialLoading || isSubmitting}
+                className="w-full"
+              >
+                {loadingProvider === "google" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <GoogleLogoIcon className="h-[18px] w-[18px]" />
+                )}
+                <span>{t("auth.continueWithGoogle")}</span>
+              </Button>
+            ) : null}
+
+            {githubAuthEnabled ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleSocialSignIn("github")}
+                disabled={isSocialLoading || isSubmitting}
+                data-testid="github-oauth-btn"
+                className="w-full"
+              >
+                {loadingProvider === "github" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <GitHubLogoIcon className="h-[18px] w-[18px]" />
+                )}
+                <span>{t("auth.continueWithGithub")}</span>
+              </Button>
+            ) : null}
+          </div>
         </>
       ) : null}
 

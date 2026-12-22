@@ -5,6 +5,7 @@ import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { TechLogo } from "@/components/icons/tech-logos";
 import { Badge } from "@/components/ui/badge";
 import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
+import { CompareJobButton } from "@/features/jobs/components/compare-job-button";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import type { PublicJobCardItem } from "@/features/jobs/queries";
 import { getSkillCategoryTone } from "@/lib/brand-color";
@@ -20,6 +21,7 @@ export interface JobCardProps {
   isSaved?: boolean;
   isSignedIn?: boolean;
   showSaveButton?: boolean;
+  showCompareButton?: boolean;
   returnPath?: string;
 }
 
@@ -36,6 +38,7 @@ export function JobCard({
   isSaved = false,
   isSignedIn = false,
   showSaveButton = false,
+  showCompareButton = false,
   returnPath = "/search",
 }: JobCardProps) {
   const salary = formatSalaryDisplay({
@@ -221,7 +224,7 @@ export function JobCard({
             <p className="text-xs text-[var(--text-muted)]">Trao đổi khi phỏng vấn</p>
           )}
         </div>
-        {isGrid && !showSaveButton ? (
+        {isGrid && !showSaveButton && !showCompareButton ? (
           <Link
             href={`/jobs/${job.slug}`}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors duration-150 group-hover:border-[#a7f3d0] group-hover:bg-[#ecfdf5] group-hover:text-[#065f46]"
@@ -230,14 +233,29 @@ export function JobCard({
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
           </Link>
         ) : null}
-        {showSaveButton ? (
-          <SaveJobButton
-            jobId={job.id}
-            initialSaved={isSaved}
-            isSignedIn={isSignedIn}
-            returnPath={returnPath}
-            variant="compact"
-          />
+        {showSaveButton || showCompareButton ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showCompareButton ? (
+              <CompareJobButton
+                job={{
+                  id: job.id,
+                  slug: job.slug,
+                  title: job.title,
+                  companyName: job.organization.name,
+                }}
+                variant="compact"
+              />
+            ) : null}
+            {showSaveButton ? (
+              <SaveJobButton
+                jobId={job.id}
+                initialSaved={isSaved}
+                isSignedIn={isSignedIn}
+                returnPath={returnPath}
+                variant="compact"
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
     </article>

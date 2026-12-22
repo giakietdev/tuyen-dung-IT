@@ -43,10 +43,13 @@ import type {
 } from "@/features/ats/scheduling/schemas";
 import { useRealtimeChannel } from "@/hooks/use-realtime-channel";
 import { t } from "@/lib/i18n";
+import { buildGoogleCalendarUrl } from "@/lib/ics";
 import { cn } from "@/lib/utils";
 
 export interface CandidateInterviewPickerProps {
   rounds: CandidateInterviewRoundItem[];
+  jobTitle?: string;
+  organizationName?: string;
   onSelectSlot?: (
     input: SelectInterviewSlotOptionInput,
   ) => Promise<SchedulingActionResult<SelectInterviewSlotOptionResult>>;
@@ -154,6 +157,8 @@ function getRoundBadgeVariant(
 
 interface CandidateInterviewRoundCardProps {
   round: CandidateInterviewRoundItem;
+  jobTitle?: string;
+  organizationName?: string;
   onSelectSlot?: CandidateInterviewPickerProps["onSelectSlot"];
   onRequestReschedule?: CandidateInterviewPickerProps["onRequestReschedule"];
   nowMs?: number;
@@ -161,6 +166,8 @@ interface CandidateInterviewRoundCardProps {
 
 function CandidateInterviewRoundCard({
   round,
+  jobTitle,
+  organizationName,
   onSelectSlot,
   onRequestReschedule,
   nowMs,
@@ -566,6 +573,40 @@ function CandidateInterviewRoundCard({
                 <span>{t("scheduling.downloadIcsAction")}</span>
               </a>
 
+              {scheduledStartAt && scheduledEndAt ? (
+                <a
+                  href={buildGoogleCalendarUrl({
+                    title: jobTitle
+                      ? `Phỏng vấn ${jobTitle}${organizationName ? ` · ${organizationName}` : ""} (Vòng ${round.roundNumber}: ${round.title})`
+                      : `Vòng ${round.roundNumber}: ${round.title}`,
+                    startAt: scheduledStartAt,
+                    endAt: scheduledEndAt,
+                    location:
+                      round.locationType === "online"
+                        ? (round.meetingLink ?? "Online")
+                        : (round.locationAddress ?? "Trực tiếp"),
+                    details: [
+                      jobTitle ? `Vị trí: ${jobTitle}` : null,
+                      organizationName ? `Doanh nghiệp: ${organizationName}` : null,
+                      round.interviewers.length > 0
+                        ? `Hội đồng: ${round.interviewers.map((item) => item.name).join(", ")}`
+                        : null,
+                      round.meetingLink ? `Liên kết họp: ${round.meetingLink}` : null,
+                      round.notesPlain ? `Ghi chú: ${round.notesPlain}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join("\n"),
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid={`candidate-gcal-link-${round.id}`}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[38px]")}
+                >
+                  <ExternalLink className="h-4 w-4 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("scheduling.addToGoogleCalendar")}</span>
+                </a>
+              ) : null}
+
               <Button
                 type="button"
                 variant="outline"
@@ -642,6 +683,8 @@ function CandidateInterviewRoundCard({
 
 export function CandidateInterviewPicker({
   rounds,
+  jobTitle,
+  organizationName,
   onSelectSlot,
   onRequestReschedule,
   nowMs,
@@ -662,6 +705,8 @@ export function CandidateInterviewPicker({
         <CandidateInterviewRoundCard
           key={round.id}
           round={round}
+          jobTitle={jobTitle}
+          organizationName={organizationName}
           onSelectSlot={onSelectSlot}
           onRequestReschedule={onRequestReschedule}
           nowMs={nowMs}

@@ -3,6 +3,7 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { RouteProgressBar } from "@/components/motion/route-progress-bar";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
+import { JobCompareProvider } from "@/features/jobs/components/job-compare-context";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { sanitizeEnvString } from "@/lib/env";
 import { t } from "@/lib/i18n";
@@ -90,7 +91,7 @@ export default function RootLayout({
     >
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)]">
         <RouteProgressBar />
-        {children}
+        <JobCompareProvider>{children}</JobCompareProvider>
         <ServiceWorkerRegistrar />
         <Toaster
           position="top-right"

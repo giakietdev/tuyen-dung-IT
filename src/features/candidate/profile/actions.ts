@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { AuthGuardError, requireSession } from "@/features/auth/guards";
 import { CandidateCvServiceError, type CandidateCvItem } from "@/features/candidate/cvs/service";
+import {
+  fetchGithubProfileDraftForCandidate,
+  GithubSyncServiceError,
+  type GithubProfileSyncDraft,
+  type PreviewGithubSyncInput,
+} from "@/features/candidate/profile/github-sync";
 import type {
   GenerateProfileCvInput,
   UpsertCandidateProfileInput,
@@ -32,6 +38,10 @@ export type GenerateProfileCvActionResult =
   | { ok: true; cv: CandidateCvItem }
   | CandidateProfileActionError;
 
+export type PreviewGithubProfileSyncActionResult =
+  | { ok: true; data: GithubProfileSyncDraft }
+  | CandidateProfileActionError;
+
 function handleProfileActionError(
   error: unknown,
   actionName: string
@@ -44,7 +54,11 @@ function handleProfileActionError(
       statusCode: error.statusCode,
     };
   }
-  if (error instanceof CandidateProfileServiceError || error instanceof CandidateCvServiceError) {
+  if (
+    error instanceof CandidateProfileServiceError ||
+    error instanceof CandidateCvServiceError ||
+    error instanceof GithubSyncServiceError
+  ) {
     return {
       ok: false,
       error: error.message,
@@ -108,5 +122,18 @@ export async function generateProfileCvAction(
     return { ok: true, cv };
   } catch (error) {
     return handleProfileActionError(error, "generateProfileCvAction");
+  }
+}
+
+export async function previewGithubProfileSyncAction(
+  input: PreviewGithubSyncInput
+): Promise<PreviewGithubProfileSyncActionResult> {
+  try {
+    const reqHeaders = await headers();
+    const session = await requireSession({ headers: reqHeaders });
+    const data = await fetchGithubProfileDraftForCandidate(session.user.id, input);
+    return { ok: true, data };
+  } catch (error) {
+    return handleProfileActionError(error, "previewGithubProfileSyncAction");
   }
 }

@@ -18,7 +18,19 @@ export interface GenerateInterviewIcsInput {
   dtStamp?: Date;
 }
 
+export interface GoogleCalendarEventInput {
+  title: string;
+  startAt: Date | string;
+  endAt: Date | string;
+  details?: string | null;
+  location?: string | null;
+  timeZone?: string;
+}
+
 const ICS_MAX_LINE_OCTETS = 75;
+const GOOGLE_CALENDAR_BASE_URL = "https://calendar.google.com/calendar/render";
+const GOOGLE_CALENDAR_DEFAULT_TZ = "Asia/Ho_Chi_Minh";
+const GOOGLE_CALENDAR_MAX_DETAILS_CHARS = 1_500;
 const UTF8_ENCODER = new TextEncoder();
 
 function padTwo(value: number): string {
@@ -134,4 +146,51 @@ export function generateInterviewIcs(input: GenerateInterviewIcsInput): string {
   rawLines.push("END:VEVENT", "END:VCALENDAR");
 
   return `${rawLines.map(foldIcsLine).join("\r\n")}\r\n`;
+}
+
+/**
+ * Builds a 1-click Google Calendar event creation URL (`calendar.google.com/calendar/render`).
+ * Reuses `formatIcsUtcTimestamp()` for UTC `dates=START/END` formatting and caps `details`
+ * at 1,500 characters to stay safely within browser & proxy URL length budgets.
+ */
+export function buildGoogleCalendarUrl(input: GoogleCalendarEventInput): string {
+  const start = input.startAt instanceof Date ? input.startAt : new Date(input.startAt);
+  const end = input.endAt instanceof Date ? input.endAt : new Date(input.endAt);
+
+  const params = new URLSearchParams();
+  params.set("action", "TEMPLATE");
+
+  const title = sanitizeSingleLine(input.title);
+  if (title.length > 0) {
+    params.set("text", title);
+  }
+
+  if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+    params.set("dates", `${formatIcsUtcTimestamp(start)}/${formatIcsUtcTimestamp(end)}`);
+  }
+
+  const timeZone = sanitizeSingleLine(input.timeZone ?? GOOGLE_CALENDAR_DEFAULT_TZ);
+  if (timeZone.length > 0) {
+    params.set("ctz", timeZone);
+  }
+
+  if (typeof input.details === "string") {
+    const normalizedDetails = input.details.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+    if (normalizedDetails.length > 0) {
+      const cappedDetails =
+        normalizedDetails.length > GOOGLE_CALENDAR_MAX_DETAILS_CHARS
+          ? `${normalizedDetails.slice(0, GOOGLE_CALENDAR_MAX_DETAILS_CHARS - 3)}...`
+          : normalizedDetails;
+      params.set("details", cappedDetails);
+    }
+  }
+
+  if (typeof input.location === "string") {
+    const location = sanitizeSingleLine(input.location);
+    if (location.length > 0) {
+      params.set("location", location);
+    }
+  }
+
+  return `${GOOGLE_CALENDAR_BASE_URL}?${params.toString()}`;
 }

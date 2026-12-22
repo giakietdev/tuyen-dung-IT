@@ -7,6 +7,7 @@ import {
   FileText,
   Clock,
   ChevronRight,
+  Eye,
   Search,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
@@ -16,7 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ApplicationLifecycleState } from "@/db/schema";
 import { listCandidateApplications } from "@/features/applications/queries";
 import { requireSession } from "@/features/auth/guards";
-import { formatVnDate } from "@/lib/datetime";
+import { formatVnDate, formatVnMonthDay, VN_TIME_ZONE } from "@/lib/datetime";
 import { formatCityLabel } from "@/lib/locations";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,21 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: t("applications.title"),
 };
+
+const VN_TIME_HM_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: VN_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function formatReadReceiptTimestamp(value: Date | string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return `${formatVnMonthDay(date, "")} ${VN_TIME_HM_FORMATTER.format(date)}`;
+}
 
 function getLifecycleVariant(
   state: ApplicationLifecycleState,
@@ -113,6 +129,29 @@ export default async function CandidateApplicationsPage() {
                         <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                         CV v{app.cvVersionNo}
                       </Badge>
+                      {app.firstViewedAt !== null ? (
+                        <Badge
+                          variant="sky"
+                          data-testid={`read-receipt-viewed-${app.id}`}
+                          className="tabular-nums"
+                        >
+                          <Eye className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>
+                            {t("applications.readReceiptViewedAt", {
+                              time: formatReadReceiptTimestamp(app.firstViewedAt),
+                            })}
+                          </span>
+                        </Badge>
+                      ) : app.lifecycleState === "active" ? (
+                        <Badge
+                          variant="outline"
+                          data-testid={`read-receipt-pending-${app.id}`}
+                          className="text-[var(--text-muted)]"
+                        >
+                          <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("applications.readReceiptPending")}</span>
+                        </Badge>
+                      ) : null}
                     </div>
 
                     <h2 className="mt-2 text-base font-semibold text-[var(--text-primary)]">

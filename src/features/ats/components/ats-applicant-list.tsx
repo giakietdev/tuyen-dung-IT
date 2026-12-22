@@ -22,6 +22,7 @@ import type {
   ApplicantSortOption,
   KnockoutFilterOption,
 } from "@/features/ats/applicants/schemas";
+import { MAX_BULK_ATS_APPLICATIONS } from "@/lib/constants";
 import { formatVnDate } from "@/lib/datetime";
 import { t, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,12 @@ export interface AtsApplicantListProps {
   onSearchQueryChange: (next: string) => void;
   selectedAppId: string | null;
   onSelectApplicant: (appId: string) => void;
+  canBulkSelect?: boolean;
+  selectedBulkIds?: readonly string[];
+  onToggleBulkSelect?: (appId: string) => void;
+  onSelectAllFiltered?: () => void;
+  onClearBulkSelection?: () => void;
+  maxBulkSelection?: number;
 }
 
 const LIFECYCLE_BADGE_VARIANT: Record<ApplicationLifecycleState, BadgeProps["variant"]> = {
@@ -108,11 +115,24 @@ export function AtsApplicantList({
   onSearchQueryChange,
   selectedAppId,
   onSelectApplicant,
+  canBulkSelect = false,
+  selectedBulkIds = [],
+  onToggleBulkSelect,
+  onSelectAllFiltered,
+  onClearBulkSelection,
+  maxBulkSelection = MAX_BULK_ATS_APPLICATIONS,
 }: AtsApplicantListProps) {
   const totalStageCount = React.useMemo(
     () => stagesWithCounts.reduce((sum, stage) => sum + stage.applicantCount, 0),
     [stagesWithCounts]
   );
+
+  const selectedBulkSet = React.useMemo(
+    () => new Set(selectedBulkIds),
+    [selectedBulkIds]
+  );
+  const cappedSelectableCount = Math.min(applicants.length, maxBulkSelection);
+  const reachedBulkLimit = selectedBulkIds.length >= maxBulkSelection;
 
   return (
     <section
@@ -218,6 +238,29 @@ export function AtsApplicantList({
             })}
           </div>
         ) : null}
+
+        {canBulkSelect && applicants.length > 0 ? (
+          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+            <button
+              type="button"
+              data-testid="ats-bulk-select-all"
+              onClick={onSelectAllFiltered}
+              className="cursor-pointer font-medium text-[var(--accent-sky-hover)] hover:text-[var(--accent-sky-text)] hover:underline tabular-nums"
+            >
+              {t("ats.bulkSelectAllFiltered", { count: cappedSelectableCount })}
+            </button>
+            {selectedBulkIds.length > 0 ? (
+              <button
+                type="button"
+                data-testid="ats-bulk-clear-list"
+                onClick={onClearBulkSelection}
+                className="cursor-pointer font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline"
+              >
+                {t("ats.bulkClearSelection")}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Scrollable Applicant Cards */}
@@ -240,123 +283,148 @@ export function AtsApplicantList({
           applicants.map((applicant) => {
             const isSelected = applicant.id === selectedAppId;
             const isUnviewed = applicant.firstViewedAt === null;
+            const isBulkChecked = selectedBulkSet.has(applicant.id);
+            const bulkCheckboxDisabled = !isBulkChecked && reachedBulkLimit;
+
             return (
-              <button
+              <div
                 key={applicant.id}
-                type="button"
-                onClick={() => onSelectApplicant(applicant.id)}
-                aria-current={isSelected ? "true" : undefined}
+                data-active-row={isSelected ? "true" : "false"}
                 className={cn(
-                  "flex w-full min-h-[44px] cursor-pointer flex-col gap-1.5 px-3 py-3 text-left transition-colors duration-150 2xl:px-3.5",
+                  "flex w-full items-stretch transition-colors duration-150",
                   isSelected
                     ? "border-l-2 border-l-[var(--accent-primary)] bg-[var(--accent-primary-soft)]/70"
                     : "border-l-2 border-l-transparent bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]/60"
                 )}
               >
-                <div className="flex w-full min-w-0 items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    {isUnviewed ? (
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
-                        title="Chưa xem hồ sơ"
-                        aria-label="Chưa xem hồ sơ"
-                      />
-                    ) : null}
-                    <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                      {applicant.candidateName}
+                {canBulkSelect ? (
+                  <label className="flex shrink-0 cursor-pointer items-start pl-3 pt-3.5">
+                    <input
+                      type="checkbox"
+                      data-testid={`bulk-select-${applicant.id}`}
+                      aria-label={`Chọn hồ sơ ${applicant.candidateName}`}
+                      checked={isBulkChecked}
+                      disabled={bulkCheckboxDisabled}
+                      onChange={() => onToggleBulkSelect?.(applicant.id)}
+                      className="h-4 w-4 cursor-pointer rounded border-[var(--border-strong)] accent-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                  </label>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => onSelectApplicant(applicant.id)}
+                  aria-current={isSelected ? "true" : undefined}
+                  className={cn(
+                    "flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col gap-1.5 py-3 pr-3 text-left 2xl:pr-3.5",
+                    canBulkSelect ? "pl-2.5" : "pl-3 2xl:pl-3.5"
+                  )}
+                >
+                  <div className="flex w-full min-w-0 items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {isUnviewed ? (
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
+                          title="Chưa xem hồ sơ"
+                          aria-label="Chưa xem hồ sơ"
+                        />
+                      ) : null}
+                      <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                        {applicant.candidateName}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {formatVnDate(applicant.createdAt, "")}
                     </span>
                   </div>
-                  <span className="shrink-0 text-[11px] text-[var(--text-muted)] tabular-nums">
-                    {formatVnDate(applicant.createdAt, "")}
-                  </span>
-                </div>
 
-                {applicant.candidateHeadline ? (
-                  <p className="w-full truncate text-xs text-[var(--text-secondary)]">
-                    {applicant.candidateHeadline}
-                  </p>
-                ) : (
-                  <p className="w-full truncate text-xs text-[var(--text-muted)]">
-                    {applicant.candidateEmail}
-                  </p>
-                )}
+                  {applicant.candidateHeadline ? (
+                    <p className="w-full truncate text-xs text-[var(--text-secondary)]">
+                      {applicant.candidateHeadline}
+                    </p>
+                  ) : (
+                    <p className="w-full truncate text-xs text-[var(--text-muted)]">
+                      {applicant.candidateEmail}
+                    </p>
+                  )}
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  {applicant.skillMatch?.hasSignal ? (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {applicant.skillMatch?.hasSignal ? (
+                      <Badge
+                        data-testid={`applicant-skill-match-${applicant.id}`}
+                        variant={getSkillMatchBadgeVariant(applicant.skillMatch.score)}
+                        className="px-2 py-0 text-[11px] tabular-nums"
+                      >
+                        {t("ats.skillMatchBadge", {
+                          matched:
+                            applicant.skillMatch.mustHaveMatched +
+                            applicant.skillMatch.niceToHaveMatched,
+                          total:
+                            applicant.skillMatch.mustHaveTotal +
+                            applicant.skillMatch.niceToHaveTotal,
+                          score: applicant.skillMatch.score,
+                        })}
+                      </Badge>
+                    ) : null}
+
                     <Badge
-                      data-testid={`applicant-skill-match-${applicant.id}`}
-                      variant={getSkillMatchBadgeVariant(applicant.skillMatch.score)}
-                      className="px-2 py-0 text-[11px] tabular-nums"
-                    >
-                      {t("ats.skillMatchBadge", {
-                        matched:
-                          applicant.skillMatch.mustHaveMatched +
-                          applicant.skillMatch.niceToHaveMatched,
-                        total:
-                          applicant.skillMatch.mustHaveTotal +
-                          applicant.skillMatch.niceToHaveTotal,
-                        score: applicant.skillMatch.score,
-                      })}
-                    </Badge>
-                  ) : null}
-
-                  <Badge
-                    variant={applicant.source === "talent_invite" ? "sky" : "outline"}
-                    className="px-2 py-0 text-[11px]"
-                  >
-                    {applicant.source === "talent_invite" ? (
-                      <>
-                        <DuotoneChatMark className="h-3.5 w-3.5" />
-                        <span>{t("ats.sourceTalentInvite")}</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                        <span>{t("ats.sourceDirect")}</span>
-                      </>
-                    )}
-                  </Badge>
-
-                  {applicant.currentStageName ? (
-                    <Badge
-                      variant={getStageBadgeVariant(applicant.currentStageType)}
-                      className="max-w-[130px] truncate px-2 py-0 text-[11px]"
-                    >
-                      {applicant.currentStageName}
-                    </Badge>
-                  ) : null}
-
-                  {applicant.lifecycleState !== "active" ? (
-                    <Badge
-                      variant={LIFECYCLE_BADGE_VARIANT[applicant.lifecycleState]}
+                      variant={applicant.source === "talent_invite" ? "sky" : "outline"}
                       className="px-2 py-0 text-[11px]"
                     >
-                      {t(LIFECYCLE_LABEL_KEY[applicant.lifecycleState])}
+                      {applicant.source === "talent_invite" ? (
+                        <>
+                          <DuotoneChatMark className="h-3.5 w-3.5" />
+                          <span>{t("ats.sourceTalentInvite")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("ats.sourceDirect")}</span>
+                        </>
+                      )}
                     </Badge>
-                  ) : null}
 
-                  {applicant.knockoutFailed ? (
-                    <Badge variant="danger" className="px-2 py-0 text-[11px]">
-                      <AlertTriangle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                      <span>{t("ats.knockoutFailedBadge")}</span>
-                    </Badge>
-                  ) : null}
+                    {applicant.currentStageName ? (
+                      <Badge
+                        variant={getStageBadgeVariant(applicant.currentStageType)}
+                        className="max-w-[130px] truncate px-2 py-0 text-[11px]"
+                      >
+                        {applicant.currentStageName}
+                      </Badge>
+                    ) : null}
 
-                  {applicant.interviewRoundsCount > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] tabular-nums">
-                      <Calendar className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                      {applicant.interviewRoundsCount} PV
-                    </span>
-                  ) : null}
+                    {applicant.lifecycleState !== "active" ? (
+                      <Badge
+                        variant={LIFECYCLE_BADGE_VARIANT[applicant.lifecycleState]}
+                        className="px-2 py-0 text-[11px]"
+                      >
+                        {t(LIFECYCLE_LABEL_KEY[applicant.lifecycleState])}
+                      </Badge>
+                    ) : null}
 
-                  {applicant.pendingOfferId ? (
-                    <Badge variant="coral" className="px-2 py-0 text-[11px]">
-                      <FileCheck2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Offer</span>
-                    </Badge>
-                  ) : null}
-                </div>
-              </button>
+                    {applicant.knockoutFailed ? (
+                      <Badge variant="danger" className="px-2 py-0 text-[11px]">
+                        <AlertTriangle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{t("ats.knockoutFailedBadge")}</span>
+                      </Badge>
+                    ) : null}
+
+                    {applicant.interviewRoundsCount > 0 ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <Calendar className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                        {applicant.interviewRoundsCount} PV
+                      </span>
+                    ) : null}
+
+                    {applicant.pendingOfferId ? (
+                      <Badge variant="coral" className="px-2 py-0 text-[11px]">
+                        <FileCheck2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Offer</span>
+                      </Badge>
+                    ) : null}
+                  </div>
+                </button>
+              </div>
             );
           })
         )}

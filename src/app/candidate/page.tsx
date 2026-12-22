@@ -35,6 +35,8 @@ import { requireSession } from "@/features/auth/guards";
 import { listCandidateCvs } from "@/features/candidate/cvs/service";
 import { listSavedJobs } from "@/features/candidate/engagement/queries";
 import { getCandidateProfile } from "@/features/candidate/profile/service";
+import { RecommendedJobsSection } from "@/features/jobs/components/recommended-jobs-section";
+import { getPersonalizedJobsForCandidate } from "@/features/jobs/recommendations";
 import { listCandidateTalentInvites } from "@/features/talent-pool/queries";
 import {
   APPLY_LIMIT_HIGH_24H,
@@ -56,16 +58,17 @@ export default async function CandidateHomePage() {
   const isAdmin =
     session.user.platformRole === "admin" || session.user.platformRole === "superadmin";
 
-  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch): 3 + 2
+  // PM-011 pool concurrency budget (<= 4 concurrent queries per batch): 3 + 3
   const [profileView, cvs, applications] = await Promise.all([
     getCandidateProfile(session.user.id),
     listCandidateCvs(session.user.id),
     listCandidateApplications(session.user.id),
   ]);
 
-  const [invites, savedJobs] = await Promise.all([
+  const [invites, savedJobs, recommendations] = await Promise.all([
     listCandidateTalentInvites(session.user.id),
     listSavedJobs(session.user.id),
+    getPersonalizedJobsForCandidate(session.user.id, { limit: 4 }),
   ]);
 
   const activeApplicationsCount = applications.filter(
@@ -256,6 +259,13 @@ export default async function CandidateHomePage() {
           <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </Link>
       </div>
+
+      <RecommendedJobsSection
+        items={recommendations.items}
+        hasProfileSignal={recommendations.hasProfileSignal}
+        showColdStart
+        variant="dashboard"
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="shadow-[var(--shadow-crisp)]">

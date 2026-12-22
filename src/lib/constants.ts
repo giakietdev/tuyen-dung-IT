@@ -199,3 +199,9 @@ export const DISPOSABLE_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
   "inboxbear.com",
   "moakt.com",
 ]);
+
+// v2.11 Smart Discovery, ATS Power-User & GitHub Sync SSOT Constants
+export const MAX_COMPARE_JOBS = 3;
+export const MAX_BULK_ATS_APPLICATIONS = 20;
+export const SALARY_BENCHMARK_MIN_SAMPLE = 3;
+export const GITHUB_SYNC_TIMEOUT_MS = 8_000;

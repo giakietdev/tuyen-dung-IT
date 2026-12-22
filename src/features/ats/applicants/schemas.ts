@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { APPLICATION_LIFECYCLE_STATES } from "@/db/schema/ats";
-import { REJECTION_REASON_CODES } from "@/lib/constants";
+import {
+  MAX_BULK_ATS_APPLICATIONS,
+  REJECTION_REASON_CODES,
+} from "@/lib/constants";
 
 export const KNOCKOUT_FILTER_OPTIONS = ["all", "passed", "failed"] as const;
 export type KnockoutFilterOption = (typeof KNOCKOUT_FILTER_OPTIONS)[number];
@@ -63,6 +66,33 @@ export const rejectApplicationSchema = z.object({
   ),
 });
 
+const bulkApplicationIdsSchema = z
+  .array(z.uuid("Mã hồ sơ ứng tuyển không hợp lệ."))
+  .min(1, "Vui lòng chọn ít nhất 1 hồ sơ ứng tuyển.")
+  .max(
+    MAX_BULK_ATS_APPLICATIONS,
+    `Chỉ được thao tác tối đa ${MAX_BULK_ATS_APPLICATIONS} hồ sơ mỗi lượt.`
+  );
+
+export const bulkMoveApplicationStageSchema = z.object({
+  jobId: z.uuid("Mã tin tuyển dụng không hợp lệ."),
+  applicationIds: bulkApplicationIdsSchema,
+  targetStageId: z.uuid("Mã vòng tuyển dụng đích không hợp lệ."),
+  internalNote: optionalPlainText(2000, "Ghi chú nội bộ tối đa 2.000 ký tự."),
+});
+
+export const bulkRejectApplicationsSchema = z.object({
+  jobId: z.uuid("Mã tin tuyển dụng không hợp lệ."),
+  applicationIds: bulkApplicationIdsSchema,
+  rejectionReasonCode: z.enum(REJECTION_REASON_CODES, {
+    error: "Lý do từ chối không hợp lệ.",
+  }),
+  rejectionNotePlain: optionalPlainText(
+    1000,
+    "Ghi chú từ chối gửi ứng viên tối đa 1.000 ký tự."
+  ),
+});
+
 export type ListJobApplicantsFilterInput = z.input<typeof listJobApplicantsFilterSchema>;
 export type ParsedListJobApplicantsFilter = z.output<typeof listJobApplicantsFilterSchema>;
 export type MoveApplicationStageInput = z.input<typeof moveApplicationStageSchema>;
@@ -70,3 +100,5 @@ export type AddApplicationInternalNoteInput = z.input<
   typeof addApplicationInternalNoteSchema
 >;
 export type RejectApplicationInput = z.input<typeof rejectApplicationSchema>;
+export type BulkMoveApplicationStageInput = z.input<typeof bulkMoveApplicationStageSchema>;
+export type BulkRejectApplicationsInput = z.input<typeof bulkRejectApplicationsSchema>;

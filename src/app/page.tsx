@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -34,8 +35,14 @@ import {
   listSkillsWithActiveCounts,
   searchPublicJobs,
 } from "@/features/jobs/queries";
+import {
+  getPersonalizedJobsForCandidate,
+  type PersonalizedJobsResult,
+} from "@/features/jobs/recommendations";
+import { RecommendedJobsSection } from "@/features/jobs/components/recommended-jobs-section";
 import { listVerifiedCompanies } from "@/features/companies/queries";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
+import { auth } from "@/lib/auth";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import {
   isPortfolioDemoOrg,
@@ -148,6 +155,16 @@ export default async function HomePage() {
     listSkillsWithActiveCounts(),
     listVerifiedCompanies({ page: 1, pageSize: 4 }),
   ]);
+
+  let personalizedJobs: PersonalizedJobsResult | null = null;
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (session?.user?.id) {
+      personalizedJobs = await getPersonalizedJobsForCandidate(session.user.id, { limit: 4 });
+    }
+  } catch {
+    personalizedJobs = null;
+  }
 
   const popularSkills = allSkills
     .filter((skill) => skill.activeJobsCount > 0 || skill.isFeaturedSeo)
@@ -365,6 +382,15 @@ export default async function HomePage() {
                   </span>
                 </div>
               </section>
+
+              {personalizedJobs && personalizedJobs.hasProfileSignal && personalizedJobs.items.length > 0 ? (
+                <RecommendedJobsSection
+                  items={personalizedJobs.items}
+                  hasProfileSignal={personalizedJobs.hasProfileSignal}
+                  variant="home"
+                  className="vn-reveal"
+                />
+              ) : null}
 
               <section aria-label="Việc làm IT nổi bật" className="vn-reveal">
                 <SectionHeading
