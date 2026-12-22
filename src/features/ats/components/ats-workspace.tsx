@@ -314,10 +314,10 @@ export function AtsWorkspace({
       {/* Top ATS Action Bar */}
       <div
         data-testid="ats-top-action-bar"
-        className="flex shrink-0 flex-col items-stretch gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+        className="flex shrink-0 flex-col items-stretch gap-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5"
       >
-        <div className="flex min-w-0 flex-1 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-2.5">
-          <div className="flex w-full min-w-0 max-w-full flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] sm:max-w-[400px]">
+        <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-2.5">
+          <div className="flex min-w-[200px] flex-1 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] xl:max-w-[400px]">
             <Briefcase
               className="h-4 w-4 shrink-0 text-[var(--accent-sky)]"
               strokeWidth={1.75}
@@ -348,7 +348,7 @@ export function AtsWorkspace({
           </Badge>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant={showFunnel ? "default" : "outline"}
