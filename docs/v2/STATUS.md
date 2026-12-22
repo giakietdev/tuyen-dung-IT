@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.11 Smart Discovery, ATS Power-User & GitHub OAuth Sync — Full Gate PASS, sẵn sàng Release**) · **Production Live:** `main` (`230bd25`, **v2.10 + 7-Rule Guardrail + Copilot Greeting LIVE**, deploy `dpl_7XvVSWP7JEpaYSUVefQEQP4MDjHs`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.11 PASS 100% trên `v2` (`0` DB migrations · `0` LLM tokens · `78/78` files · `599/599` tests PASS · `build` PASS · Local Preview `1440`/`390` PASS · chờ duyệt Cutover `main`)**
+- **Nhánh đang phát triển:** `v2` (**v2.11 Smart Discovery, ATS Power-User & GitHub OAuth Sync — LIVE Production, sẵn sàng `/plan v2.12`**) · **Production Live:** `main` (`8d72147`, **v2.11 LIVE**, deploy `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.11 LIVE trên Production `https://vnitjobs.me` (`0` DB migrations · `0` LLM tokens · `78/78` files · `599/599` tests PASS · `build` PASS · Live Smoke `12/12` PASS · `0` Vercel runtime errors)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -443,9 +443,9 @@ Triển khai toàn bộ **4/4 `P1` · 16/16 `P2` · 7/9 `P3`** từ phiên Thanh
 
 ---
 
-## v2.11 Smart Discovery, ATS Power-User & GitHub OAuth Sync (`v2` — Wave 1 Nhóm A, Option A · `0` DB Migrations · `0` LLM Tokens) — `DONE (READY FOR RELEASE)`
+## v2.11 Smart Discovery, ATS Power-User & GitHub OAuth Sync (`v2` → `main` — Wave 1 Nhóm A, Option A · `0` DB Migrations · `0` LLM Tokens) — `DONE (LIVE)`
 
-Triển khai qua `/swarm` 3 track song song hoàn toàn tách biệt (`8fdb620..ef5acb2`, **5 atomic commits** trên nhánh `v2`, `0` xung đột merge, `0` DB migrations, `0` token Gemini LLM):
+Triển khai qua `/swarm` 3 track song song hoàn toàn tách biệt + 1 commit polish responsive ATS sau kiểm thử đăng nhập trực tiếp (`8fdb620..e9ede89`, **7 atomic commits** trên nhánh `v2`, `0` xung đột merge, `0` DB migrations, `0` token Gemini LLM):
 
 - **Stage 0 Foundation (`8fdb620`):** Hằng số SSOT (`MAX_COMPARE_JOBS = 3`, `MAX_BULK_ATS_APPLICATIONS = 20`, `SALARY_BENCHMARK_MIN_SAMPLE = 3`, `GITHUB_SYNC_TIMEOUT_MS = 8_000`), rate-limit bucket `"github_sync"` (`10/h`), SVG `<GitHubLogoIcon />` và trọn bộ `121` key `src/messages/vi.json`.
 - **Track 1 — Smart Discovery, Job Compare Drawer & IT Salary Benchmark (`321e6d9`, `ef5acb2`):**
@@ -461,10 +461,15 @@ Triển khai qua `/swarm` 3 track song song hoàn toàn tách biệt (`8fdb620..
   - **GitHub OAuth + PM-003 Guard:** Optional `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` qua `sanitizeEnvString()` (PM-012), nút GitHub tự ẩn sạch khi chưa cấu hình; `src/lib/auth.ts` khóa tường minh `accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: true, allowDifferentEmails: false }`; Việt hóa lỗi OAuth linking.
   - **GitHub Public Repos Skill Sync:** `github-sync.ts` (không `"use server"` — PM-013) chặn SSRF bằng regex username GitHub, timeout `8_000ms` (PM-007), rate-limit `"github_sync"` (`10/h`), cache 15 phút, không bao giờ trả `accessToken` về client, ánh xạ deterministic ngôn ngữ/topic sang catalog `skills` + top 6 repos (bỏ fork/archived); tách `/candidate/profile/page.tsx` thành batch `3 + 2` (PM-011); `<GithubSyncDialog>` cho phép tick chọn và gộp không phá dữ liệu cũ.
 
-### Bằng Chứng Nghiệm Thu Full Gate v2.11 (`v2 @ ef5acb2`)
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.11 (`v2 @ e9ede89` → `main @ 8d72147`)
 - `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
 - `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
 - `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**78/78 test files · 599/599 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts` + 5 suite mới `v211-discovery-compare-salary` `10/10`, `v211-recommendations-benchmark` `1/1`, `v211-ats-power-user` `13/13`, `v211-ats-bulk-read-receipt` `3/3`, `v211-github-oauth-sync` `13/13`)
-- `pnpm build` (`next build`): **PASS** (`0` errors, `12/12` static pages, gồm `/api/v1/jobs/compare` & `/api/v1/salary/benchmark`)
+- `pnpm build` (`next build`): **PASS** (`2.9s` compile, `0` errors, `12/12` static pages, gồm `/api/v1/jobs/compare` & `/api/v1/salary/benchmark`)
 - Bất biến schema & i18n: `0` DB migrations (`drizzle/**`, `src/db/schema/**` không đổi), `121/121` key `t(...)` mới khớp `vi.json` (`MISSING_KEYS=[]`).
-- Local Browser Visual QA (`http://localhost:3000`, Desktop `1440×900` & Mobile `390×844`): **4/4 PASS** (`/search` Compare Tray + Drawer 3 cột, `/auth/sign-in` tự ẩn Tray & không lộ nút GitHub chết, `/salary` Benchmark P25/P50/P75 + áp dụng lên máy tính, `/` Homepage), `0` console error, `0` HTTP 5xx, `0` horizontal overflow.
+- Local Browser Visual QA (`http://localhost:3000`):
+  - **Public & Mobile (`1440×900` & `390×844`):** **4/4 PASS** (`/search` Compare Tray + Drawer 3 cột, `/auth/sign-in`, `/salary` Benchmark P25/P50/P75 + áp dụng lên máy tính, `/` Homepage), `0` console error, `0` HTTP 5xx, `0` overflow.
+  - **Authenticated Candidate & HR (`dev.minh@example.com` + `hr-lead@techviet.vn`):** **9/9 PASS** (`/` & `/candidate` Personalized Feed, `/candidate/profile` GitHub Sync live scan `vercel` `82` repos/`17` skills, `/candidate/applications`, `/workspace/techviet-labs/jobs/new` Salary Benchmark live hint, `/workspace/techviet-labs/applicants` Mini Funnel + phím `?` modal) + bắt & vá ngay lỗi co `<select>` trên thanh ATS ở độ rộng trung bình (`e9ede89`, `21.6px` → `481.25px`, `0` overflow).
+- **Production Cutover LIVE (`main @ 8d72147`, `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`, `READY` trong `86.7s`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**12/12 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/salary` `200`, `GET /api/v1/salary/benchmark` `200` (`sampleCount: 9, p25GrossVnd: 23000000`), `GET /api/v1/salary/benchmark?level=senior&city=ho-chi-minh` `200` (`isLowSample: true`), `GET /api/v1/jobs/compare?ids=invalid-uuid` & empty `400` (`private, no-store`), `/auth/sign-in` `200` + `noindex, nofollow`, `/candidate` & `/admin` `307` + `noindex, nofollow`, `POST /api/ai/copilot` greeting `200` (`blocked: false`).
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`): **`0` bản ghi lỗi**.
