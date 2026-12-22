@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { Pause, Play } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
 
 export interface MarqueePauseButtonProps {
   paused: boolean;
@@ -23,6 +23,7 @@ export function MarqueePauseButton({
   tone = "light",
   className,
 }: MarqueePauseButtonProps) {
+  const t = useT();
   const Icon = paused ? Play : Pause;
   return (
     <button

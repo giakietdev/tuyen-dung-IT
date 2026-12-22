@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, MailCheck, Send } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { translateAuthError } from "@/features/auth/error-messages";
 import { verifyEmailSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 
 export interface VerifyEmailFormProps {
@@ -23,6 +23,7 @@ export interface VerifyEmailFormProps {
 type FieldErrors = Partial<Record<"email" | "otp", string>>;
 
 export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailFormProps) {
+  const t = useT();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
 
@@ -67,13 +68,13 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         type: "email-verification",
       });
       if (result.error) {
-        setFormError(translateAuthError(result.error, "Không thể gửi mã OTP lúc này."));
+        setFormError(translateAuthError(result.error, t("authUi.forms.otpSendError")));
         return;
       }
       setOtpSent(true);
-      toast.success("Đã gửi mã xác thực 6 chữ số đến email của bạn.");
+      toast.success(t("authUi.forms.verifyOtpSentToast"));
     } catch {
-      setFormError("Không thể kết nối máy chủ gửi OTP. Vui lòng thử lại.");
+      setFormError(t("authUi.forms.otpServerError"));
     } finally {
       setIsSending(false);
     }
@@ -105,15 +106,15 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         otp: parsed.data.otp,
       });
       if (result.error) {
-        setFormError(translateAuthError(result.error, "Mã OTP không đúng hoặc đã hết hạn."));
+        setFormError(translateAuthError(result.error, t("authUi.forms.otpInvalidOrExpired")));
         shake();
         return;
       }
-      toast.success("Xác thực email thành công.");
+      toast.success(t("authUi.forms.verifyEmailSuccess"));
       router.push(safeNext);
       router.refresh();
     } catch {
-      setFormError("Không thể xác thực OTP lúc này. Vui lòng thử lại.");
+      setFormError(t("authUi.forms.verifyOtpError"));
       shake();
     } finally {
       setIsVerifying(false);
@@ -139,7 +140,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
             className="flex items-start gap-2 rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] px-3 py-2.5 text-sm text-[var(--status-success-text)]"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>Mã OTP có hiệu lực trong 5 phút. Kiểm tra hộp thư đến hoặc thư mục Spam.</span>
+            <span>{t("authUi.forms.verifyOtpSentNotice")}</span>
           </div>
         ) : null}
 
@@ -153,7 +154,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
               autoComplete="username"
               spellCheck={false}
               required
-              placeholder="ban@congty.vn"
+              placeholder={t("authUi.forms.emailPlaceholder")}
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
@@ -177,7 +178,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
               ) : (
                 <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span>Gửi OTP</span>
+              <span>{t("authUi.forms.sendOtpShort")}</span>
             </Button>
           </div>
           {fieldErrors.email ? (
@@ -192,7 +193,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={otpId}>Mã xác thực OTP (6 chữ số)</Label>
+          <Label htmlFor={otpId}>{t("authUi.forms.otpLabel")}</Label>
           <Input
             id={otpId}
             name="otp"
@@ -241,7 +242,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
           href="/auth/sign-in"
           className="font-semibold text-[var(--accent-primary)] hover:underline"
         >
-          Quay lại trang {t("common.signIn").toLowerCase()}
+          {t("authUi.forms.backToSignIn")}
         </Link>
       </p>
     </div>

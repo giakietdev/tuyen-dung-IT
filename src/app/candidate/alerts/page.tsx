@@ -5,17 +5,20 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireSession } from "@/features/auth/guards";
 import { AlertsManager } from "@/features/candidate/engagement/components/alerts-manager";
 import { listUserJobAlerts } from "@/features/candidate/engagement/queries";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("engagement.alertsTitle"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("engagement.alertsTitle"),
+  };
+}
 
 export default async function CandidateAlertsPage() {
-  const session = await requireSession();
+  const [{ t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const alerts = await listUserJobAlerts(session.user.id);
 
   return (

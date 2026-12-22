@@ -21,8 +21,9 @@ import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
 
 export interface CandidateShellUser {
   name: string;
@@ -142,6 +143,7 @@ export function CandidateShell({
   initialWelcomeOpen = false,
   initialUnreadNotificationsCount = 0,
 }: CandidateShellProps) {
+  const t = useT();
   const pathname = usePathname();
   const activePath = currentPath ?? pathname ?? "";
   const [copilotOpen, setCopilotOpen] = React.useState(false);
@@ -186,7 +188,7 @@ export function CandidateShell({
             </Link>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3 text-right">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 text-right">
             <button
               type="button"
               onClick={() => setCopilotOpen(true)}
@@ -198,6 +200,7 @@ export function CandidateShell({
                 {t("nav.aiShortcut")}
               </kbd>
             </button>
+            <LanguageSwitcher size="sm" />
             <NotificationBell initialUnreadCount={initialUnreadNotificationsCount} />
             <div className="hidden sm:block">
               <div className="text-sm font-medium leading-tight text-[var(--text-primary)]">
@@ -212,7 +215,7 @@ export function CandidateShell({
         <div className="relative border-t border-[var(--border-default)] bg-[var(--bg-surface)]/90">
           <nav
             ref={navRef}
-            aria-label="Điều hướng ứng viên"
+            aria-label={t("shellUi.candidateNavAria")}
             className="vn-no-scrollbar mx-auto flex w-full max-w-[1200px] items-center gap-1.5 overflow-x-auto px-4 py-2 pr-10 sm:px-6 md:pr-6 lg:px-8"
           >
             {CANDIDATE_NAV_ITEMS.map((item) => {

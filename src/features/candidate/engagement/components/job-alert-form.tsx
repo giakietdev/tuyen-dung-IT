@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { BellPlus, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,8 +12,8 @@ import {
   type CreateJobAlertActionResult,
 } from "@/features/candidate/engagement/actions";
 import type { JobAlertFiltersInput } from "@/features/candidate/engagement/schemas";
+import type { Locale, Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface JobAlertFormProps {
@@ -29,19 +30,23 @@ export interface JobAlertFormProps {
   className?: string;
 }
 
-function buildFilterSummaryChips(filters?: JobAlertFiltersInput): string[] {
+function buildFilterSummaryChips(
+  filters: JobAlertFiltersInput | undefined,
+  locale: Locale,
+  t: Translator,
+): string[] {
   if (!filters) {
     return [];
   }
   const chips: string[] = [];
   if (filters.q && filters.q.trim().length > 0) {
-    chips.push(`Từ khóa: ${filters.q.trim()}`);
+    chips.push(t("candidateUi.alerts.chipKeywordPlain", { q: filters.q.trim() }));
   }
   if (filters.skills && filters.skills.length > 0) {
-    chips.push(`Kỹ năng: ${filters.skills.join(", ")}`);
+    chips.push(t("candidateUi.alerts.chipSkills", { skills: filters.skills.join(", ") }));
   }
   if (filters.city) {
-    chips.push(formatCityLabel(filters.city));
+    chips.push(formatCityLabel(filters.city, locale));
   }
   if (filters.workingForm && filters.workingForm.length > 0) {
     chips.push(filters.workingForm.map((wf) => t(`jobs.workingForms.${wf}`)).join(", "));
@@ -64,6 +69,7 @@ export function JobAlertForm({
   onSubmitAlert,
   className,
 }: JobAlertFormProps) {
+  const { locale, t } = useI18n();
   const emailId = React.useId();
   const keywordId = React.useId();
   const frequencyId = React.useId();
@@ -77,7 +83,7 @@ export function JobAlertForm({
   } | null>(null);
   const [isPending, startTransition] = React.useTransition();
 
-  const filterChips = compact ? buildFilterSummaryChips(filters) : [];
+  const filterChips = compact ? buildFilterSummaryChips(filters, locale, t) : [];
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,7 +93,7 @@ export function JobAlertForm({
     if (!isSignedIn && !trimmedEmail) {
       setStatusMessage({
         type: "error",
-        text: "Vui lòng nhập địa chỉ email để nhận thông báo việc làm.",
+        text: t("candidateUi.alerts.emailRequiredError"),
       });
       return;
     }
@@ -137,7 +143,7 @@ export function JobAlertForm({
         </CardTitle>
         <p className="text-xs leading-relaxed text-[var(--text-muted)]">
           {compact
-            ? "Nhận email khi có vị trí IT mới khớp bộ lọc tìm kiếm hiện tại. Hủy đăng ký 1 chạm bất kỳ lúc nào."
+            ? t("candidateUi.alerts.compactSubtitle")
             : t("engagement.alertsSubtitle")}
         </p>
       </CardHeader>
@@ -160,14 +166,14 @@ export function JobAlertForm({
           {!compact ? (
             <div className="flex flex-col gap-1.5">
               <label htmlFor={keywordId} className="text-xs font-medium text-[var(--text-primary)]">
-                Từ khóa vị trí hoặc kỹ năng
+                {t("candidateUi.alerts.keywordLabel")}
               </label>
               <Input
                 id={keywordId}
                 type="text"
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
-                placeholder="VD: Senior Backend Go, Next.js Remote..."
+                placeholder={t("candidateUi.alerts.keywordPlaceholder")}
                 maxLength={120}
               />
             </div>
@@ -183,7 +189,7 @@ export function JobAlertForm({
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="ban@example.com"
+              placeholder={t("candidateUi.alerts.emailPlaceholder")}
               required={!isSignedIn}
               autoComplete="email"
             />

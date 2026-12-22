@@ -4,8 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface SignOutButtonProps {
@@ -14,6 +14,7 @@ export interface SignOutButtonProps {
 }
 
 export function SignOutButton({ className, compact = false }: SignOutButtonProps) {
+  const t = useT();
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
 
@@ -24,7 +25,7 @@ export function SignOutButton({ className, compact = false }: SignOutButtonProps
       await authClient.signOut();
     } catch {
       setPending(false);
-      toast.error("Không thể đăng xuất lúc này. Vui lòng thử lại.");
+      toast.error(t("common.signOutError"));
       return;
     }
     router.push("/auth/sign-in");

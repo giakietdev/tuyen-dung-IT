@@ -4,17 +4,20 @@ import { saveBuiltCvToVaultAction } from "@/features/candidate/cvs/actions";
 import { getCvBuilderInitialData } from "@/features/candidate/cvs/builder-service";
 import { CvBuilderStudio } from "@/features/candidate/cvs/components/cv-builder-studio";
 import { CV_TEMPLATE_IDS, type CvTemplateId } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("cvBuilder.pageTitle"),
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("cvBuilder.pageTitle"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 function parseTemplateParam(raw: string | string[] | undefined): CvTemplateId | undefined {
   const value = Array.isArray(raw) ? raw[0] : raw;

@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -45,7 +46,7 @@ import {
 } from "@/features/talent-pool/actions";
 import type { CandidateTalentInviteItem } from "@/features/talent-pool/schemas";
 import { COOLDOWN_DAYS } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 
 export interface CandidateCvOption {
@@ -61,7 +62,10 @@ export interface CandidateInvitesListProps {
   candidateCvs: readonly CandidateCvOption[];
 }
 
-function getInviteStatusBadge(status: TalentInviteStatus): {
+function getInviteStatusBadge(
+  status: TalentInviteStatus,
+  t: Translator,
+): {
   label: string;
   variant: NonNullable<BadgeProps["variant"]>;
 } {
@@ -81,13 +85,16 @@ function getInviteStatusBadge(status: TalentInviteStatus): {
   }
 }
 
-function formatJobSalary(job: {
-  isNegotiable: boolean;
-  salaryCurrency: SalaryCurrency;
-  salaryType: SalaryType;
-  salaryMin: number | null;
-  salaryMax: number | null;
-}): string {
+function formatJobSalary(
+  job: {
+    isNegotiable: boolean;
+    salaryCurrency: SalaryCurrency;
+    salaryType: SalaryType;
+    salaryMin: number | null;
+    salaryMax: number | null;
+  },
+  t: Translator,
+): string {
   if (job.isNegotiable || (job.salaryMin === null && job.salaryMax === null)) {
     return t("jobs.salaryNegotiable");
   }
@@ -99,8 +106,11 @@ function formatJobSalary(job: {
       return `${fmt(job.salaryMin)} – ${fmt(job.salaryMax)} (${typeLabel})`;
     }
     return job.salaryMin !== null
-      ? `Từ ${fmt(job.salaryMin)} (${typeLabel})`
-      : `Đến ${fmt(job.salaryMax ?? 0)} (${typeLabel})`;
+      ? t("candidateUi.talentPool.salaryFrom", { amount: fmt(job.salaryMin), type: typeLabel })
+      : t("candidateUi.talentPool.salaryUpTo", {
+          amount: fmt(job.salaryMax ?? 0),
+          type: typeLabel,
+        });
   }
 
   const fmtVnd = (val: number) => {
@@ -108,20 +118,26 @@ function formatJobSalary(job: {
     const formatted = Number.isInteger(millions)
       ? String(millions)
       : millions.toFixed(1).replace(/\.0$/, "");
-    return `${formatted} triệu`;
+    return t("candidateUi.talentPool.salaryMillionsUnit", { value: formatted });
   };
 
   if (job.salaryMin !== null && job.salaryMax !== null) {
     return `${fmtVnd(job.salaryMin)} – ${fmtVnd(job.salaryMax)} VND (${typeLabel})`;
   }
   return job.salaryMin !== null
-    ? `Từ ${fmtVnd(job.salaryMin)} VND (${typeLabel})`
-    : `Đến ${fmtVnd(job.salaryMax ?? 0)} VND (${typeLabel})`;
+    ? t("candidateUi.talentPool.salaryFrom", {
+        amount: `${fmtVnd(job.salaryMin)} VND`,
+        type: typeLabel,
+      })
+    : t("candidateUi.talentPool.salaryUpTo", {
+        amount: `${fmtVnd(job.salaryMax ?? 0)} VND`,
+        type: typeLabel,
+      });
 }
 
-function formatDateVn(value: Date | string): string {
+function formatDateLocal(value: Date | string, intlLocale: string): string {
   const date = typeof value === "string" ? new Date(value) : value;
-  return new Intl.DateTimeFormat("vi-VN", {
+  return new Intl.DateTimeFormat(intlLocale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -146,6 +162,7 @@ export function CandidateInvitesList({
   initialInvites,
   candidateCvs,
 }: CandidateInvitesListProps) {
+  const { locale, intlLocale, t } = useI18n();
   const router = useRouter();
   const [inviteOverrides, setInviteOverrides] = React.useState<
     Record<
@@ -223,13 +240,11 @@ export function CandidateInvitesList({
       return;
     }
     if (!selectedCvId) {
-      setAcceptError("Vui lòng chọn CV từ Kho CV trước khi đồng ý lời mời.");
+      setAcceptError(t("candidateUi.talentPool.selectCvRequiredError"));
       return;
     }
     if (!pdplConsent) {
-      setAcceptError(
-        "Bạn cần đồng ý chia sẻ thông tin liên hệ và CV theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15."
-      );
+      setAcceptError(t("candidateUi.talentPool.pdplConsentRequiredError"));
       return;
     }
 
@@ -309,11 +324,13 @@ export function CandidateInvitesList({
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <div>
               <p className="font-semibold">
-                Đã chấp nhận lời mời từ {acceptedBanner.orgName} cho vị trí {acceptedBanner.jobTitle}.
+                {t("candidateUi.talentPool.acceptedBannerTitle", {
+                  org: acceptedBanner.orgName,
+                  job: acceptedBanner.jobTitle,
+                })}
               </p>
               <p className="mt-0.5 text-xs opacity-90">
-                Đơn ứng tuyển của bạn đã được tạo với bản chụp CV bất biến và thông tin liên hệ đã
-                được mở cho doanh nghiệp.
+                {t("candidateUi.talentPool.acceptedBannerSubtext")}
               </p>
             </div>
           </div>
@@ -321,7 +338,7 @@ export function CandidateInvitesList({
             href={`/candidate/applications/${acceptedBanner.applicationId}`}
             className={buttonVariants({ variant: "default", size: "sm" })}
           >
-            <span>Xem đơn ứng tuyển</span>
+            <span>{t("candidateUi.talentPool.viewApplicationCta")}</span>
             <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </div>
@@ -345,7 +362,7 @@ export function CandidateInvitesList({
               href="/candidate/profile"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              <span>Cập nhật Hồ sơ IT</span>
+              <span>{t("candidateUi.talentPool.updateProfileCta")}</span>
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </CardContent>
@@ -353,10 +370,10 @@ export function CandidateInvitesList({
       ) : (
         <div className="flex flex-col gap-4">
           {invites.map((invite) => {
-            const statusBadge = getInviteStatusBadge(invite.status);
+            const statusBadge = getInviteStatusBadge(invite.status, t);
             const daysRemaining = computeDaysRemaining(invite.expiresAt);
-            const expiryDateLabel = formatDateVn(invite.expiresAt);
-            const salaryLabel = formatJobSalary(invite.job);
+            const expiryDateLabel = formatDateLocal(invite.expiresAt, intlLocale);
+            const salaryLabel = formatJobSalary(invite.job, t);
 
             return (
               <Card key={invite.id} data-testid={`candidate-invite-card-${invite.id}`}>
@@ -415,7 +432,7 @@ export function CandidateInvitesList({
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>{formatCityLabel(invite.job.citySlug)}</span>
+                            <span>{formatCityLabel(invite.job.citySlug, locale)}</span>
                           </span>
                         </CardDescription>
                       </div>
@@ -427,7 +444,11 @@ export function CandidateInvitesList({
                         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>
                           {t("invites.expiresLabel", { date: expiryDateLabel })}
-                          {invite.status === "pending" ? ` (còn ${daysRemaining} ngày)` : ""}
+                          {invite.status === "pending"
+                            ? t("candidateUi.talentPool.daysRemainingSuffix", {
+                                days: daysRemaining,
+                              })
+                            : ""}
                         </span>
                       </span>
                     </div>
@@ -437,7 +458,7 @@ export function CandidateInvitesList({
                 <CardContent className="flex flex-col gap-3 pb-4">
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3.5">
                     <p className="text-xs font-medium text-[var(--text-muted)]">
-                      Lời nhắn từ nhà tuyển dụng
+                      {t("candidateUi.talentPool.employerMessagePrefix")}
                       {invite.invitedByName ? ` (${invite.invitedByName})` : ""}:
                     </p>
                     <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[var(--text-primary)]">
@@ -447,8 +468,7 @@ export function CandidateInvitesList({
 
                   {invite.status === "pending" && !invite.job.isAcceptingApplications ? (
                     <p className="text-xs text-[var(--status-warning-text)]">
-                      Tin tuyển dụng này hiện không còn mở nhận hồ sơ nên bạn không thể chấp nhận
-                      lời mời.
+                      {t("candidateUi.talentPool.jobClosedForInviteNotice")}
                     </p>
                   ) : null}
                 </CardContent>
@@ -456,7 +476,7 @@ export function CandidateInvitesList({
                 <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-default)] pt-4">
                   <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                     <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Thông tin liên hệ được bảo vệ theo cơ chế Opt-In.</span>
+                    <span>{t("candidateUi.talentPool.optInProtectionHint")}</span>
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -486,7 +506,7 @@ export function CandidateInvitesList({
                         href={`/candidate/applications/${invite.resultingApplicationId}`}
                         className={buttonVariants({ variant: "default", size: "sm" })}
                       >
-                        <span>Xem đơn ứng tuyển</span>
+                        <span>{t("candidateUi.talentPool.viewApplicationCta")}</span>
                         <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                       </Link>
                     ) : null}
@@ -550,7 +570,7 @@ export function CandidateInvitesList({
                     {candidateCvs.map((cv) => (
                       <option key={cv.id} value={cv.id}>
                         {cv.label} ({cv.originalFilename} · {formatBytes(cv.fileSizeBytes)})
-                        {cv.isDefault ? " — Mặc định" : ""}
+                        {cv.isDefault ? t("candidateUi.talentPool.defaultCvDashSuffix") : ""}
                       </option>
                     ))}
                   </select>
@@ -631,7 +651,7 @@ export function CandidateInvitesList({
                   ) : (
                     <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>Xác nhận đồng ý & Nộp CV</span>
+                  <span>{t("candidateUi.talentPool.confirmAcceptAndSubmit")}</span>
                 </Button>
               </DialogFooter>
             </form>
@@ -648,7 +668,7 @@ export function CandidateInvitesList({
       >
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Xác nhận từ chối lời mời</DialogTitle>
+            <DialogTitle>{t("candidateUi.talentPool.declineDialogTitle")}</DialogTitle>
             {declineTarget ? (
               <DialogDescription>
                 {declineTarget.organization.name} — {declineTarget.job.title}
@@ -659,8 +679,9 @@ export function CandidateInvitesList({
           <div className="mt-4 flex flex-col gap-4">
             <div className="rounded-lg border border-[var(--status-warning)]/25 bg-[var(--status-warning-soft)] p-3.5 text-sm text-[var(--status-warning-text)]">
               <p className="font-medium">
-                Thời gian chờ{" "}
-                <span className="font-semibold tabular-nums">{COOLDOWN_DAYS}</span> ngày
+                {t("candidateUi.talentPool.cooldownPrefix")}{" "}
+                <span className="font-semibold tabular-nums">{COOLDOWN_DAYS}</span>{" "}
+                {t("candidateUi.talentPool.cooldownDaysSuffix")}
               </p>
               <p className="mt-1 text-xs leading-relaxed">{t("invites.declineConfirmNote")}</p>
             </div>
@@ -703,7 +724,7 @@ export function CandidateInvitesList({
                 ) : (
                   <XCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 )}
-                <span>Xác nhận từ chối</span>
+                <span>{t("candidateUi.talentPool.confirmDeclineAction")}</span>
               </Button>
             </DialogFooter>
           </div>

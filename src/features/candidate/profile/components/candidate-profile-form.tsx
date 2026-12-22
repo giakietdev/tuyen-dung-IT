@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import {
   CopilotCompassMark,
   FitGaugeDialIcon,
@@ -72,8 +73,8 @@ import {
   MAX_CV_COUNT_PER_CANDIDATE,
   PROFILE_COMPLETENESS_HIGH_TIER,
 } from "@/lib/constants";
-import { t, type MessageKey } from "@/lib/i18n";
-import { VN_LOCATIONS } from "@/lib/locations";
+import type { MessageKey } from "@/lib/i18n";
+import { getLocationDisplayName, VN_LOCATIONS } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
 export interface SkillOption {
@@ -191,6 +192,7 @@ export function CandidateProfileForm({
   githubAuthEnabled = false,
   githubConnected = false,
 }: CandidateProfileFormProps) {
+  const { locale, t } = useI18n();
   const skillNameBySlug = React.useMemo(() => {
     const map = new Map<string, string>();
     for (const opt of availableSkills) {
@@ -521,14 +523,14 @@ export function CandidateProfileForm({
           type: "error",
           message: translateAuthError(
             result.error,
-            "Không thể liên kết tài khoản GitHub lúc này. Vui lòng thử lại."
+            t("candidateUi.profile.githubLinkError")
           ),
         });
       }
     } catch {
       setFeedback({
         type: "error",
-        message: "Không thể kết nối máy chủ để liên kết GitHub. Vui lòng thử lại.",
+        message: t("candidateUi.profile.githubLinkServerError"),
       });
     } finally {
       setIsLinkingGithub(false);
@@ -550,13 +552,13 @@ export function CandidateProfileForm({
       setFeedback({
         type: "success",
         message: saveResult.consentLogged
-          ? `${t("candidateProfile.saveSuccess")} Đã ghi nhận lịch sử đồng ý Luật 91/2025/QH15.`
+          ? `${t("candidateProfile.saveSuccess")}${t("candidateUi.profile.saveConsentSuffix")}`
           : t("candidateProfile.saveSuccess"),
       });
     } catch {
       setFeedback({
         type: "error",
-        message: "Không thể lưu hồ sơ lúc này. Vui lòng thử lại.",
+        message: t("candidateUi.profile.saveError"),
       });
     } finally {
       setIsSaving(false);
@@ -574,7 +576,9 @@ export function CandidateProfileForm({
         if (!saveResult.ok) {
           setFeedback({
             type: "error",
-            message: `Không thể lưu thay đổi trước khi tạo CV PDF: ${saveResult.error}`,
+            message: t("candidateUi.profile.autoSaveBeforePdfError", {
+              error: saveResult.error,
+            }),
           });
           return;
         }
@@ -590,14 +594,14 @@ export function CandidateProfileForm({
       setFeedback({
         type: "success",
         message: autoSaved
-          ? `Đã tự động lưu hồ sơ & tạo CV PDF (${res.cv.label}).`
+          ? t("candidateUi.profile.autoSaveAndPdfSuccess", { label: res.cv.label })
           : `${t("candidateProfile.generatePdfSuccess")} (${res.cv.label})`,
         cvLink: true,
       });
     } catch {
       setFeedback({
         type: "error",
-        message: "Không thể tạo CV PDF từ hồ sơ lúc này. Vui lòng thử lại.",
+        message: t("candidateUi.profile.generatePdfError"),
       });
     } finally {
       setIsGeneratingPdf(false);
@@ -630,8 +634,7 @@ export function CandidateProfileForm({
               ) : null}
             </div>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Trích xuất kỹ năng, kinh nghiệm từ CV PDF hoặc quét kho mã nguồn công khai trên
-              GitHub vào biểu mẫu để bạn rà soát trước khi lưu.
+              {t("candidateUi.profile.autofillBarDesc")}
             </p>
           </div>
         </div>
@@ -717,16 +720,19 @@ export function CandidateProfileForm({
                 <span>{t("candidateProfile.completenessLabel")}</span>
               </CardTitle>
               <CardDescription className="mt-1">
-                Đạt từ{" "}
+                {t("candidateUi.profile.completenessDescPrefix")}{" "}
                 <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                   {PROFILE_COMPLETENESS_HIGH_TIER}%
                 </span>{" "}
-                để mở khóa hạn mức{" "}
+                {t("candidateUi.profile.completenessDescMiddle")}{" "}
                 <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                  {APPLY_LIMIT_HIGH_24H} đơn/24h
+                  {t("candidateUi.profile.completenessDescApps", { count: APPLY_LIMIT_HIGH_24H })}
                 </span>{" "}
-                (thay vì{" "}
-                <span className="tabular-nums">{APPLY_LIMIT_LOW_24H} đơn/24h</span>).
+                {t("candidateUi.profile.completenessDescInstead")}{" "}
+                <span className="tabular-nums">
+                  {t("candidateUi.profile.completenessDescApps", { count: APPLY_LIMIT_LOW_24H })}
+                </span>
+                ).
               </CardDescription>
             </div>
 
@@ -774,7 +780,10 @@ export function CandidateProfileForm({
             <div className="mt-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
               <span className="tabular-nums">0%</span>
               <span className="font-medium text-[var(--text-secondary)] tabular-nums">
-                Mốc {PROFILE_COMPLETENESS_HIGH_TIER}% ({APPLY_LIMIT_HIGH_24H} đơn/24h)
+                {t("candidateUi.profile.completenessMilestone", {
+                  tier: PROFILE_COMPLETENESS_HIGH_TIER,
+                  limit: APPLY_LIMIT_HIGH_24H,
+                })}
               </span>
               <span className="tabular-nums">100%</span>
             </div>
@@ -823,13 +832,12 @@ export function CandidateProfileForm({
                 {t("candidateProfile.openToWorkDescription")}
               </p>
               <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-                Tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15: mọi thay đổi trạng thái hiển thị
-                Talent Pool đều được lưu nhật ký đồng ý. Bạn có thể chặn công ty hiện tại tại{" "}
+                {t("candidateUi.profile.pdplNoticePrefix")}{" "}
                 <Link
                   href="/candidate/settings/privacy"
                   className="font-semibold text-[var(--accent-primary)] hover:underline"
                 >
-                  Cài đặt Riêng tư
+                  {t("candidateUi.profile.privacySettingsLink")}
                 </Link>
                 .
               </p>
@@ -864,11 +872,15 @@ export function CandidateProfileForm({
                   )}
                 />
               </span>
-              <span>{openToWork ? "Đang bật" : "Đang tắt"}</span>
+              <span>
+                {openToWork
+                  ? t("candidateUi.profile.switchOn")
+                  : t("candidateUi.profile.switchOff")}
+              </span>
             </button>
             {isOpenToWorkDirty ? (
               <Badge variant="warning" className="text-[11px]" data-testid="open-to-work-unsaved">
-                Chưa lưu — bấm Lưu thay đổi để áp dụng
+                {t("candidateUi.profile.openToWorkUnsaved")}
               </Badge>
             ) : null}
           </div>
@@ -900,7 +912,7 @@ export function CandidateProfileForm({
                 href="/candidate/cvs"
                 className="text-xs font-semibold underline underline-offset-4"
               >
-                Mở Kho CV
+                {t("candidateUi.profile.openCvVaultLink")}
               </Link>
             ) : null}
           </div>
@@ -910,11 +922,8 @@ export function CandidateProfileForm({
       {/* Core Information & Preferences */}
       <Card>
         <CardHeader>
-          <CardTitle>Thông tin chuyên môn & Mong muốn công việc</CardTitle>
-          <CardDescription>
-            Các thông tin này giúp nhà tuyển dụng đánh giá nhanh sự phù hợp về cấp bậc, khu vực và
-            mức lương.
-          </CardDescription>
+          <CardTitle>{t("candidateUi.profile.coreInfoTitle")}</CardTitle>
+          <CardDescription>{t("candidateUi.profile.coreInfoDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -928,7 +937,7 @@ export function CandidateProfileForm({
               id="profile-headline"
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
-              placeholder="VD: Senior Backend Engineer (Go / Node.js / PostgreSQL)"
+              placeholder={t("candidateUi.profile.headlinePlaceholder")}
               maxLength={180}
             />
           </div>
@@ -946,7 +955,7 @@ export function CandidateProfileForm({
               onChange={(e) => setLevel(e.target.value as JobLevel | "")}
               className={SELECT_CLASS}
             >
-              <option value="">Chọn cấp bậc...</option>
+              <option value="">{t("candidateUi.profile.selectLevelPlaceholder")}</option>
               {JOB_LEVELS.map((lvl) => (
                 <option key={lvl} value={lvl}>
                   {t(`jobs.levels.${lvl}` as MessageKey)}
@@ -969,7 +978,7 @@ export function CandidateProfileForm({
               max={50}
               value={yearsOfExperience}
               onChange={(e) => setYearsOfExperience(e.target.value)}
-              placeholder="VD: 4"
+              placeholder={t("candidateUi.profile.yoePlaceholder")}
               className="tabular-nums"
             />
           </div>
@@ -988,7 +997,7 @@ export function CandidateProfileForm({
               step={1_000_000}
               value={expectedSalary}
               onChange={(e) => setExpectedSalary(e.target.value)}
-              placeholder="VD: 35000000"
+              placeholder={t("candidateUi.profile.salaryPlaceholder")}
               className="tabular-nums"
             />
           </div>
@@ -1006,10 +1015,10 @@ export function CandidateProfileForm({
               onChange={(e) => setPreferredCitySlug(e.target.value)}
               className={SELECT_CLASS}
             >
-              <option value="">Chọn thành phố...</option>
+              <option value="">{t("candidateUi.profile.selectCityPlaceholder")}</option>
               {VN_LOCATIONS.map((loc) => (
                 <option key={loc.slug} value={loc.slug}>
-                  {loc.name}
+                  {getLocationDisplayName(loc, locale)}
                 </option>
               ))}
             </select>
@@ -1028,7 +1037,7 @@ export function CandidateProfileForm({
               onChange={(e) => setPreferredWorkingForm(e.target.value as WorkingForm | "")}
               className={SELECT_CLASS}
             >
-              <option value="">Chọn hình thức làm việc...</option>
+              <option value="">{t("candidateUi.profile.selectWorkingFormPlaceholder")}</option>
               {WORKING_FORMS.map((wf) => (
                 <option key={wf} value={wf}>
                   {t(`jobs.workingForms.${wf}` as MessageKey)}
@@ -1048,7 +1057,7 @@ export function CandidateProfileForm({
               id="profile-notice"
               value={noticePeriod}
               onChange={(e) => setNoticePeriod(e.target.value)}
-              placeholder="VD: Có thể nhận việc sau 30 ngày"
+              placeholder={t("candidateUi.profile.noticePlaceholder")}
               maxLength={80}
             />
           </div>
@@ -1058,14 +1067,14 @@ export function CandidateProfileForm({
               htmlFor="profile-phone"
               className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]"
             >
-              Số điện thoại liên hệ (ẩn khỏi Talent Pool)
+              {t("candidateUi.profile.phoneLabel")}
             </label>
             <Input
               id="profile-phone"
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="VD: 0901234567"
+              placeholder={t("candidateUi.profile.phonePlaceholder")}
               maxLength={30}
               className="tabular-nums"
             />
@@ -1082,7 +1091,7 @@ export function CandidateProfileForm({
               id="profile-bio"
               value={bio}
               onChange={(e) => setBio(e.target.value)}
-              placeholder="Tóm tắt thế mạnh kỹ thuật, kiến trúc hệ thống đã làm và mục tiêu nghề nghiệp..."
+              placeholder={t("candidateUi.profile.bioPlaceholder")}
               maxLength={2000}
               className={TEXTAREA_CLASS}
             />
@@ -1152,26 +1161,26 @@ export function CandidateProfileForm({
         <CardHeader>
           <CardTitle>{t("candidateProfile.skillsSection")}</CardTitle>
           <CardDescription>
-            Chọn kỹ năng từ danh mục chuẩn hoặc nhập kỹ năng riêng (tối đa{" "}
-            <span className="tabular-nums">40</span> kỹ năng).
+            {t("candidateUi.profile.skillsDescPrefix")}{" "}
+            <span className="tabular-nums">40</span> {t("candidateUi.profile.skillsDescSuffix")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-[1fr_140px_auto]">
             <div>
               <label htmlFor="skill-search-input" className="sr-only">
-                Tìm hoặc nhập kỹ năng
+                {t("candidateUi.profile.skillSearchAria")}
               </label>
               <Input
                 id="skill-search-input"
                 value={skillQuery}
                 onChange={(e) => setSkillQuery(e.target.value)}
-                placeholder="Tìm kỹ năng (TypeScript, Go, PostgreSQL, AWS...)"
+                placeholder={t("candidateUi.profile.skillSearchPlaceholder")}
               />
             </div>
             <div>
               <label htmlFor="skill-years-input" className="sr-only">
-                Số năm kinh nghiệm kỹ năng
+                {t("candidateUi.profile.skillYearsAria")}
               </label>
               <Input
                 id="skill-years-input"
@@ -1181,7 +1190,7 @@ export function CandidateProfileForm({
                 step={0.5}
                 value={skillYearsDraft}
                 onChange={(e) => setSkillYearsDraft(e.target.value)}
-                placeholder="Số năm"
+                placeholder={t("candidateUi.profile.skillYearsPlaceholder")}
                 className="tabular-nums"
               />
             </div>
@@ -1192,7 +1201,7 @@ export function CandidateProfileForm({
               disabled={!skillQuery.trim() || skills.length >= 40}
             >
               <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Thêm kỹ năng</span>
+              <span>{t("candidateUi.profile.addSkillAction")}</span>
             </Button>
           </div>
 
@@ -1224,12 +1233,12 @@ export function CandidateProfileForm({
                     <span>{displayName}</span>
                     {typeof item.years === "number" ? (
                       <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                        ({item.years} năm)
+                        {t("candidateUi.profile.skillYearsUnit", { years: item.years })}
                       </span>
                     ) : null}
                     <button
                       type="button"
-                      aria-label={`Xóa kỹ năng ${displayName}`}
+                      aria-label={t("candidateUi.profile.removeSkillAria", { name: displayName })}
                       onClick={() => removeSkill(idx)}
                       className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)]"
                     >
@@ -1241,8 +1250,9 @@ export function CandidateProfileForm({
             </div>
           ) : (
             <p className="text-sm text-[var(--text-muted)]">
-              Chưa có kỹ năng nào được thêm. Thêm ít nhất 1 kỹ năng để tăng{" "}
-              <span className="tabular-nums">+20%</span> độ hoàn thiện hồ sơ.
+              {t("candidateUi.profile.emptySkillsHintPrefix")}{" "}
+              <span className="tabular-nums">+20%</span>{" "}
+              {t("candidateUi.profile.emptySkillsHintSuffix")}
             </p>
           )}
         </CardContent>
@@ -1269,12 +1279,14 @@ export function CandidateProfileForm({
             disabled={workExperience.length >= 20}
           >
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Thêm kinh nghiệm</span>
+            <span>{t("candidateUi.profile.addExperienceAction")}</span>
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {workExperience.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)]">Chưa có mục kinh nghiệm làm việc.</p>
+            <p className="text-sm text-[var(--text-muted)]">
+              {t("candidateUi.profile.emptyExperience")}
+            </p>
           ) : (
             workExperience.map((item, idx) => (
               <div
@@ -1283,45 +1295,45 @@ export function CandidateProfileForm({
               >
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Input
-                    aria-label={`Công ty #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.companyAria", { index: idx + 1 })}
                     value={item.company}
                     onChange={(e) =>
                       setWorkExperience((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, company: e.target.value } : row))
                       )
                     }
-                    placeholder="Tên công ty *"
+                    placeholder={t("candidateUi.profile.companyPlaceholder")}
                   />
                   <Input
-                    aria-label={`Vai trò #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.roleAria", { index: idx + 1 })}
                     value={item.role ?? item.title ?? ""}
                     onChange={(e) =>
                       setWorkExperience((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, role: e.target.value } : row))
                       )
                     }
-                    placeholder="Chức danh / Vai trò"
+                    placeholder={t("candidateUi.profile.rolePlaceholder")}
                   />
                   <Input
-                    aria-label={`Thời gian #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.periodAria", { index: idx + 1 })}
                     value={item.period ?? ""}
                     onChange={(e) =>
                       setWorkExperience((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, period: e.target.value } : row))
                       )
                     }
-                    placeholder="VD: 03/2023 – Hiện tại"
+                    placeholder={t("candidateUi.profile.periodPlaceholder")}
                   />
                 </div>
                 <textarea
-                  aria-label={`Mô tả công việc #${idx + 1}`}
+                  aria-label={t("candidateUi.profile.workSummaryAria", { index: idx + 1 })}
                   value={item.summary ?? ""}
                   onChange={(e) =>
                     setWorkExperience((prev) =>
                       prev.map((row, i) => (i === idx ? { ...row, summary: e.target.value } : row))
                     )
                   }
-                  placeholder="Kết quả nổi bật, kiến trúc hệ thống, hiệu năng đã tối ưu..."
+                  placeholder={t("candidateUi.profile.workSummaryPlaceholder")}
                   className={TEXTAREA_CLASS}
                 />
                 <div className="flex justify-end">
@@ -1334,7 +1346,7 @@ export function CandidateProfileForm({
                     className="text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger-text)]"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Xóa mục</span>
+                    <span>{t("candidateUi.profile.removeItemAction")}</span>
                   </Button>
                 </div>
               </div>
@@ -1362,12 +1374,14 @@ export function CandidateProfileForm({
             disabled={projects.length >= 20}
           >
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Thêm dự án</span>
+            <span>{t("candidateUi.profile.addProjectAction")}</span>
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {projects.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)]">Chưa có dự án nổi bật.</p>
+            <p className="text-sm text-[var(--text-muted)]">
+              {t("candidateUi.profile.emptyProjects")}
+            </p>
           ) : (
             projects.map((item, idx) => (
               <div
@@ -1376,27 +1390,27 @@ export function CandidateProfileForm({
               >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Input
-                    aria-label={`Tên dự án #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.projectNameAria", { index: idx + 1 })}
                     value={item.name}
                     onChange={(e) =>
                       setProjects((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row))
                       )
                     }
-                    placeholder="Tên dự án *"
+                    placeholder={t("candidateUi.profile.projectNamePlaceholder")}
                   />
                   <Input
-                    aria-label={`Vai trò dự án #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.projectRoleAria", { index: idx + 1 })}
                     value={item.role ?? ""}
                     onChange={(e) =>
                       setProjects((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, role: e.target.value } : row))
                       )
                     }
-                    placeholder="Vai trò (VD: Tech Lead / Backend)"
+                    placeholder={t("candidateUi.profile.projectRolePlaceholder")}
                   />
                   <Input
-                    aria-label={`Công nghệ dự án #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.projectTechAria", { index: idx + 1 })}
                     value={item.techStack ?? ""}
                     onChange={(e) =>
                       setProjects((prev) =>
@@ -1405,10 +1419,10 @@ export function CandidateProfileForm({
                         )
                       )
                     }
-                    placeholder="Công nghệ (Next.js, PostgreSQL, Redis...)"
+                    placeholder={t("candidateUi.profile.projectTechPlaceholder")}
                   />
                   <Input
-                    aria-label={`Liên kết dự án #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.projectUrlAria", { index: idx + 1 })}
                     type="url"
                     value={item.url ?? ""}
                     onChange={(e) =>
@@ -1422,14 +1436,14 @@ export function CandidateProfileForm({
                   />
                 </div>
                 <textarea
-                  aria-label={`Mô tả dự án #${idx + 1}`}
+                  aria-label={t("candidateUi.profile.projectSummaryAria", { index: idx + 1 })}
                   value={item.summary ?? ""}
                   onChange={(e) =>
                     setProjects((prev) =>
                       prev.map((row, i) => (i === idx ? { ...row, summary: e.target.value } : row))
                     )
                   }
-                  placeholder="Bài toán, quy mô và kết quả đạt được..."
+                  placeholder={t("candidateUi.profile.projectSummaryPlaceholder")}
                   className={TEXTAREA_CLASS}
                 />
                 <div className="flex justify-end">
@@ -1440,7 +1454,7 @@ export function CandidateProfileForm({
                     className="text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger-text)]"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Xóa dự án</span>
+                    <span>{t("candidateUi.profile.removeProjectAction")}</span>
                   </Button>
                 </div>
               </div>
@@ -1461,7 +1475,7 @@ export function CandidateProfileForm({
               type="button"
               variant="outline"
               size="icon"
-              aria-label="Thêm học vấn"
+              aria-label={t("candidateUi.profile.addEducationAria")}
               onClick={() =>
                 setEducation((prev) => [...prev, { school: "", degree: "", period: "" }])
               }
@@ -1472,7 +1486,9 @@ export function CandidateProfileForm({
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {education.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">Chưa có thông tin học vấn.</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {t("candidateUi.profile.emptyEducation")}
+              </p>
             ) : (
               education.map((item, idx) => (
                 <div
@@ -1480,28 +1496,28 @@ export function CandidateProfileForm({
                   className="flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3"
                 >
                   <Input
-                    aria-label={`Trường học #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.schoolAria", { index: idx + 1 })}
                     value={item.school}
                     onChange={(e) =>
                       setEducation((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, school: e.target.value } : row))
                       )
                     }
-                    placeholder="Tên trường *"
+                    placeholder={t("candidateUi.profile.schoolPlaceholder")}
                   />
                   <Input
-                    aria-label={`Bằng cấp #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.degreeAria", { index: idx + 1 })}
                     value={item.degree ?? ""}
                     onChange={(e) =>
                       setEducation((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, degree: e.target.value } : row))
                       )
                     }
-                    placeholder="Chuyên ngành / Bằng cấp"
+                    placeholder={t("candidateUi.profile.degreePlaceholder")}
                   />
                   <div className="flex items-center gap-2">
                     <Input
-                      aria-label={`Niên khóa #${idx + 1}`}
+                      aria-label={t("candidateUi.profile.eduPeriodAria", { index: idx + 1 })}
                       value={item.period ?? ""}
                       onChange={(e) =>
                         setEducation((prev) =>
@@ -1510,13 +1526,13 @@ export function CandidateProfileForm({
                           )
                         )
                       }
-                      placeholder="VD: 2019 – 2023"
+                      placeholder={t("candidateUi.profile.eduPeriodPlaceholder")}
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Xóa học vấn #${idx + 1}`}
+                      aria-label={t("candidateUi.profile.removeEducationAria", { index: idx + 1 })}
                       onClick={() => setEducation((prev) => prev.filter((_, i) => i !== idx))}
                       className="shrink-0 text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)]"
                     >
@@ -1539,7 +1555,7 @@ export function CandidateProfileForm({
               type="button"
               variant="outline"
               size="icon"
-              aria-label="Thêm chứng chỉ"
+              aria-label={t("candidateUi.profile.addCertificateAria")}
               onClick={() =>
                 setCertificates((prev) => [...prev, { name: "", issuer: "", year: null }])
               }
@@ -1550,7 +1566,9 @@ export function CandidateProfileForm({
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {certificates.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">Chưa có chứng chỉ.</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {t("candidateUi.profile.emptyCertificates")}
+              </p>
             ) : (
               certificates.map((item, idx) => (
                 <div
@@ -1558,18 +1576,18 @@ export function CandidateProfileForm({
                   className="flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3"
                 >
                   <Input
-                    aria-label={`Tên chứng chỉ #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.certNameAria", { index: idx + 1 })}
                     value={item.name}
                     onChange={(e) =>
                       setCertificates((prev) =>
                         prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row))
                       )
                     }
-                    placeholder="Tên chứng chỉ *"
+                    placeholder={t("candidateUi.profile.certNamePlaceholder")}
                   />
                   <div className="flex items-center gap-2">
                     <Input
-                      aria-label={`Tổ chức cấp #${idx + 1}`}
+                      aria-label={t("candidateUi.profile.certIssuerAria", { index: idx + 1 })}
                       value={item.issuer ?? ""}
                       onChange={(e) =>
                         setCertificates((prev) =>
@@ -1578,10 +1596,10 @@ export function CandidateProfileForm({
                           )
                         )
                       }
-                      placeholder="Đơn vị cấp (AWS, GCP...)"
+                      placeholder={t("candidateUi.profile.certIssuerPlaceholder")}
                     />
                     <Input
-                      aria-label={`Năm cấp #${idx + 1}`}
+                      aria-label={t("candidateUi.profile.certYearAria", { index: idx + 1 })}
                       type="number"
                       min={1970}
                       max={2040}
@@ -1593,14 +1611,14 @@ export function CandidateProfileForm({
                           )
                         )
                       }
-                      placeholder="Năm"
+                      placeholder={t("candidateUi.profile.certYearPlaceholder")}
                       className="w-24 tabular-nums"
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Xóa chứng chỉ #${idx + 1}`}
+                      aria-label={t("candidateUi.profile.removeCertAria", { index: idx + 1 })}
                       onClick={() => setCertificates((prev) => prev.filter((_, i) => i !== idx))}
                       className="shrink-0 text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)]"
                     >
@@ -1623,7 +1641,7 @@ export function CandidateProfileForm({
               type="button"
               variant="outline"
               size="icon"
-              aria-label="Thêm ngoại ngữ"
+              aria-label={t("candidateUi.profile.addLanguageAria")}
               onClick={() =>
                 setLanguages((prev) => [...prev, { language: "", proficiency: "" }])
               }
@@ -1634,7 +1652,9 @@ export function CandidateProfileForm({
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {languages.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">Chưa có ngoại ngữ.</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {t("candidateUi.profile.emptyLanguages")}
+              </p>
             ) : (
               languages.map((item, idx) => (
                 <div
@@ -1642,7 +1662,7 @@ export function CandidateProfileForm({
                   className="flex items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3"
                 >
                   <Input
-                    aria-label={`Ngoại ngữ #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.langNameAria", { index: idx + 1 })}
                     value={item.language}
                     onChange={(e) =>
                       setLanguages((prev) =>
@@ -1651,10 +1671,10 @@ export function CandidateProfileForm({
                         )
                       )
                     }
-                    placeholder="Tiếng Anh *"
+                    placeholder={t("candidateUi.profile.langNamePlaceholder")}
                   />
                   <Input
-                    aria-label={`Trình độ #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.langProficiencyAria", { index: idx + 1 })}
                     value={item.proficiency ?? ""}
                     onChange={(e) =>
                       setLanguages((prev) =>
@@ -1669,7 +1689,7 @@ export function CandidateProfileForm({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={`Xóa ngoại ngữ #${idx + 1}`}
+                    aria-label={t("candidateUi.profile.removeLangAria", { index: idx + 1 })}
                     onClick={() => setLanguages((prev) => prev.filter((_, i) => i !== idx))}
                     className="shrink-0 text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)]"
                   >
@@ -1686,15 +1706,15 @@ export function CandidateProfileForm({
       <div className="sticky bottom-0 z-20 flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 p-4 shadow-[0_-4px_16px_rgba(9,9,11,0.06)] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
           <span>
-            Kho CV hiện có{" "}
+            {t("candidateUi.profile.stickyVaultPrefix")}{" "}
             <span className="font-semibold text-[var(--text-primary)] tabular-nums">
               {cvCount}/{MAX_CV_COUNT_PER_CANDIDATE}
             </span>{" "}
-            tệp PDF. Thay đổi chưa lưu sẽ tự động được lưu trước khi xuất CV PDF.
+            {t("candidateUi.profile.stickyVaultSuffix")}
           </span>
           {isDirty ? (
             <Badge variant="warning" className="text-[11px]" data-testid="profile-unsaved-badge">
-              Có thay đổi chưa lưu
+              {t("candidateUi.profile.unsavedChangesBadge")}
             </Badge>
           ) : null}
         </div>

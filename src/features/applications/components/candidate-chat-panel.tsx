@@ -10,6 +10,7 @@ import {
   AlertCircle,
   Loader2,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +28,6 @@ import type {
 } from "@/features/ats/messages/schemas";
 import { useRealtimeChannel } from "@/hooks/use-realtime-channel";
 import { ATS_CHAT_MAX_LENGTH } from "@/lib/constants";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CandidateChatPanelProps {
@@ -39,22 +39,6 @@ export interface CandidateChatPanelProps {
   ) => Promise<SendApplicationMessageActionResult>;
   onMarkRead?: (applicationId: string) => Promise<MarkApplicationMessagesReadActionResult>;
 }
-
-const VN_TIME_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-const VN_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
@@ -95,6 +79,29 @@ export function CandidateChatPanel({
   onSendMessage,
   onMarkRead,
 }: CandidateChatPanelProps) {
+  const { intlLocale, t } = useI18n();
+  const timeFormatter = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat(intlLocale, {
+        timeZone: "Asia/Ho_Chi_Minh",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }),
+    [intlLocale],
+  );
+  const dateFormatter = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat(intlLocale, {
+        timeZone: "Asia/Ho_Chi_Minh",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }),
+    [intlLocale],
+  );
   const [messages, setMessages] = React.useState<ApplicationMessageDto[]>(initialThread.messages);
   const [isReadOnly, setIsReadOnly] = React.useState(initialThread.isReadOnly);
   const [readOnlyReason, setReadOnlyReason] = React.useState<ChatReadOnlyReason | null>(
@@ -317,7 +324,7 @@ export function CandidateChatPanel({
           ) : (
             <Badge variant="outline" className="gap-1 text-[11px]">
               <Lock className="h-3 w-3 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-              <span>Chỉ đọc</span>
+              <span>{t("candidateUi.applications.chatReadOnlyBadge")}</span>
             </Badge>
           )}
         </div>
@@ -349,10 +356,10 @@ export function CandidateChatPanel({
                 >
                   <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                     <span className="font-medium text-[var(--text-secondary)]">
-                      {isCandidate ? "Bạn" : msg.senderName}
+                      {isCandidate ? t("candidateUi.applications.chatYouLabel") : msg.senderName}
                     </span>
                     <time className="tabular-nums">
-                      {VN_TIME_FORMATTER.format(toDate(msg.createdAt))}
+                      {timeFormatter.format(toDate(msg.createdAt))}
                     </time>
                   </div>
                   <div
@@ -405,7 +412,9 @@ export function CandidateChatPanel({
               </p>
               {readOnlyAt ? (
                 <p className="mt-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
-                  Khóa lưu trữ từ ngày {VN_DATE_FORMATTER.format(toDate(readOnlyAt))}
+                  {t("candidateUi.applications.chatArchivedFrom", {
+                    date: dateFormatter.format(toDate(readOnlyAt)),
+                  })}
                 </p>
               ) : null}
             </div>

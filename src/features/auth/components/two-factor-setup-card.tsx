@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { encode as encodeQrCode } from "uqr";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -88,6 +89,7 @@ function buildTotpQrSvgData(totpURI: string): { size: number; pathD: string } | 
 }
 
 function TotpQrCodeSvg({ totpURI }: { totpURI: string }) {
+  const t = useT();
   const qrData = React.useMemo(() => buildTotpQrSvgData(totpURI), [totpURI]);
   if (!qrData) {
     return null;
@@ -98,7 +100,7 @@ function TotpQrCodeSvg({ totpURI }: { totpURI: string }) {
       <svg
         data-testid="totp-qr-svg"
         role="img"
-        aria-label="Mã QR thiết lập xác thực hai lớp TOTP"
+        aria-label={t("authUi.twoFactorSetup.qrAria")}
         viewBox={`0 0 ${qrData.size} ${qrData.size}`}
         width={184}
         height={184}
@@ -110,7 +112,7 @@ function TotpQrCodeSvg({ totpURI }: { totpURI: string }) {
       </svg>
       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-sky-text)]">
         <QrCode className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
-        <span>Tạo nội bộ · Không gửi ra ngoài</span>
+        <span>{t("authUi.twoFactorSetup.qrLocalNote")}</span>
       </span>
     </div>
   );
@@ -121,6 +123,7 @@ export function TwoFactorSetupCard({
   userEmail,
   enforce2fa = false,
 }: TwoFactorSetupCardProps) {
+  const t = useT();
   const router = useRouter();
   const enablePasswordId = React.useId();
   const verifyCodeId = React.useId();
@@ -142,7 +145,7 @@ export function TwoFactorSetupCard({
 
     const parsed = twoFactorPasswordSchema.safeParse({ password });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Vui lòng nhập mật khẩu.");
+      setError(parsed.error.issues[0]?.message ?? t("authUi.twoFactorSetup.enterPasswordRequired"));
       return;
     }
 
@@ -153,7 +156,7 @@ export function TwoFactorSetupCard({
       });
 
       if (result.error || !result.data || !("totpURI" in result.data)) {
-        const message = result.error?.message || "Mật khẩu không chính xác hoặc không thể bật 2FA.";
+        const message = result.error?.message || t("authUi.twoFactorSetup.enableFailed");
         setError(message);
         toast.error(message);
         return;
@@ -167,9 +170,9 @@ export function TwoFactorSetupCard({
         backupCodes: result.data.backupCodes ?? [],
       });
       setPassword("");
-      toast.success("Đã tạo khóa TOTP. Quét hoặc nhập khóa bí mật rồi xác nhận mã 6 chữ số.");
+      toast.success(t("authUi.twoFactorSetup.totpCreatedToast"));
     } catch {
-      const message = "Không thể khởi tạo 2FA lúc này. Vui lòng thử lại.";
+      const message = t("authUi.twoFactorSetup.initFailed");
       setError(message);
       toast.error(message);
     } finally {
@@ -183,7 +186,7 @@ export function TwoFactorSetupCard({
 
     const parsed = twoFactorTotpSchema.safeParse({ code: totpCode });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Mã TOTP gồm đúng 6 chữ số.");
+      setError(parsed.error.issues[0]?.message ?? t("authUi.twoFactorSetup.totpDigitsError"));
       return;
     }
 
@@ -194,7 +197,7 @@ export function TwoFactorSetupCard({
       });
 
       if (result.error) {
-        const message = result.error.message || "Mã TOTP không chính xác. Vui lòng thử lại.";
+        const message = result.error.message || t("authUi.twoFactorSetup.totpInvalidError");
         setError(message);
         toast.error(message);
         return;
@@ -203,10 +206,10 @@ export function TwoFactorSetupCard({
       setEnabled(true);
       setPendingSetup(null);
       setTotpCode("");
-      toast.success("Đã kích hoạt xác thực hai lớp (2FA) thành công.");
+      toast.success(t("authUi.twoFactorSetup.enabledSuccess"));
       router.refresh();
     } catch {
-      const message = "Không thể xác minh mã TOTP lúc này.";
+      const message = t("authUi.twoFactorSetup.verifyFailed");
       setError(message);
       toast.error(message);
     } finally {
@@ -220,7 +223,7 @@ export function TwoFactorSetupCard({
 
     const parsed = twoFactorPasswordSchema.safeParse({ password: disablePassword });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Vui lòng nhập mật khẩu để tắt 2FA.");
+      setError(parsed.error.issues[0]?.message ?? t("authUi.twoFactorSetup.disablePasswordRequired"));
       return;
     }
 
@@ -231,7 +234,7 @@ export function TwoFactorSetupCard({
       });
 
       if (result.error) {
-        const message = result.error.message || "Không thể tắt 2FA. Kiểm tra lại mật khẩu.";
+        const message = result.error.message || t("authUi.twoFactorSetup.disableFailed");
         setError(message);
         toast.error(message);
         return;
@@ -239,10 +242,10 @@ export function TwoFactorSetupCard({
 
       setEnabled(false);
       setDisablePassword("");
-      toast.success("Đã tắt xác thực hai lớp (2FA).");
+      toast.success(t("authUi.twoFactorSetup.disabledSuccess"));
       router.refresh();
     } catch {
-      const message = "Không thể tắt 2FA lúc này.";
+      const message = t("authUi.twoFactorSetup.disableError");
       setError(message);
       toast.error(message);
     } finally {
@@ -254,10 +257,10 @@ export function TwoFactorSetupCard({
     try {
       await navigator.clipboard.writeText(secret);
       setCopiedSecret(true);
-      toast.success("Đã sao chép khóa bí mật TOTP.");
+      toast.success(t("authUi.twoFactorSetup.secretCopied"));
       setTimeout(() => setCopiedSecret(false), 2000);
     } catch {
-      toast.error("Trình duyệt không hỗ trợ sao chép tự động.");
+      toast.error(t("authUi.twoFactorSetup.clipboardUnsupported"));
     }
   }
 
@@ -265,10 +268,10 @@ export function TwoFactorSetupCard({
     try {
       await navigator.clipboard.writeText(codes.join("\n"));
       setCopiedBackupCodes(true);
-      toast.success("Đã sao chép toàn bộ mã dự phòng.");
+      toast.success(t("authUi.twoFactorSetup.backupCodesCopied"));
       setTimeout(() => setCopiedBackupCodes(false), 2000);
     } catch {
-      toast.error("Trình duyệt không hỗ trợ sao chép tự động.");
+      toast.error(t("authUi.twoFactorSetup.clipboardUnsupported"));
     }
   }
 
@@ -281,10 +284,10 @@ export function TwoFactorSetupCard({
         >
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <div className="flex flex-col gap-1">
-            <p className="font-semibold">Bắt buộc bật xác thực hai lớp (2FA) cho Quản trị viên</p>
+            <p className="font-semibold">{t("authUi.twoFactorSetup.enforceTitle")}</p>
             <p>
-              Tài khoản Quản trị hệ thống cần hoàn tất thiết lập TOTP 2FA trước khi truy cập bảng
-              điều khiển <span className="font-mono">/admin</span>.
+              {t("authUi.twoFactorSetup.enforceDescription")}{" "}
+              <span className="font-mono">/admin</span>.
             </p>
           </div>
         </div>
@@ -299,15 +302,16 @@ export function TwoFactorSetupCard({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Xác thực hai lớp (TOTP 2FA)</span>
+              <span>{t("authUi.twoFactorSetup.cardTitle")}</span>
             </CardTitle>
             <CardDescription>
-              Bảo vệ tài khoản <span className="font-mono text-xs">{userEmail}</span> bằng ứng dụng
-              xác thực (Google Authenticator, 1Password, Authy).
+              {t("authUi.twoFactorSetup.cardDescriptionPrefix")}{" "}
+              <span className="font-mono text-xs">{userEmail}</span>{" "}
+              {t("authUi.twoFactorSetup.cardDescriptionSuffix")}
             </CardDescription>
           </div>
           <Badge variant={enabled ? "success" : "warning"} className="shrink-0 whitespace-nowrap">
-            {enabled ? "Đang bật 2FA" : "Chưa bật 2FA"}
+            {enabled ? t("authUi.twoFactorSetup.statusEnabled") : t("authUi.twoFactorSetup.statusDisabled")}
           </Badge>
         </CardHeader>
 
@@ -329,14 +333,16 @@ export function TwoFactorSetupCard({
           {!enabled && !pendingSetup ? (
             <form onSubmit={handleStartEnable} noValidate className="flex max-w-md flex-col gap-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={enablePasswordId}>Xác nhận mật khẩu hiện tại</Label>
+                <Label htmlFor={enablePasswordId}>
+                  {t("authUi.twoFactorSetup.confirmCurrentPasswordLabel")}
+                </Label>
                 <Input
                   id={enablePasswordId}
                   name="password"
                   type="password"
                   autoComplete="current-password"
                   required
-                  placeholder="Nhập mật khẩu để tạo khóa TOTP"
+                  placeholder={t("authUi.twoFactorSetup.confirmCurrentPasswordPlaceholder")}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
@@ -348,7 +354,7 @@ export function TwoFactorSetupCard({
                   ) : (
                     <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>Bắt đầu thiết lập 2FA</span>
+                  <span>{t("authUi.twoFactorSetup.startSetupButton")}</span>
                 </Button>
               </div>
             </form>
@@ -358,11 +364,10 @@ export function TwoFactorSetupCard({
             <div className="flex flex-col gap-5">
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 sm:p-5">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Bước 1: Quét mã QR hoặc nhập khóa bí mật vào ứng dụng Authenticator
+                  {t("authUi.twoFactorSetup.step1Title")}
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Mở Google Authenticator, Authy hoặc 1Password, quét trực tiếp mã QR bên dưới hoặc
-                  chọn thêm tài khoản thủ công (Time-based / TOTP).
+                  {t("authUi.twoFactorSetup.step1Description")}
                 </p>
 
                 <div className="mt-4 grid gap-4 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
@@ -371,7 +376,7 @@ export function TwoFactorSetupCard({
                   <div className="flex min-w-0 flex-col gap-3">
                     <div>
                       <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                        Khóa bí mật nhập tay (Secret Key):
+                        {t("authUi.twoFactorSetup.secretKeyLabel")}
                       </p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         <code
@@ -391,14 +396,18 @@ export function TwoFactorSetupCard({
                           ) : (
                             <Copy className="h-4 w-4" strokeWidth={1.75} />
                           )}
-                          <span>{copiedSecret ? "Đã chép" : "Sao chép khóa"}</span>
+                          <span>
+                            {copiedSecret
+                              ? t("authUi.twoFactorSetup.copiedShort")
+                              : t("authUi.twoFactorSetup.copyKey")}
+                          </span>
                         </Button>
                       </div>
                     </div>
 
                     <details className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2">
                       <summary className="cursor-pointer select-none text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                        Cấu hình nâng cao (hiển thị đường dẫn otpauth://)
+                        {t("authUi.twoFactorSetup.advancedUriSummary")}
                       </summary>
                       <code
                         data-testid="totp-uri"
@@ -414,7 +423,7 @@ export function TwoFactorSetupCard({
                   <div className="mt-4 border-t border-[var(--border-default)] pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-[var(--text-primary)]">
-                        Mã dự phòng (lưu lại ở nơi an toàn):
+                        {t("authUi.twoFactorSetup.backupCodesLabel")}
                       </p>
                       <Button
                         type="button"
@@ -427,7 +436,11 @@ export function TwoFactorSetupCard({
                         ) : (
                           <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         )}
-                        <span>{copiedBackupCodes ? "Đã sao chép" : "Sao chép tất cả"}</span>
+                        <span>
+                          {copiedBackupCodes
+                            ? t("authUi.twoFactorSetup.copiedAll")
+                            : t("authUi.twoFactorSetup.copyAll")}
+                        </span>
                       </Button>
                     </div>
                     <ul
@@ -449,7 +462,7 @@ export function TwoFactorSetupCard({
 
               <form onSubmit={handleVerifyTotp} noValidate className="flex max-w-md flex-col gap-3">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={verifyCodeId}>Bước 2: Nhập mã 6 chữ số từ ứng dụng</Label>
+                  <Label htmlFor={verifyCodeId}>{t("authUi.twoFactorSetup.step2Label")}</Label>
                   <Input
                     id={verifyCodeId}
                     name="totpCode"
@@ -473,7 +486,7 @@ export function TwoFactorSetupCard({
                     ) : (
                       <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     )}
-                    <span>Xác nhận và kích hoạt 2FA</span>
+                    <span>{t("authUi.twoFactorSetup.confirmEnableButton")}</span>
                   </Button>
                   <Button
                     type="button"
@@ -485,7 +498,7 @@ export function TwoFactorSetupCard({
                     }}
                     disabled={isBusy}
                   >
-                    Hủy
+                    {t("common.cancel")}
                   </Button>
                 </div>
               </form>
@@ -495,8 +508,7 @@ export function TwoFactorSetupCard({
           {enabled ? (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] p-4 text-sm text-[var(--status-success-text)]">
-                Tài khoản của bạn đã được bảo vệ bằng xác thực hai lớp (TOTP 2FA). Mỗi lần đăng nhập
-                trên thiết bị mới sẽ yêu cầu mã 6 chữ số.
+                {t("authUi.twoFactorSetup.enabledBanner")}
               </div>
 
               <Separator />
@@ -507,14 +519,14 @@ export function TwoFactorSetupCard({
                 className="flex max-w-md flex-col gap-3"
               >
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={disablePasswordId}>Tắt 2FA (nhập mật khẩu để xác nhận)</Label>
+                  <Label htmlFor={disablePasswordId}>{t("authUi.twoFactorSetup.disableLabel")}</Label>
                   <Input
                     id={disablePasswordId}
                     name="disablePassword"
                     type="password"
                     autoComplete="current-password"
                     required
-                    placeholder="Nhập mật khẩu tài khoản"
+                    placeholder={t("authUi.twoFactorSetup.disablePlaceholder")}
                     value={disablePassword}
                     onChange={(event) => setDisablePassword(event.target.value)}
                   />
@@ -526,7 +538,7 @@ export function TwoFactorSetupCard({
                     ) : (
                       <ShieldOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     )}
-                    <span>Tắt xác thực hai lớp</span>
+                    <span>{t("authUi.twoFactorSetup.disableButton")}</span>
                   </Button>
                 </div>
               </form>

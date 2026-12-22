@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Target,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +23,6 @@ import {
   type GenerateCandidateInterviewPrepActionInput,
   type GenerateCandidateInterviewPrepActionResult,
 } from "@/features/ai/interview-prep-actions";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CandidateInterviewPrepCardProps {
@@ -53,6 +53,7 @@ export function CandidateInterviewPrepCard({
   initialHasAiConsent = false,
   onGeneratePrep,
 }: CandidateInterviewPrepCardProps) {
+  const t = useT();
   const [prep, setPrep] = React.useState<CandidateInterviewPrepResult | null>(initialPrep);
   const [hasAiConsent, setHasAiConsent] = React.useState<boolean>(initialHasAiConsent);
   const [consentChecked, setConsentChecked] = React.useState<boolean>(false);
@@ -179,9 +180,7 @@ export function CandidateInterviewPrepCard({
             {/* Deterministic fallback retry bar */}
             {prep.source === "deterministic_fallback" ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-900">
-                <span>
-                  Hệ thống tạm thời dùng bộ ôn tập tất định theo JD và kỹ năng hồ sơ của bạn.
-                </span>
+                <span>{t("candidateUi.applications.interviewPrepFallbackNotice")}</span>
                 <Button
                   type="button"
                   size="sm"

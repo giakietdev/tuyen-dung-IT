@@ -4,16 +4,19 @@ import { Badge } from "@/components/ui/badge";
 import { requireSession } from "@/features/auth/guards";
 import { MyReviewsManager } from "@/features/reviews/components/my-reviews-manager";
 import { listMyUnburnedReviews } from "@/features/reviews/queries";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("reviews.myReviews.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("reviews.myReviews.title"),
+  };
+}
 
 export default async function CandidateReviewsPage() {
-  const session = await requireSession();
+  const [{ t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const reviews = await listMyUnburnedReviews(session.user.id);
 
   return (
@@ -28,7 +31,7 @@ export default async function CandidateReviewsPage() {
           </p>
         </div>
         <Badge variant="outline" className="tabular-nums">
-          {reviews.length} đánh giá đang liên kết
+          {t("candidateUi.pages.reviews.linkedCountBadge", { count: reviews.length })}
         </Badge>
       </header>
 

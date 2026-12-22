@@ -14,6 +14,7 @@ import {
   Loader2,
   ArrowUpRight,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,6 @@ import type {
 } from "@/features/applications/schemas";
 import type { PublicJobScreeningQuestion } from "@/features/jobs/queries";
 import { formatVnDate } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ApplyJobDrawerProps {
@@ -67,6 +67,7 @@ export function ApplyJobDrawer({
   onOpenChange,
   onSubmitApplication,
 }: ApplyJobDrawerProps) {
+  const t = useT();
   const router = useRouter();
   const titleId = React.useId();
   const coverLetterId = React.useId();
@@ -148,15 +149,11 @@ export function ApplyJobDrawer({
       return;
     }
     if (!pdplConsent) {
-      setErrorMessage(
-        "Bạn cần đồng ý điều khoản xử lý dữ liệu cá nhân (Luật 91/2025/QH15) trước khi nộp hồ sơ.",
-      );
+      setErrorMessage(t("candidateUi.applications.pdplRequiredError"));
       return;
     }
     if (applyContext.isBlockedCompany && !confirmBlockedCompany) {
-      setErrorMessage(
-        "Vui lòng xác nhận bạn vẫn muốn nộp hồ sơ vào doanh nghiệp đang bị chặn.",
-      );
+      setErrorMessage(t("candidateUi.applications.blockedConfirmRequiredError"));
       return;
     }
 
@@ -236,7 +233,7 @@ export function ApplyJobDrawer({
                       : t("apply.alreadyAppliedBanner")}
                   </p>
                   <p className="mt-1 text-xs opacity-90">
-                    Mọi cập nhật vòng tuyển dụng đều hiển thị minh bạch trên trang Đơn ứng tuyển.
+                    {t("candidateUi.applications.applySuccessSubtext")}
                   </p>
                 </div>
               </div>
@@ -245,7 +242,7 @@ export function ApplyJobDrawer({
                   href={`/candidate/applications/${activeApplicationId}`}
                   className={cn(buttonVariants({ variant: "default", size: "default" }), "min-h-[40px]")}
                 >
-                  <span>Xem tiến trình hồ sơ</span>
+                  <span>{t("candidateUi.applications.viewApplicationTimeline")}</span>
                   <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
                 <Button
@@ -268,7 +265,7 @@ export function ApplyJobDrawer({
                 <div>
                   <p className="font-semibold">{t("apply.cooldownBanner")}</p>
                   <p className="mt-1 text-xs">
-                    Bạn có thể nộp lại vị trí này từ ngày{" "}
+                    {t("candidateUi.applications.reapplyFromPrefix")}{" "}
                     <span className="font-semibold tabular-nums">
                       {formatVnDate(cooldownDate)}
                     </span>
@@ -464,8 +461,8 @@ export function ApplyJobDrawer({
                             aria-labelledby={groupLabelId}
                           >
                             {[
-                              { value: "yes", label: "Có" },
-                              { value: "no", label: "Không" },
+                              { value: "yes", label: t("candidateUi.applications.answerYes") },
+                              { value: "no", label: t("candidateUi.applications.answerNo") },
                             ].map((opt) => {
                               const checked = currentVal === opt.value;
                               return (
@@ -499,7 +496,9 @@ export function ApplyJobDrawer({
                             required={question.isRequired}
                             className="flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
                           >
-                            <option value="">-- Chọn câu trả lời --</option>
+                            <option value="">
+                              {t("candidateUi.applications.selectAnswerPlaceholder")}
+                            </option>
                             {(question.optionsJson ?? []).map((opt) => (
                               <option key={opt} value={opt}>
                                 {opt}
@@ -523,7 +522,7 @@ export function ApplyJobDrawer({
                               }
                             }}
                             required={question.isRequired}
-                            placeholder="Nhập số..."
+                            placeholder={t("candidateUi.applications.numberPlaceholder")}
                           />
                         ) : (
                           <Input
@@ -533,7 +532,7 @@ export function ApplyJobDrawer({
                             onChange={(event) => updateAnswer(question.id, event.target.value)}
                             required={question.isRequired}
                             maxLength={1000}
-                            placeholder="Nhập câu trả lời của bạn..."
+                            placeholder={t("candidateUi.applications.textAnswerPlaceholder")}
                           />
                         )}
                       </div>
@@ -612,7 +611,7 @@ export function ApplyJobDrawer({
                       type="checkbox"
                       checked={aiCvProcessingConsent}
                       onChange={(event) => setAiCvProcessingConsent(event.target.checked)}
-                      aria-label="Cho phép AI (đã ẩn danh PII) hỗ trợ HR sàng lọc nhanh hồ sơ"
+                      aria-label={t("candidateUi.applications.aiConsentCheckboxAria")}
                       aria-describedby={aiConsentDescId}
                       className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
                     />

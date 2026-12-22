@@ -10,16 +10,19 @@ import { getCandidateGithubConnection } from "@/features/candidate/profile/githu
 import { getCandidateProfile } from "@/features/candidate/profile/service";
 import { listSkillsWithActiveCounts } from "@/features/jobs/queries";
 import { getServerEnv } from "@/lib/env";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("candidateProfile.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("candidateProfile.title"),
+  };
+}
 
 export default async function CandidateProfilePage() {
-  const session = await requireSession();
+  const [{ t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const env = getServerEnv();
   const githubAuthEnabled = Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
 

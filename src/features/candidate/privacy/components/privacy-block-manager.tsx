@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   Undo2,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +36,6 @@ import type {
   CandidatePrivacyBlocks,
 } from "@/features/candidate/privacy/service";
 import { FREE_WEBMAIL_DOMAINS } from "@/lib/constants";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface VerifiedCompanyOption {
@@ -72,6 +72,7 @@ export function PrivacyBlockManager({
   initialBlocks,
   verifiedCompanies,
 }: PrivacyBlockManagerProps) {
+  const t = useT();
   const [blockedCompanies, setBlockedCompanies] = React.useState<BlockedCompanyItem[]>(
     initialBlocks.companies
   );
@@ -187,11 +188,16 @@ export function PrivacyBlockManager({
 
       const cancelNote =
         res.result.cancelledInvitesCount > 0
-          ? ` Đã tự động hủy ${res.result.cancelledInvitesCount} lời mời đang chờ.`
+          ? t("candidateUi.privacy.cancelledInvitesSuffix", {
+              count: res.result.cancelledInvitesCount,
+            })
           : "";
       setFeedback({
         type: "success",
-        message: `Đã chặn "${res.result.organizationName}".${cancelNote}`,
+        message: t("candidateUi.privacy.blockedCompanySuccess", {
+          name: res.result.organizationName,
+          cancelNote,
+        }),
       });
     } finally {
       setBusyKey(null);
@@ -212,7 +218,7 @@ export function PrivacyBlockManager({
       );
       setFeedback({
         type: "success",
-        message: `Đã bỏ chặn công ty "${name}".`,
+        message: t("candidateUi.privacy.unblockedCompanySuccess", { name }),
       });
     } finally {
       setBusyKey(null);
@@ -223,15 +229,14 @@ export function PrivacyBlockManager({
     event.preventDefault();
     const raw = domainInput.trim();
     if (!raw) {
-      setFeedback({ type: "error", message: "Vui lòng nhập tên miền email doanh nghiệp." });
+      setFeedback({ type: "error", message: t("candidateUi.privacy.domainRequiredError") });
       return;
     }
 
     if (isFreeWebmailWarning) {
       setFeedback({
         type: "error",
-        message:
-          "Không thể chặn tên miền email cá nhân miễn phí (gmail.com, outlook.com, yahoo.com...).",
+        message: t("candidateUi.privacy.freeWebmailError"),
       });
       return;
     }
@@ -258,11 +263,16 @@ export function PrivacyBlockManager({
 
       const cancelNote =
         res.result.cancelledInvitesCount > 0
-          ? ` Đã tự động hủy ${res.result.cancelledInvitesCount} lời mời đang chờ.`
+          ? t("candidateUi.privacy.cancelledInvitesSuffix", {
+              count: res.result.cancelledInvitesCount,
+            })
           : "";
       setFeedback({
         type: "success",
-        message: `Đã chặn tên miền "${res.result.emailDomain}".${cancelNote}`,
+        message: t("candidateUi.privacy.blockedDomainSuccess", {
+          domain: res.result.emailDomain,
+          cancelNote,
+        }),
       });
     } finally {
       setBusyKey(null);
@@ -281,7 +291,7 @@ export function PrivacyBlockManager({
       setBlockedDomains((prev) => prev.filter((item) => item.emailDomain !== emailDomain));
       setFeedback({
         type: "success",
-        message: `Đã bỏ chặn tên miền "${emailDomain}".`,
+        message: t("candidateUi.privacy.unblockedDomainSuccess", { domain: emailDomain }),
       });
     } finally {
       setBusyKey(null);
@@ -327,9 +337,7 @@ export function PrivacyBlockManager({
               <Building2 className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("privacy.blockCompanyTitle")}</span>
             </CardTitle>
-            <CardDescription>
-              Tìm kiếm doanh nghiệp đã xác thực trên VN.ITJobs để ẩn hồ sơ khỏi Talent Pool của họ.
-            </CardDescription>
+            <CardDescription>{t("candidateUi.privacy.blockCompanyDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="relative">
@@ -360,7 +368,7 @@ export function PrivacyBlockManager({
 
             {filteredCompanies.length === 0 ? (
               <p className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] px-3.5 py-4 text-center text-sm text-[var(--text-muted)]">
-                Không tìm thấy công ty nào khớp bộ lọc hoặc tất cả đã nằm trong danh sách chặn.
+                {t("candidateUi.privacy.noMatchingCompanies")}
               </p>
             ) : (
               <ul className="divide-y divide-[var(--border-default)] rounded-lg border border-[var(--border-default)]">
@@ -419,7 +427,7 @@ export function PrivacyBlockManager({
                   htmlFor="privacy-domain-input"
                   className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]"
                 >
-                  Tên miền email công ty
+                  {t("candidateUi.privacy.domainInputLabel")}
                 </label>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
@@ -453,13 +461,14 @@ export function PrivacyBlockManager({
                 >
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>
-                    Không hỗ trợ chặn tên miền email cá nhân miễn phí ({normalizedDomainPreview}).
+                    {t("candidateUi.privacy.freeWebmailWarning", {
+                      domain: normalizedDomainPreview,
+                    })}
                   </span>
                 </p>
               ) : (
                 <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                  Hệ thống tự đối chiếu tên miền doanh nghiệp đã xác minh, email thành viên HR và
-                  website công ty để ẩn hồ sơ của bạn khỏi toàn bộ tổ chức liên quan.
+                  {t("candidateUi.privacy.domainMatchHint")}
                 </p>
               )}
             </form>

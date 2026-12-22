@@ -4,8 +4,10 @@ import * as React from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { BrandMascot, type MascotMood } from "@/components/brand/brand-mascot";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { translate, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { consumeLoginWelcome, releaseLoginWelcomeVeil } from "@/lib/welcome-splash";
 
@@ -27,53 +29,73 @@ export interface LoginWelcomeSplashProps {
 const ROLE_CONFIG: Record<
   WelcomeSplashRole,
   {
-    label: string;
+    labelKey:
+      | "shellUi.welcome.roleCandidate"
+      | "shellUi.welcome.roleWorkspace"
+      | "shellUi.welcome.roleAdmin"
+      | "shellUi.welcome.roleMember";
     variant: "sky" | "success" | "coral";
-    steps: readonly [string, string, string];
+    stepKeys: readonly [
+      | "shellUi.welcome.candidateStep1"
+      | "shellUi.welcome.workspaceStep1"
+      | "shellUi.welcome.adminStep1"
+      | "shellUi.welcome.memberStep1",
+      | "shellUi.welcome.candidateStep2"
+      | "shellUi.welcome.workspaceStep2"
+      | "shellUi.welcome.adminStep2"
+      | "shellUi.welcome.memberStep2",
+      | "shellUi.welcome.candidateStep3"
+      | "shellUi.welcome.workspaceStep3"
+      | "shellUi.welcome.adminStep3"
+      | "shellUi.welcome.memberStep3",
+    ];
   }
 > = {
   candidate: {
-    label: "Ứng viên IT",
+    labelKey: "shellUi.welcome.roleCandidate",
     variant: "sky",
-    steps: [
-      "Nạp hồ sơ IT & mức độ hoàn thiện",
-      "Đồng bộ Kho CV & Job Alerts",
-      "Sẵn sàng chinh chiến!",
+    stepKeys: [
+      "shellUi.welcome.candidateStep1",
+      "shellUi.welcome.candidateStep2",
+      "shellUi.welcome.candidateStep3",
     ],
   },
   workspace: {
-    label: "Workspace HR",
+    labelKey: "shellUi.welcome.roleWorkspace",
     variant: "success",
-    steps: [
-      "Mở không gian tuyển dụng",
-      "Đồng bộ 3-Pane Mini-ATS",
-      "Sẵn sàng đón nhân tài!",
+    stepKeys: [
+      "shellUi.welcome.workspaceStep1",
+      "shellUi.welcome.workspaceStep2",
+      "shellUi.welcome.workspaceStep3",
     ],
   },
   admin: {
-    label: "Quản trị 2FA",
+    labelKey: "shellUi.welcome.roleAdmin",
     variant: "coral",
-    steps: [
-      "Xác thực phiên bảo mật 2FA",
-      "Nạp bảng kiểm duyệt thời gian thực",
-      "Hệ thống đã sẵn sàng!",
+    stepKeys: [
+      "shellUi.welcome.adminStep1",
+      "shellUi.welcome.adminStep2",
+      "shellUi.welcome.adminStep3",
     ],
   },
   member: {
-    label: "Thành viên VN.ITJobs",
+    labelKey: "shellUi.welcome.roleMember",
     variant: "success",
-    steps: [
-      "Xác thực phiên đăng nhập",
-      "Đồng bộ việc làm IT minh bạch",
-      "Chào mừng bạn trở lại!",
+    stepKeys: [
+      "shellUi.welcome.memberStep1",
+      "shellUi.welcome.memberStep2",
+      "shellUi.welcome.memberStep3",
     ],
   },
 };
 
-const COMBO_LINES: Record<Exclude<MascotMood, "idle">, string> = {
-  cheer: "Hết mình hôm nay nha!",
-  cool: "Trùm IT lên sóng!",
-  jetpack: "Full năng lượng, săn offer xịn thôi!",
+const COMBO_LINE_KEYS: Record<
+  Exclude<MascotMood, "idle">,
+  "shellUi.welcome.comboCheer" | "shellUi.welcome.comboCool" | "shellUi.welcome.comboJetpack"
+> = {
+  cheer: "shellUi.welcome.comboCheer",
+  cool: "shellUi.welcome.comboCool",
+  jetpack: "shellUi.welcome.comboJetpack",
 };
 
 const EXIT_ANIMATION_MS = 420;
@@ -97,35 +119,35 @@ export interface TimeOfDayGreeting {
  * - 18:00–21:59: Chào buổi tối
  * - 22:00–04:59: Chào buổi tối (cú đêm)
  */
-export function getTimeOfDayGreeting(hour: number): TimeOfDayGreeting {
+export function getTimeOfDayGreeting(hour: number, locale: Locale = "vi"): TimeOfDayGreeting {
   const normalized = ((Math.floor(hour) % 24) + 24) % 24;
   if (normalized >= 5 && normalized < 11) {
     return {
-      salutation: "Chào buổi sáng",
-      bubble: "Ngày mới năng lượng, săn job xịn thôi!",
+      salutation: translate(locale, "shellUi.welcome.salutationMorning"),
+      bubble: translate(locale, "shellUi.welcome.bubbleMorning"),
     };
   }
   if (normalized >= 11 && normalized < 14) {
     return {
-      salutation: "Chào buổi trưa",
-      bubble: "Nạp năng lượng buổi trưa nào!",
+      salutation: translate(locale, "shellUi.welcome.salutationNoon"),
+      bubble: translate(locale, "shellUi.welcome.bubbleNoon"),
     };
   }
   if (normalized >= 14 && normalized < 18) {
     return {
-      salutation: "Chào buổi chiều",
-      bubble: "Buổi chiều năng suất tối đa nhé!",
+      salutation: translate(locale, "shellUi.welcome.salutationAfternoon"),
+      bubble: translate(locale, "shellUi.welcome.bubbleAfternoon"),
     };
   }
   if (normalized >= 18 && normalized < 22) {
     return {
-      salutation: "Chào buổi tối",
-      bubble: "Tối rồi vẫn cực kỳ chăm chỉ nha!",
+      salutation: translate(locale, "shellUi.welcome.salutationEvening"),
+      bubble: translate(locale, "shellUi.welcome.bubbleEvening"),
     };
   }
   return {
-    salutation: "Chào buổi tối",
-    bubble: "Cú đêm chăm chỉ hết nấc!",
+    salutation: translate(locale, "shellUi.welcome.salutationEvening"),
+    bubble: translate(locale, "shellUi.welcome.bubbleNight"),
   };
 }
 
@@ -164,6 +186,7 @@ export function LoginWelcomeSplash({
   durationMs = 3500,
   initialOpen = false,
 }: LoginWelcomeSplashProps) {
+  const { locale, t } = useI18n();
   const [splashState, setSplashState] = React.useState<{
     phase: "hidden" | "visible" | "exiting";
     reducedMotion: boolean;
@@ -171,7 +194,7 @@ export function LoginWelcomeSplash({
     bubbleText: string;
     manualBubble: boolean;
   }>(() => {
-    const initialGreeting = getTimeOfDayGreeting(getVietnamHour());
+    const initialGreeting = getTimeOfDayGreeting(getVietnamHour(), locale);
     return {
       phase: initialOpen ? "visible" : "hidden",
       reducedMotion: false,
@@ -279,7 +302,7 @@ export function LoginWelcomeSplash({
       if (cancelled || dismissedRef.current) {
         return;
       }
-      const clientGreeting = getTimeOfDayGreeting(new Date().getHours());
+      const clientGreeting = getTimeOfDayGreeting(new Date().getHours(), locale);
       setSplashState((current) => ({
         phase: "visible",
         reducedMotion: prefersReduced,
@@ -297,7 +320,7 @@ export function LoginWelcomeSplash({
       cancelled = true;
       clearHoldTimer();
     };
-  }, [durationMs, startHoldTimer, clearHoldTimer]);
+  }, [durationMs, startHoldTimer, clearHoldTimer, locale]);
 
   // Release the root Daylight transition veil only once the real splash overlay is mounted
   React.useEffect(() => {
@@ -381,7 +404,7 @@ export function LoginWelcomeSplash({
     }
     setSplashState((current) => ({
       ...current,
-      bubbleText: COMBO_LINES[mood],
+      bubbleText: t(COMBO_LINE_KEYS[mood]),
       manualBubble: true,
     }));
     if (!isPaused) {
@@ -417,9 +440,9 @@ export function LoginWelcomeSplash({
   const displayBubble = manualBubble
     ? bubbleText
     : autoMood === "jetpack"
-      ? "Sẵn sàng rồi, vào việc thôi nào!"
+      ? t("shellUi.welcome.autoBubbleJetpack")
       : autoMood === "cool"
-        ? "Mọi thứ gần xong rồi nè!"
+        ? t("shellUi.welcome.autoBubbleCool")
         : bubbleText;
 
   return (
@@ -452,7 +475,7 @@ export function LoginWelcomeSplash({
         </div>
 
         <Badge variant={roleMeta.variant} className="px-3.5 py-1 text-xs font-semibold">
-          {roleLabel ?? roleMeta.label}
+          {roleLabel ?? t(roleMeta.labelKey)}
         </Badge>
       </header>
 
@@ -482,10 +505,11 @@ export function LoginWelcomeSplash({
 
         {/* 3 Clean Horizontal Readiness Pills */}
         <ul
-          aria-label="Tiến trình chuẩn bị không gian làm việc"
+          aria-label={t("shellUi.welcome.readinessAria")}
           className="mt-6 flex w-full max-w-[820px] flex-wrap items-center justify-center gap-2.5 sm:gap-3"
         >
-          {roleMeta.steps.map((stepText, idx) => {
+          {roleMeta.stepKeys.map((stepKey, idx) => {
+            const stepText = t(stepKey);
             const done = completedSteps > idx;
             return (
               <li
@@ -525,14 +549,14 @@ export function LoginWelcomeSplash({
               "h-11 gap-2 rounded-full px-7 text-sm font-semibold shadow-[0_12px_28px_-10px_rgba(5,150,105,0.45)]",
             )}
           >
-            <span>Vào ngay</span>
+            <span>{t("shellUi.welcome.enterNow")}</span>
             <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </button>
 
           <p className="text-xs font-medium text-[var(--text-muted)]">
             {isPaused
-              ? "Đang tạm dừng để bạn xem Dev-Bot · Di chuột ra ngoài hoặc bấm Vào ngay nhé!"
-              : "Đang mở không gian làm việc của bạn..."}
+              ? t("shellUi.welcome.pausedHint")
+              : t("shellUi.welcome.openingHint")}
           </p>
         </div>
       </div>

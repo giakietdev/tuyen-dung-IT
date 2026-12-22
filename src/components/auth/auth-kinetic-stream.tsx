@@ -12,6 +12,7 @@ import {
   VerifiedSealIcon,
   type CraftIconProps,
 } from "@/components/icons/craft-icons";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { grossToNet2026 } from "@/features/salary/calculator-2026";
 import { cn } from "@/lib/utils";
@@ -82,8 +83,6 @@ export function AuthSpotlight({ children, className }: AuthSpotlightProps) {
 /* Vertical product stream (2 counter-directional columns)                  */
 /* ---------------------------------------------------------------------- */
 
-const VND = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
-
 function StreamCard({
   icon: Icon,
   title,
@@ -105,18 +104,27 @@ function StreamCard({
 }
 
 export function AuthKineticStream() {
+  const { intlLocale, t } = useI18n();
   // Real 2026 engine for the salary card, not a hard-coded number.
   const salary = React.useMemo(() => grossToNet2026({ grossVnd: 35_000_000 }), []);
-  const netMillions = VND.format(salary.netVnd / 1_000_000);
+  const netMillions = React.useMemo(
+    () =>
+      new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 }).format(
+        salary.netVnd / 1_000_000
+      ),
+    [intlLocale, salary.netVnd]
+  );
 
   const columnA = [
-    <StreamCard key="job" icon={VerifiedSealIcon} title="Tin tuyển dụng đã xác minh">
-      <p className="text-sm font-semibold text-[var(--text-primary)]">Senior Frontend (React)</p>
+    <StreamCard key="job" icon={VerifiedSealIcon} title={t("authUi.stream.verifiedJobTitle")}>
+      <p className="text-sm font-semibold text-[var(--text-primary)]">
+        {t("authUi.stream.verifiedJobRole")}
+      </p>
       <p className="text-[13px] font-bold tabular-nums text-[var(--accent-primary)]">
-        40 – 55 triệu Gross
+        {t("authUi.stream.verifiedJobSalary")}
       </p>
     </StreamCard>,
-    <StreamCard key="fit" icon={FitGaugeDialIcon} title="Độ khớp JD–CV">
+    <StreamCard key="fit" icon={FitGaugeDialIcon} title={t("authUi.stream.jdCvFitTitle")}>
       <div className="flex items-center gap-3">
         <span className="text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-sky)]">
           88%
@@ -129,12 +137,12 @@ export function AuthKineticStream() {
         </span>
       </div>
     </StreamCard>,
-    <StreamCard key="offer" icon={DuotoneHourglassMark} title="Offer đang chờ phản hồi">
+    <StreamCard key="offer" icon={DuotoneHourglassMark} title={t("authUi.stream.pendingOfferTitle")}>
       <p className="text-lg font-bold tracking-[-0.015em] tabular-nums text-[var(--status-warning-text)]">
-        Còn 36:12:05
+        {t("authUi.stream.pendingOfferCountdown")}
       </p>
     </StreamCard>,
-    <StreamCard key="sla" icon={DuotoneSlaMark} title="SLA phản hồi 90 ngày">
+    <StreamCard key="sla" icon={DuotoneSlaMark} title={t("authUi.stream.slaTitle")}>
       <p className="text-sm font-bold tabular-nums text-[var(--accent-primary)]">
         94% · ~18h
       </p>
@@ -142,12 +150,16 @@ export function AuthKineticStream() {
   ];
 
   const columnB = [
-    <StreamCard key="schedule" icon={DuotoneCalendarMark} title="Lịch phỏng vấn tự chọn">
-      <p className="text-sm font-medium text-[var(--text-primary)]">Thứ Năm, 14:00</p>
-      <p className="text-[13px] font-medium text-[var(--accent-sky-text)]">Ứng viên đã xác nhận</p>
+    <StreamCard key="schedule" icon={DuotoneCalendarMark} title={t("authUi.stream.scheduleTitle")}>
+      <p className="text-sm font-medium text-[var(--text-primary)]">
+        {t("authUi.stream.scheduleTime")}
+      </p>
+      <p className="text-[13px] font-medium text-[var(--accent-sky-text)]">
+        {t("authUi.stream.scheduleConfirmed")}
+      </p>
     </StreamCard>,
-    <StreamCard key="score" icon={DuotoneBlindMark} title="Blind Scorecard">
-      <div className="flex gap-1.5" aria-label="4 trên 5 điểm">
+    <StreamCard key="score" icon={DuotoneBlindMark} title={t("authUi.stream.scorecardTitle")}>
+      <div className="flex gap-1.5" aria-label={t("authUi.stream.scorecardAria")}>
         {Array.from({ length: 5 }, (_, i) => (
           <span
             key={i}
@@ -159,14 +171,16 @@ export function AuthKineticStream() {
         ))}
       </div>
     </StreamCard>,
-    <StreamCard key="salary" icon={DuotoneSalaryMark} title="Lương Gross → Net 2026">
+    <StreamCard key="salary" icon={DuotoneSalaryMark} title={t("authUi.stream.salaryTitle")}>
       <p className="text-sm font-medium tabular-nums text-[var(--text-primary)]">
-        35 triệu →{" "}
-        <span className="font-bold text-[var(--accent-primary)]">{netMillions} triệu</span>
+        {t("authUi.stream.salarySample")}{" "}
+        <span className="font-bold text-[var(--accent-primary)]">
+          {t("authUi.stream.salaryNetSuffix", { amount: netMillions })}
+        </span>
       </p>
     </StreamCard>,
-    <StreamCard key="chat" icon={DuotoneChatMark} title="Chat 1-1 Realtime">
-      <p className="text-sm text-[var(--text-secondary)]">“Em gửi thêm portfolio ạ.”</p>
+    <StreamCard key="chat" icon={DuotoneChatMark} title={t("authUi.stream.chatTitle")}>
+      <p className="text-sm text-[var(--text-secondary)]">{t("authUi.stream.chatQuote")}</p>
     </StreamCard>,
   ];
 
@@ -174,7 +188,7 @@ export function AuthKineticStream() {
     <div className="flex h-full min-h-0 flex-col">
       <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-1 gap-4">
         <KineticMarquee
-          label="Minh họa tính năng ứng viên"
+          label={t("authUi.stream.candidateFeaturesAria")}
           axis="y"
           items={columnA}
           durationSeconds={38}
@@ -183,7 +197,7 @@ export function AuthKineticStream() {
           className="h-full min-h-0"
         />
         <KineticMarquee
-          label="Minh họa tính năng nhà tuyển dụng"
+          label={t("authUi.stream.employerFeaturesAria")}
           axis="y"
           reverse
           items={columnB}

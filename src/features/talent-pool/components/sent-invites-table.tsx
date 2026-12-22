@@ -15,6 +15,7 @@ import {
   UserCheck,
   XCircle,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,7 +23,7 @@ import type { TalentInviteStatus } from "@/db/schema";
 import { cancelTalentInviteAction } from "@/features/talent-pool/actions";
 import type { OrgSentTalentInviteItem } from "@/features/talent-pool/schemas";
 import { formatVnDate } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface SentInvitesTableProps {
@@ -31,7 +32,10 @@ export interface SentInvitesTableProps {
   onInviteCancelled?: (inviteId: string) => void;
 }
 
-function getStatusBadgeConfig(status: TalentInviteStatus): {
+function getStatusBadgeConfig(
+  status: TalentInviteStatus,
+  t: Translator,
+): {
   label: string;
   variant: NonNullable<BadgeProps["variant"]>;
 } {
@@ -60,6 +64,7 @@ export function SentInvitesTable({
   invites,
   onInviteCancelled,
 }: SentInvitesTableProps) {
+  const t = useT();
   const router = useRouter();
   const [cancellingId, setCancellingId] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -94,7 +99,7 @@ export function SentInvitesTable({
             {t("talentPool.emptySent")}
           </p>
           <p className="max-w-md text-xs text-[var(--text-secondary)]">
-            Tìm ứng viên phù hợp ở tab Tìm ứng viên ẩn danh để gửi lời mời Opt-In đầu tiên.
+            {t("candidateUi.talentPool.emptySentHint")}
           </p>
         </CardContent>
       </Card>
@@ -117,17 +122,17 @@ export function SentInvitesTable({
         <table className="w-full min-w-[760px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
-              <th className="px-4 py-3">Ứng viên</th>
-              <th className="px-4 py-3">Tin tuyển dụng</th>
-              <th className="px-4 py-3">Trạng thái</th>
-              <th className="px-4 py-3">Thông tin liên hệ (Opt-In)</th>
-              <th className="px-4 py-3">Ngày gửi / Hết hạn</th>
-              <th className="px-4 py-3 text-right">Thao tác</th>
+              <th className="px-4 py-3">{t("candidateUi.talentPool.colCandidate")}</th>
+              <th className="px-4 py-3">{t("candidateUi.talentPool.colJob")}</th>
+              <th className="px-4 py-3">{t("candidateUi.talentPool.colStatus")}</th>
+              <th className="px-4 py-3">{t("candidateUi.talentPool.colContact")}</th>
+              <th className="px-4 py-3">{t("candidateUi.talentPool.colDates")}</th>
+              <th className="px-4 py-3 text-right">{t("candidateUi.talentPool.colActions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-default)]">
             {invites.map((invite) => {
-              const statusConfig = getStatusBadgeConfig(invite.status);
+              const statusConfig = getStatusBadgeConfig(invite.status, t);
               // Defense-in-depth: strictly reveal contact details ONLY when status === "accepted"
               const revealedContact = invite.status === "accepted" ? invite.contact : null;
               const isCancelling = cancellingId === invite.id;
@@ -210,10 +215,18 @@ export function SentInvitesTable({
 
                   <td className="px-4 py-3.5">
                     <div className="flex flex-col gap-1 text-xs text-[var(--text-secondary)] tabular-nums">
-                      <span>Gửi: {formatDateVn(invite.createdAt)}</span>
+                      <span>
+                        {t("candidateUi.talentPool.sentDatePrefix", {
+                          date: formatDateVn(invite.createdAt),
+                        })}
+                      </span>
                       <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                         <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Hạn: {formatDateVn(invite.expiresAt)}</span>
+                        <span>
+                          {t("candidateUi.talentPool.expiryDatePrefix", {
+                            date: formatDateVn(invite.expiresAt),
+                          })}
+                        </span>
                       </span>
                     </div>
                   </td>
@@ -247,7 +260,7 @@ export function SentInvitesTable({
                         )}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Đã tạo hồ sơ ATS</span>
+                        <span>{t("candidateUi.talentPool.atsCreatedAction")}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       </Link>
                     ) : (

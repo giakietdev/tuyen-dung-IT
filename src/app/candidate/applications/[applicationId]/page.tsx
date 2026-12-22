@@ -11,23 +11,29 @@ import { listCandidateInterviewRounds } from "@/features/ats/scheduling/queries"
 import { requireSession } from "@/features/auth/guards";
 import { listCandidateCvs } from "@/features/candidate/cvs/service";
 import { getCandidateAiCvConsentStatus } from "@/features/candidate/privacy/ai-consent";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
 type ApplicationDetailParams = Promise<{ applicationId: string }>;
 
-export const metadata: Metadata = {
-  title: t("applications.timelineTitle"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("applications.timelineTitle"),
+  };
+}
 
 export default async function CandidateApplicationDetailPage({
   params,
 }: {
   params: ApplicationDetailParams;
 }) {
-  const { applicationId } = await params;
-  const session = await requireSession();
+  const [{ t }, { applicationId }, session] = await Promise.all([
+    getServerI18n(),
+    params,
+    requireSession(),
+  ]);
 
   // PM-011 pool concurrency budget (<= 4 concurrent queries per batch):
   // Batch 1 validates detail ownership early before loading secondary panels.

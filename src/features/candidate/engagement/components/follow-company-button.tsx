@@ -4,9 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, BellRing, Loader2 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toggleCompanyFollowAction } from "@/features/candidate/engagement/actions";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface FollowCompanyButtonProps {
@@ -24,6 +24,7 @@ export function FollowCompanyButton({
   isSignedIn,
   className,
 }: FollowCompanyButtonProps) {
+  const t = useT();
   const router = useRouter();
   const [following, setFollowing] = React.useState(initialFollowing);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);

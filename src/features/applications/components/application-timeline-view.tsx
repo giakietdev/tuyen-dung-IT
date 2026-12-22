@@ -20,6 +20,7 @@ import {
   Loader2,
   CircleDot,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,8 +60,8 @@ import type { CandidateInterviewRoundItem } from "@/features/ats/scheduling/sche
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import type { InFlightFreezeReasonCode } from "@/features/moderation/in-flight-guard";
 import { formatVnDateTime } from "@/lib/datetime";
+import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ApplicationTimelineViewProps {
@@ -95,48 +96,48 @@ function getLifecycleBadgeVariant(
   }
 }
 
-function formatEventTitle(eventType: string): string {
+function formatEventTitle(eventType: string, t: Translator): string {
   switch (eventType) {
     case "application_submitted":
-      return "Đã nộp hồ sơ ứng tuyển";
+      return t("candidateUi.applications.events.application_submitted");
     case "application_viewed":
-      return "Nhà tuyển dụng đã xem hồ sơ";
+      return t("candidateUi.applications.events.application_viewed");
     case "cv_viewed":
-      return "Nhà tuyển dụng đã xem CV";
+      return t("candidateUi.applications.events.cv_viewed");
     case "cv_updated":
-      return "Đã cập nhật phiên bản CV mới";
+      return t("candidateUi.applications.events.cv_updated");
     case "stage_changed":
-      return "Chuyển vòng tuyển dụng";
+      return t("candidateUi.applications.events.stage_changed");
     case "interview_invited":
-      return "Nhận lời mời chọn lịch phỏng vấn";
+      return t("candidateUi.applications.events.interview_invited");
     case "interview_booked":
-      return "Đã chốt lịch phỏng vấn";
+      return t("candidateUi.applications.events.interview_booked");
     case "interview_scheduled":
-      return "Đã lên lịch phỏng vấn";
+      return t("candidateUi.applications.events.interview_scheduled");
     case "interview_reschedule_requested":
-      return "Đã gửi đề nghị đổi lịch phỏng vấn";
+      return t("candidateUi.applications.events.interview_reschedule_requested");
     case "interview_completed":
-      return "Đã hoàn tất vòng phỏng vấn";
+      return t("candidateUi.applications.events.interview_completed");
     case "interview_cancelled":
-      return "Lịch phỏng vấn đã bị hủy";
+      return t("candidateUi.applications.events.interview_cancelled");
     case "interview_invitation_expired":
-      return "Lời mời chọn lịch phỏng vấn đã hết hạn";
+      return t("candidateUi.applications.events.interview_invitation_expired");
     case "offer_sent":
-      return "Nhận đề nghị tuyển dụng (Offer)";
+      return t("candidateUi.applications.events.offer_sent");
     case "offer_accepted":
-      return "Đã chấp nhận đề nghị tuyển dụng (Offer)";
+      return t("candidateUi.applications.events.offer_accepted");
     case "offer_declined":
-      return "Đã từ chối đề nghị tuyển dụng (Offer)";
+      return t("candidateUi.applications.events.offer_declined");
     case "offer_withdrawn":
-      return "Nhà tuyển dụng đã thu hồi Offer";
+      return t("candidateUi.applications.events.offer_withdrawn");
     case "offer_expired":
-      return "Đề nghị tuyển dụng (Offer) đã hết hạn";
+      return t("candidateUi.applications.events.offer_expired");
     case "application_hired":
-      return "Đã xác nhận nhận việc";
+      return t("candidateUi.applications.events.application_hired");
     case "application_rejected":
-      return "Hồ sơ chưa phù hợp";
+      return t("candidateUi.applications.events.application_rejected");
     case "application_withdrawn":
-      return "Ứng viên đã rút hồ sơ";
+      return t("candidateUi.applications.events.application_withdrawn");
     default:
       return eventType.replace(/_/g, " ");
   }
@@ -150,6 +151,7 @@ function readStringField(payload: Record<string, unknown>, key: string): string 
 function formatEventSubtitle(
   eventType: string,
   payload: Record<string, unknown> | null,
+  t: Translator,
 ): string | null {
   if (!payload) {
     return null;
@@ -159,20 +161,22 @@ function formatEventSubtitle(
     const next = payload.newVersionNo ?? payload.cvVersionNo;
     const label = readStringField(payload, "cvLabel");
     if (typeof prev === "number" && typeof next === "number") {
-      return `Phiên bản v${prev} -> v${next}${label ? ` · ${label}` : ""}`;
+      return `${t("candidateUi.applications.subtitles.cvVersionRange", { prev, next })}${label ? ` · ${label}` : ""}`;
     }
   }
   if (eventType === "application_submitted") {
     const label = readStringField(payload, "cvLabel");
-    return label ? `CV nộp: ${label}` : null;
+    return label ? t("candidateUi.applications.subtitles.cvSubmitted", { label }) : null;
   }
   if (eventType === "stage_changed") {
     const stageName = readStringField(payload, "toStageName");
-    return stageName ? `Vòng hiện tại: ${stageName}` : null;
+    return stageName
+      ? t("candidateUi.applications.subtitles.currentStage", { stage: stageName })
+      : null;
   }
   if (eventType === "application_withdrawn") {
     const reason = readStringField(payload, "reason");
-    return reason ? `Lý do: ${reason}` : null;
+    return reason ? t("candidateUi.applications.subtitles.reason", { reason }) : null;
   }
   if (
     eventType === "interview_invited" ||
@@ -180,7 +184,7 @@ function formatEventSubtitle(
     eventType === "interview_invitation_expired"
   ) {
     const title = readStringField(payload, "title");
-    return title ? `Vòng: ${title}` : null;
+    return title ? t("candidateUi.applications.subtitles.round", { title }) : null;
   }
   if (eventType === "interview_booked") {
     const title = readStringField(payload, "title");
@@ -200,18 +204,20 @@ function formatEventSubtitle(
   ) {
     const reason = readStringField(payload, "reason") ?? readStringField(payload, "reasonPlain");
     if (reason) {
-      return `Lý do: ${reason}`;
+      return t("candidateUi.applications.subtitles.reason", { reason });
     }
     const title = readStringField(payload, "title");
-    return title ? `Vòng: ${title}` : null;
+    return title ? t("candidateUi.applications.subtitles.round", { title }) : null;
   }
   if (eventType === "offer_sent") {
     const salarySummary = readStringField(payload, "salarySummary");
-    return salarySummary ? `Đề nghị: ${salarySummary}` : null;
+    return salarySummary
+      ? t("candidateUi.applications.subtitles.offerSummary", { summary: salarySummary })
+      : null;
   }
   if (eventType === "offer_declined" || eventType === "offer_accepted") {
     const note = readStringField(payload, "note") ?? readStringField(payload, "candidateResponseNote");
-    return note ? `Ghi chú: ${note}` : null;
+    return note ? t("candidateUi.applications.subtitles.note", { note }) : null;
   }
   return null;
 }
@@ -219,6 +225,7 @@ function formatEventSubtitle(
 function resolveSoftFreezeBodyText(
   reasonCode: InFlightFreezeReasonCode | null | undefined,
   fallbackMessage: string | null | undefined,
+  t: Translator,
 ): string {
   switch (reasonCode) {
     case "ORG_SUSPENDED":
@@ -246,6 +253,7 @@ export function ApplicationTimelineView({
   onSwapCv,
   onWithdraw,
 }: ApplicationTimelineViewProps) {
+  const { locale, t } = useI18n();
   const router = useRouter();
   const [lifecycleState, setLifecycleState] = React.useState(application.lifecycleState);
   const [cvVersionNo, setCvVersionNo] = React.useState(application.cvVersionNo);
@@ -267,7 +275,7 @@ export function ApplicationTimelineView({
   const moderationFreeze = application.moderationFreeze;
   const isFrozenByModeration = Boolean(moderationFreeze?.isFrozen);
   const softFreezeBodyText = isFrozenByModeration
-    ? resolveSoftFreezeBodyText(moderationFreeze?.reasonCode, moderationFreeze?.message)
+    ? resolveSoftFreezeBodyText(moderationFreeze?.reasonCode, moderationFreeze?.message, t)
     : null;
 
   // Strictly enforce In-Place CV Swap rule: active + applied stage + not frozen by moderation
@@ -334,7 +342,7 @@ export function ApplicationTimelineView({
       setSwapOpen(false);
       setFeedback({
         type: "success",
-        text: `Đã cập nhật CV sang phiên bản v${result.data.cvVersionNo}.`,
+        text: t("candidateUi.applications.cvSwappedSuccess", { version: result.data.cvVersionNo }),
       });
       router.refresh();
     });
@@ -361,7 +369,7 @@ export function ApplicationTimelineView({
       setWithdrawOpen(false);
       setFeedback({
         type: "success",
-        text: "Đã rút hồ sơ ứng tuyển. Lịch sử tiến trình vẫn được lưu giữ minh bạch.",
+        text: t("candidateUi.applications.withdrawnSuccess"),
       });
       router.refresh();
     });
@@ -381,7 +389,9 @@ export function ApplicationTimelineView({
                 <Badge variant="outline">{application.currentStageName}</Badge>
               ) : null}
               {application.source === "talent_invite" ? (
-                <Badge variant="secondary">Từ lời mời Talent Pool</Badge>
+                <Badge variant="secondary">
+                  {t("candidateUi.applications.fromTalentInviteBadge")}
+                </Badge>
               ) : null}
             </div>
 
@@ -405,7 +415,7 @@ export function ApplicationTimelineView({
               <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                 <MapPin className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>
-                  {formatCityLabel(application.jobCitySlug)} ·{" "}
+                  {formatCityLabel(application.jobCitySlug, locale)} ·{" "}
                   {t(`jobs.workingForms.${application.jobWorkingForm}`)}
                 </span>
               </span>
@@ -417,12 +427,16 @@ export function ApplicationTimelineView({
           </div>
 
           <div className="shrink-0 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 py-3 sm:text-right">
-            <p className="text-xs text-[var(--text-muted)]">Mức lương vị trí</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("candidateUi.applications.positionSalaryLabel")}
+            </p>
             <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--status-success-text)]">
               {application.salarySummary}
             </p>
             <p className="mt-1 text-[11px] tabular-nums text-[var(--text-muted)]">
-              Nộp ngày {formatVnDateTime(application.createdAt)}
+              {t("candidateUi.applications.submittedAtLabel", {
+                time: formatVnDateTime(application.createdAt),
+              })}
             </p>
           </div>
         </CardContent>
@@ -479,8 +493,7 @@ export function ApplicationTimelineView({
                     return {
                       ok: false,
                       error:
-                        softFreezeBodyText ??
-                        "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên tạm thời không thể chấp nhận Offer.",
+                        softFreezeBodyText ?? t("candidateUi.applications.offerFrozenError"),
                       code: "OFFER_FROZEN_BY_MODERATION",
                       statusCode: 403,
                     };
@@ -508,7 +521,7 @@ export function ApplicationTimelineView({
                         ok: false,
                         error:
                           softFreezeBodyText ??
-                          "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể chọn lịch phỏng vấn.",
+                          t("candidateUi.applications.interviewSlotFrozenError"),
                         code: "INTERVIEW_FROZEN_BY_MODERATION",
                         statusCode: 403,
                       })
@@ -520,7 +533,7 @@ export function ApplicationTimelineView({
                         ok: false,
                         error:
                           softFreezeBodyText ??
-                          "Doanh nghiệp hoặc tin tuyển dụng đang tạm đóng băng kiểm duyệt nên không thể yêu cầu đổi lịch phỏng vấn.",
+                          t("candidateUi.applications.interviewRescheduleFrozenError"),
                         code: "INTERVIEW_FROZEN_BY_MODERATION",
                         statusCode: 403,
                       })
@@ -612,12 +625,14 @@ export function ApplicationTimelineView({
             </CardHeader>
             <CardContent>
               {visibleEvents.length === 0 ? (
-                <p className="text-sm text-[var(--text-muted)]">Chưa có sự kiện nào được ghi nhận.</p>
+                <p className="text-sm text-[var(--text-muted)]">
+                  {t("candidateUi.applications.noEventsYet")}
+                </p>
               ) : (
                 <ol className="relative flex flex-col gap-5 border-l border-[var(--border-default)] pl-6">
                   {visibleEvents.map((ev, index) => {
                     const isLatest = index === visibleEvents.length - 1;
-                    const subtitle = formatEventSubtitle(ev.eventType, ev.payloadJson);
+                    const subtitle = formatEventSubtitle(ev.eventType, ev.payloadJson, t);
                     return (
                       <li key={ev.id} className="relative">
                         <span
@@ -633,7 +648,7 @@ export function ApplicationTimelineView({
                         </span>
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <p className="text-sm font-semibold text-[var(--text-primary)]">
-                            {formatEventTitle(ev.eventType)}
+                            {formatEventTitle(ev.eventType, t)}
                           </p>
                           <time className="text-xs tabular-nums text-[var(--text-muted)]">
                             {formatVnDateTime(ev.createdAt)}
@@ -664,7 +679,7 @@ export function ApplicationTimelineView({
             <Card className="border-[var(--status-danger)]/30">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-[var(--status-danger-text)]">
-                  Phản hồi từ nhà tuyển dụng
+                  {t("candidateUi.applications.employerFeedbackTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -694,14 +709,14 @@ export function ApplicationTimelineView({
                       {item.questionText}
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                      Trả lời:{" "}
+                      {t("candidateUi.applications.answerPrefix")}{" "}
                       <span className="font-medium text-[var(--text-primary)]">
                         {item.answer === null
-                          ? "Không trả lời"
+                          ? t("candidateUi.applications.answerNone")
                           : item.answer === "yes" || item.answer === true
-                            ? "Có"
+                            ? t("candidateUi.applications.answerYes")
                             : item.answer === "no" || item.answer === false
-                              ? "Không"
+                              ? t("candidateUi.applications.answerNo")
                               : String(item.answer)}
                       </span>
                     </p>
@@ -870,7 +885,7 @@ export function ApplicationTimelineView({
               maxLength={500}
               value={withdrawReason}
               onChange={(event) => setWithdrawReason(event.target.value)}
-              placeholder="VD: Đã nhận được đề nghị phù hợp hơn..."
+              placeholder={t("candidateUi.applications.withdrawReasonPlaceholder")}
               className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
             />
           </div>

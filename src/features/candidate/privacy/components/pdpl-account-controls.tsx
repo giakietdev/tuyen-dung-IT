@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +28,6 @@ import {
   deleteCandidateAccountAction,
   updateAiCvConsentAction,
 } from "@/features/candidate/privacy/account-actions";
-import { t } from "@/lib/i18n";
 
 const DELETE_CONFIRMATION_PHRASE = "XOA TAI KHOAN";
 
@@ -40,6 +40,7 @@ export interface PdplAccountControlsProps {
 }
 
 export function PdplAccountControls({ initialAiConsent }: PdplAccountControlsProps = {}) {
+  const t = useT();
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [confirmationPhrase, setConfirmationPhrase] = React.useState("");
@@ -68,7 +69,7 @@ export function PdplAccountControls({ initialAiConsent }: PdplAccountControlsPro
       setAiConsentGranted(result.data.granted);
       router.refresh();
     } catch {
-      setAiConsentError("Không thể cập nhật quyền xử lý CV bằng AI lúc này. Vui lòng thử lại.");
+      setAiConsentError(t("candidateUi.privacy.aiConsentUpdateError"));
     } finally {
       setAiConsentPending(false);
     }
@@ -250,9 +251,7 @@ export function PdplAccountControls({ initialAiConsent }: PdplAccountControlsPro
             </DialogHeader>
 
             <div className="rounded-lg border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3.5 text-xs leading-relaxed text-[var(--status-danger-text)]">
-              Hành động này không thể khôi phục: toàn bộ tệp CV trong Kho CV sẽ bị xóa vĩnh viễn,
-              các đơn ứng tuyển đang xử lý sẽ tự động rút và thông tin cá nhân sẽ được ẩn danh theo
-              Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15.
+              {t("candidateUi.privacy.deleteIrreversibleWarning")}
             </div>
 
             <div className="flex flex-col gap-1.5">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { GitHubLogoIcon, GoogleLogoIcon } from "@/components/icons/craft-icons";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
@@ -15,7 +16,6 @@ import { translateAuthError } from "@/features/auth/error-messages";
 import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
 import { signInSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 import { appendWelcomeQuery, markLoginWelcomePending } from "@/lib/welcome-splash";
 
@@ -35,6 +35,7 @@ export function SignInForm({
   githubAuthEnabled = false,
   initialError,
 }: SignInFormProps) {
+  const t = useT();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, POST_LOGIN_DEFAULT_PATH);
 
@@ -92,7 +93,7 @@ export function SignInForm({
         setFormError(
           translateAuthError(
             result.error,
-            "Đăng nhập không thành công. Vui lòng kiểm tra thông tin và thử lại.",
+            t("authUi.forms.signInFailed"),
           ),
         );
         shake();
@@ -107,11 +108,11 @@ export function SignInForm({
       }
 
       markLoginWelcomePending();
-      toast.success("Đăng nhập thành công.");
+      toast.success(t("authUi.forms.signInSuccess"));
       router.push(safeNext);
       router.refresh();
     } catch {
-      setFormError("Không thể kết nối máy chủ xác thực. Vui lòng thử lại.");
+      setFormError(t("authUi.forms.authServerError"));
       shake();
     } finally {
       setIsSubmitting(false);
@@ -137,12 +138,12 @@ export function SignInForm({
         setFormError(
           translateAuthError(
             result.error,
-            `Đăng nhập ${providerLabel} chưa khả dụng trong môi trường này.`,
+            t("authUi.forms.socialSignInUnavailable", { provider: providerLabel }),
           ),
         );
       }
     } catch {
-      setFormError(`Không thể khởi tạo đăng nhập ${providerLabel}. Vui lòng thử lại.`);
+      setFormError(t("authUi.forms.socialSignInInitError", { provider: providerLabel }));
     } finally {
       setLoadingProvider(null);
     }
@@ -178,7 +179,7 @@ export function SignInForm({
             autoComplete="username"
             spellCheck={false}
             required
-            placeholder="ban@congty.vn"
+            placeholder={t("authUi.forms.emailPlaceholder")}
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
@@ -212,7 +213,7 @@ export function SignInForm({
               }
               className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
             >
-              Quên mật khẩu?
+              {t("authUi.forms.forgotPasswordLink")}
             </Link>
           </div>
           <div className="relative">
@@ -222,7 +223,7 @@ export function SignInForm({
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               required
-              placeholder="Nhập mật khẩu"
+              placeholder={t("authUi.forms.passwordPlaceholder")}
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -238,7 +239,7 @@ export function SignInForm({
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-label={showPassword ? t("authUi.forms.hidePassword") : t("authUi.forms.showPassword")}
               aria-pressed={showPassword}
               className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
@@ -275,7 +276,9 @@ export function SignInForm({
         <>
           <div className="relative flex items-center gap-3">
             <Separator className="flex-1" />
-            <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              {t("authUi.forms.orDivider")}
+            </span>
             <Separator className="flex-1" />
           </div>
 
@@ -320,7 +323,7 @@ export function SignInForm({
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
         <span>
-          Chưa có tài khoản?{" "}
+          {t("authUi.forms.noAccountPrompt")}{" "}
           <Link
             href={signUpHref}
             className="font-semibold text-[var(--accent-primary)] hover:underline"

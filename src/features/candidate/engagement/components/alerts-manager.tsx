@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Pause, Play, Trash2, Loader2, Mail, Clock } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,20 +14,26 @@ import {
 import { JobAlertForm } from "@/features/candidate/engagement/components/job-alert-form";
 import type { UserJobAlertItem } from "@/features/candidate/engagement/queries";
 import { formatVnDateTime } from "@/lib/datetime";
+import type { Locale, Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
-import { t } from "@/lib/i18n";
 
 export interface AlertsManagerProps {
   initialAlerts: UserJobAlertItem[];
   userEmail: string;
 }
 
-function describeAlertFilters(alert: UserJobAlertItem): string[] {
+function describeAlertFilters(
+  alert: UserJobAlertItem,
+  locale: Locale,
+  t: Translator,
+): string[] {
   const chips: string[] = [];
   const f = alert.filters;
-  if (f.q) chips.push(`Từ khóa: "${f.q}"`);
-  if (f.skills.length > 0) chips.push(`Kỹ năng: ${f.skills.join(", ")}`);
-  if (f.city) chips.push(formatCityLabel(f.city));
+  if (f.q) chips.push(t("candidateUi.alerts.chipKeyword", { q: f.q }));
+  if (f.skills.length > 0) {
+    chips.push(t("candidateUi.alerts.chipSkills", { skills: f.skills.join(", ") }));
+  }
+  if (f.city) chips.push(formatCityLabel(f.city, locale));
   if (f.workingForm.length > 0) {
     chips.push(f.workingForm.map((wf) => t(`jobs.workingForms.${wf}`)).join(", "));
   }
@@ -34,18 +41,23 @@ function describeAlertFilters(alert: UserJobAlertItem): string[] {
     chips.push(f.level.map((lv) => t(`jobs.levels.${lv}`)).join(", "));
   }
   if (f.salaryMinVnd !== null) {
-    chips.push(`Từ ${Math.round(f.salaryMinVnd / 1_000_000)} triệu`);
+    chips.push(
+      t("candidateUi.alerts.chipSalaryMin", {
+        amount: Math.round(f.salaryMinVnd / 1_000_000),
+      }),
+    );
   }
   if (f.verifiedDomainOnly) {
     chips.push("Verified Domain");
   }
   if (chips.length === 0) {
-    chips.push("Tất cả việc làm IT mới");
+    chips.push(t("candidateUi.alerts.chipAllNewJobs"));
   }
   return chips;
 }
 
 export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) {
+  const { locale, t } = useI18n();
   const router = useRouter();
   const [alerts, setAlerts] = React.useState(initialAlerts);
   const [busyId, setBusyId] = React.useState<string | null>(null);
@@ -92,10 +104,10 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
       <div className="flex flex-col gap-4 lg:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            Bộ lọc thông báo của bạn
+            {t("candidateUi.alerts.sectionTitle")}
           </h2>
           <Badge variant="outline" className="tabular-nums">
-            {activeCount}/5 đang hoạt động
+            {t("candidateUi.alerts.activeQuota", { active: activeCount })}
           </Badge>
         </div>
 
@@ -113,18 +125,17 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
             <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
               <Bell className="h-8 w-8 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
               <p className="text-sm font-medium text-[var(--text-primary)]">
-                Bạn chưa có Job Alert nào
+                {t("candidateUi.alerts.emptyTitle")}
               </p>
               <p className="max-w-md text-xs text-[var(--text-secondary)]">
-                Tạo bộ lọc ở khung bên phải hoặc ngay trên trang Tìm việc để nhận email khi có vị
-                trí mới phù hợp.
+                {t("candidateUi.alerts.emptyDesc")}
               </p>
             </CardContent>
           </Card>
         ) : (
           <div className="flex flex-col gap-3">
             {alerts.map((alert) => {
-              const chips = describeAlertFilters(alert);
+              const chips = describeAlertFilters(alert, locale, t);
               const isBusy = busyId === alert.id;
               return (
                 <Card key={alert.id}>
@@ -132,7 +143,9 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant={alert.isActive ? "success" : "secondary"}>
-                          {alert.isActive ? "Đang hoạt động" : "Đang tạm dừng"}
+                          {alert.isActive
+                            ? t("candidateUi.alerts.statusActive")
+                            : t("candidateUi.alerts.statusPaused")}
                         </Badge>
                         <Badge variant="outline">
                           {alert.frequency === "daily"
@@ -161,8 +174,10 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
                           <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           <span>
                             {alert.lastSentAt
-                              ? `Gửi gần nhất: ${formatVnDateTime(alert.lastSentAt)}`
-                              : "Chưa gửi lần nào"}
+                              ? t("candidateUi.alerts.lastSentAt", {
+                                  time: formatVnDateTime(alert.lastSentAt),
+                                })
+                              : t("candidateUi.alerts.neverSent")}
                           </span>
                         </span>
                       </div>
@@ -188,7 +203,11 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
                         ) : (
                           <Play className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         )}
-                        <span>{alert.isActive ? "Tạm dừng" : "Bật lại"}</span>
+                        <span>
+                          {alert.isActive
+                            ? t("candidateUi.alerts.pauseAction")
+                            : t("candidateUi.alerts.resumeAction")}
+                        </span>
                       </Button>
 
                       <Button
@@ -197,7 +216,7 @@ export function AlertsManager({ initialAlerts, userEmail }: AlertsManagerProps) 
                         size="icon"
                         onClick={() => handleDelete(alert.id)}
                         disabled={isBusy}
-                        aria-label="Xóa thông báo việc làm"
+                        aria-label={t("candidateUi.alerts.deleteAria")}
                         className="min-h-[40px] min-w-[40px] text-[var(--status-danger-text)] hover:bg-[var(--status-danger-soft)]"
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

@@ -5,16 +5,19 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireSession } from "@/features/auth/guards";
 import { CvVaultManager } from "@/features/candidate/cvs/components/cv-vault-manager";
 import { listCandidateCvs } from "@/features/candidate/cvs/service";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("cvVault.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("cvVault.title"),
+  };
+}
 
 export default async function CandidateCvsPage() {
-  const session = await requireSession();
+  const [{ t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const cvs = await listCandidateCvs(session.user.id);
 
   return (
