@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.10 Hardening, Concurrency Resilience & HR Portfolio Release LIVE**) · **Production Live:** `main` (`57a47df`, **v2.10 Hardening, Concurrency Resilience & HR Portfolio Release LIVE**, deploy `dpl_5HefunVyzvBprFymH1M1ZhniQpGU`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.10 LIVE tại `https://vnitjobs.me` (`0` DB migrations · `0` lỗi Runtime Logs · `README.md` + 4 ảnh v2 live trên `main`)**
+- **Nhánh đang phát triển:** `v2` (**v2.11 Smart Discovery, ATS Power-User & GitHub OAuth Sync — Full Gate PASS, sẵn sàng Release**) · **Production Live:** `main` (`230bd25`, **v2.10 + 7-Rule Guardrail + Copilot Greeting LIVE**, deploy `dpl_7XvVSWP7JEpaYSUVefQEQP4MDjHs`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.11 PASS 100% trên `v2` (`0` DB migrations · `0` LLM tokens · `78/78` files · `599/599` tests PASS · `build` PASS · Local Preview `1440`/`390` PASS · chờ duyệt Cutover `main`)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -440,3 +440,31 @@ Triển khai toàn bộ **4/4 `P1` · 16/16 `P2` · 7/9 `P3`** từ phiên Thanh
 - **Production Cutover LIVE (`main @ 57a47df`, `dpl_5HefunVyzvBprFymH1M1ZhniQpGU`, `READY` trong `100s`, `sin1`, `0` DB migrations, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
   - Live Smoke `https://vnitjobs.me` (**14/14 PASS** + subpage `og:url` clean): `/api/health` `200` (`database: connected, redis: upstash`), `/` `200`, `/search` & `/companies` `200` (`og:url=none` — PM-001 sạch), `/auth/sign-in` & `/auth/sign-up` `200` (`title="Đăng nhập | VN.ITJobs"` / `"Tạo tài khoản | VN.ITJobs"`, `h1=true`), `/admin` & `/admin/users` `307` → `/auth/sign-in`, `GET /api/notifications` `401`, `POST /api/notifications/read-all` cross-origin `403`, `POST /api/ai/copilot` `> 16 KB` → `413 PAYLOAD_TOO_LARGE` & forged `previousInteractionId` + off-topic → `200 pre_router_blocked` (`interactionId: null`), `GET /api/alerts/unsubscribe` `private, no-store`, `POST /api/auth/update-user` unauth `401`.
   - Vercel Runtime Logs (`error`/`fatal` trên `dpl_5HefunVyzvBprFymH1M1ZhniQpGU`): **`0` lỗi**.
+
+---
+
+## v2.11 Smart Discovery, ATS Power-User & GitHub OAuth Sync (`v2` — Wave 1 Nhóm A, Option A · `0` DB Migrations · `0` LLM Tokens) — `DONE (READY FOR RELEASE)`
+
+Triển khai qua `/swarm` 3 track song song hoàn toàn tách biệt (`8fdb620..ef5acb2`, **5 atomic commits** trên nhánh `v2`, `0` xung đột merge, `0` DB migrations, `0` token Gemini LLM):
+
+- **Stage 0 Foundation (`8fdb620`):** Hằng số SSOT (`MAX_COMPARE_JOBS = 3`, `MAX_BULK_ATS_APPLICATIONS = 20`, `SALARY_BENCHMARK_MIN_SAMPLE = 3`, `GITHUB_SYNC_TIMEOUT_MS = 8_000`), rate-limit bucket `"github_sync"` (`10/h`), SVG `<GitHubLogoIcon />` và trọn bộ `121` key `src/messages/vi.json`.
+- **Track 1 — Smart Discovery, Job Compare Drawer & IT Salary Benchmark (`321e6d9`, `ef5acb2`):**
+  - **Personalized Job Feed (Option A):** Hàm thuần 0-token `scoreJobForCandidateProfile` (`60%` kỹ năng / `15%` cấp bậc / `15%` địa điểm & Remote / `10%` lương) + `getPersonalizedJobsForCandidate` (`activeJobWhere(now)`, loại bỏ công ty/domain trong danh sách chặn PDPL & tin đang nộp, pool `<= 60`, tuân thủ PM-011 `<= 4` query/batch); hiển thị trên `/candidate` Dashboard (top 4) và dải tùy chọn trên `/` Trang chủ chỉ khi đã đăng nhập & có tín hiệu kỹ năng (`0` query thừa cho khách).
+  - **Job Compare Drawer (`<= 3` việc):** `GET /api/v1/jobs/compare` (Zod 1–3 UUID, rate-limit `api`, `activeJobWhere(now)`, batch `job_skills` + `company_trust_metrics` + `getCompanyReviewsSummaryMap`, ước tính Net 2026 & độ khớp hồ sơ), `<JobCompareProvider>` (`useSyncExternalStore` + no-op mặc định ngoài Provider, giữ nguyên `metadata` PM-001), `<JobCompareTray>` (tự ẩn trên `/workspace/*`, `/admin/*`, `/auth/*`), `<JobCompareDrawer>` đối chiếu 2–3 cột ngang có highlight Signal Emerald.
+  - **IT Salary Benchmark (`P25 / Median / P75`):** `getSalaryBenchmark` + `GET /api/v1/salary/benchmark` (`activeJobWhere(now)` + `isNegotiable = false`, nội suy tuyến tính P25/P50/P75 Gross + Net 2026, low-sample fallback `< 3`, bảng theo cấp bậc & top kỹ năng), SSR-wired trên `/salary` kèm nút *"Đưa mức Trung vị lên máy tính"* và `<SalaryBenchmarkHint>` (debounce `300ms` + `AbortController`) trong `JobForm`.
+- **Track 2 — 3-Pane ATS Power-User, CV Read-Receipt & Google Calendar 1-Click (`6b0e5b7`):**
+  - **Keyboard Shortcuts (`J`/`K`/`S`/`R`/`?`):** Hàm thuần `resolveAtsShortcutAction` + `useAtsKeyboardShortcuts` tự bỏ qua khi focus trong `INPUT`/`TEXTAREA`/`SELECT`/`contenteditable`, giữ `Ctrl`/`Meta`/`Alt`, hoặc đang mở Dialog/Sheet; khóa `S`/`R` với `hiring_manager`.
+  - **Bulk Actions (`<= 20` HS):** `bulk-service.ts` (không `"use server"` — PM-013) + thin 2-param `bulkMoveApplicationStageAction` & `bulkRejectApplicationsAction`, kiểm tra cứng HR RBAC (`403` cho `hiring_manager`), chống IDOR chéo org/job, deduplicate & sort `applicationIds ASC`, chạy tuần tự bảo toàn hủy PV/nhả slot/rút Offer/in-app notification/awaited email/Realtime.
+  - **Mini Hiring Funnel (`0` query DB mới):** `computeJobHiringFunnel` + thanh `<AtsHiringFunnel>` (ẩn/hiện gọn, bấm chặng lọc nhanh ứng viên, hiển thị tỷ lệ Đã xem CV & Đã phản hồi).
+  - **CV Read-Receipt & 1-Click Google Calendar:** `markApplicationViewed` `await broadcastRealtimeEvent` sau commit; hiển thị pill `NTD đã xem CV · DD/MM HH:mm` / `Chờ NTD xem CV` trên `/candidate/applications` & thẻ trạng thái trên `ApplicationTimelineView`; hàm thuần `buildGoogleCalendarUrl()` cạnh nút `.ics` ở cả HR `AtsRightRail` & `CandidateInterviewPicker`.
+- **Track 3 — GitHub OAuth (`PM-003`) & Public Repos/Languages Sync (`730b293`):**
+  - **GitHub OAuth + PM-003 Guard:** Optional `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` qua `sanitizeEnvString()` (PM-012), nút GitHub tự ẩn sạch khi chưa cấu hình; `src/lib/auth.ts` khóa tường minh `accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: true, allowDifferentEmails: false }`; Việt hóa lỗi OAuth linking.
+  - **GitHub Public Repos Skill Sync:** `github-sync.ts` (không `"use server"` — PM-013) chặn SSRF bằng regex username GitHub, timeout `8_000ms` (PM-007), rate-limit `"github_sync"` (`10/h`), cache 15 phút, không bao giờ trả `accessToken` về client, ánh xạ deterministic ngôn ngữ/topic sang catalog `skills` + top 6 repos (bỏ fork/archived); tách `/candidate/profile/page.tsx` thành batch `3 + 2` (PM-011); `<GithubSyncDialog>` cho phép tick chọn và gộp không phá dữ liệu cũ.
+
+### Bằng Chứng Nghiệm Thu Full Gate v2.11 (`v2 @ ef5acb2`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**78/78 test files · 599/599 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts` + 5 suite mới `v211-discovery-compare-salary` `10/10`, `v211-recommendations-benchmark` `1/1`, `v211-ats-power-user` `13/13`, `v211-ats-bulk-read-receipt` `3/3`, `v211-github-oauth-sync` `13/13`)
+- `pnpm build` (`next build`): **PASS** (`0` errors, `12/12` static pages, gồm `/api/v1/jobs/compare` & `/api/v1/salary/benchmark`)
+- Bất biến schema & i18n: `0` DB migrations (`drizzle/**`, `src/db/schema/**` không đổi), `121/121` key `t(...)` mới khớp `vi.json` (`MISSING_KEYS=[]`).
+- Local Browser Visual QA (`http://localhost:3000`, Desktop `1440×900` & Mobile `390×844`): **4/4 PASS** (`/search` Compare Tray + Drawer 3 cột, `/auth/sign-in` tự ẩn Tray & không lộ nút GitHub chết, `/salary` Benchmark P25/P50/P75 + áp dụng lên máy tính, `/` Homepage), `0` console error, `0` HTTP 5xx, `0` horizontal overflow.
