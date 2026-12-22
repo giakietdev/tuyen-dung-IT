@@ -12,23 +12,27 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: `${t("adminOps.navSkills")} | ${t("nav.admin")}`,
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: `${t("adminOps.navSkills")} | ${t("nav.admin")}`,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 export default async function AdminSkillsPage({
   searchParams,
 }: Readonly<{
   searchParams: Promise<{ q?: string; category?: string; page?: string }>;
 }>) {
+  const { t } = await getServerI18n();
   let session;
   try {
     session = await requirePlatformAdmin({ allowRedirect: true });

@@ -14,6 +14,7 @@ import {
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { useShake } from "@/components/motion/use-shake";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,6 @@ import { Label } from "@/components/ui/label";
 import { translateAuthError } from "@/features/auth/error-messages";
 import { forgotPasswordResetSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ForgotPasswordFormProps {
@@ -32,6 +32,7 @@ type FieldKey = "email" | "otp" | "password";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
 export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProps) {
+  const t = useT();
   const router = useRouter();
 
   const emailId = React.useId();
@@ -86,7 +87,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
 
       if (result.error) {
         setFormError(
-          translateAuthError(result.error, "Không thể gửi mã OTP lúc này. Vui lòng thử lại."),
+          translateAuthError(result.error, t("authUi.forms.otpSendError")),
         );
         shake();
         return;
@@ -94,7 +95,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
 
       setOtpSent(true);
     } catch {
-      setFormError("Không thể kết nối máy chủ gửi OTP. Vui lòng thử lại.");
+      setFormError(t("authUi.forms.otpServerError"));
       shake();
     } finally {
       setIsSendingOtp(false);
@@ -130,17 +131,17 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
 
       if (result.error) {
         setFormError(
-          translateAuthError(result.error, "Mã OTP không đúng hoặc đã hết hạn."),
+          translateAuthError(result.error, t("authUi.forms.otpInvalidOrExpired")),
         );
         shake();
         return;
       }
 
-      toast.success("Đặt lại mật khẩu thành công. Bạn có thể đăng nhập ngay.");
+      toast.success(t("authUi.forms.resetPasswordSuccess"));
       router.push("/auth/sign-in");
       router.refresh();
     } catch {
-      setFormError("Không thể đặt lại mật khẩu lúc này. Vui lòng thử lại.");
+      setFormError(t("authUi.forms.resetPasswordError"));
       shake();
     } finally {
       setIsResetting(false);
@@ -175,10 +176,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
             className="flex items-start gap-2 rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] px-3 py-2.5 text-sm text-[var(--status-success-text)]"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              Nếu email tồn tại trên hệ thống, mã OTP 6 chữ số đã được gửi và có hiệu lực trong 5
-              phút. Hãy kiểm tra hộp thư đến hoặc thư mục Spam.
-            </span>
+            <span>{t("authUi.forms.resetOtpSentNotice")}</span>
           </div>
         ) : null}
 
@@ -192,7 +190,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
               autoComplete="username"
               spellCheck={false}
               required
-              placeholder="ban@congty.vn"
+              placeholder={t("authUi.forms.emailPlaceholder")}
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
@@ -216,7 +214,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
               ) : (
                 <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span>{otpSent ? "Gửi lại OTP" : "Gửi mã OTP"}</span>
+              <span>{otpSent ? t("authUi.forms.resendOtp") : t("authUi.forms.sendOtpLong")}</span>
             </Button>
           </div>
           {fieldErrors.email ? (
@@ -231,7 +229,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={otpId}>Mã xác thực OTP (6 chữ số)</Label>
+          <Label htmlFor={otpId}>{t("authUi.forms.otpLabel")}</Label>
           <Input
             id={otpId}
             name="otp"
@@ -266,7 +264,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={passwordId}>Mật khẩu mới</Label>
+          <Label htmlFor={passwordId}>{t("authUi.forms.newPasswordLabel")}</Label>
           <ul
             id={passwordHintId}
             className="flex flex-col gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]"
@@ -285,7 +283,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Tối thiểu 8 ký tự</span>
+              <span>{t("authUi.forms.ruleMinLength")}</span>
             </li>
             <li
               className={cn(
@@ -301,7 +299,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Bao gồm ít nhất 1 chữ cái và 1 chữ số</span>
+              <span>{t("authUi.forms.ruleLetterAndNumber")}</span>
             </li>
           </ul>
           <div className="relative">
@@ -311,7 +309,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               required
-              placeholder="Nhập mật khẩu mới"
+              placeholder={t("authUi.forms.enterNewPasswordPlaceholder")}
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -327,7 +325,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-label={showPassword ? t("authUi.forms.hidePassword") : t("authUi.forms.showPassword")}
               aria-pressed={showPassword}
               className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
@@ -355,7 +353,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
           ) : (
             <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           )}
-          <span>{isResetting ? t("common.loading") : "Đặt lại mật khẩu"}</span>
+          <span>{isResetting ? t("common.loading") : t("authUi.forms.resetPasswordSubmit")}</span>
         </Button>
       </form>
 
@@ -364,7 +362,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
           href="/auth/sign-in"
           className="font-semibold text-[var(--accent-primary)] hover:underline"
         >
-          Quay lại trang {t("common.signIn").toLowerCase()}
+          {t("authUi.forms.backToSignIn")}
         </Link>
       </p>
     </div>

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,8 +34,8 @@ import type {
   SendTalentInviteResult,
   TalentPoolSearchResult,
 } from "@/features/talent-pool/schemas";
-import { t } from "@/lib/i18n";
-import { formatCityLabel, VN_LOCATIONS } from "@/lib/locations";
+import type { Translator } from "@/lib/i18n";
+import { formatCityLabel, getLocationDisplayName, VN_LOCATIONS } from "@/lib/locations";
 
 export interface TalentPoolFilterState {
   q?: string;
@@ -56,15 +57,15 @@ export interface TalentPoolExplorerProps {
   initialTab?: "browse" | "sent";
 }
 
-function formatExpectedSalaryVnd(amount: number | null): string {
+function formatExpectedSalaryVnd(amount: number | null, t: Translator): string {
   if (amount === null || amount <= 0) {
-    return "Thỏa thuận";
+    return t("jobs.salaryNegotiable");
   }
   const millions = amount / 1_000_000;
   const formatted = Number.isInteger(millions)
     ? String(millions)
     : millions.toFixed(1).replace(/\.0$/, "");
-  return `${formatted} triệu VND Gross`;
+  return t("candidateUi.talentPool.salaryVndGross", { value: formatted });
 }
 
 export function TalentPoolExplorer({
@@ -77,6 +78,7 @@ export function TalentPoolExplorer({
   initialFilters = {},
   initialTab = "browse",
 }: TalentPoolExplorerProps) {
+  const { locale, t } = useI18n();
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<"browse" | "sent">(initialTab);
   const [quotaOverride, setQuotaOverride] = React.useState<DailyTalentInviteQuota | null>(null);
@@ -210,7 +212,7 @@ export function TalentPoolExplorer({
             </div>
             <div className="flex flex-col gap-1">
               <p className="text-sm font-semibold text-[var(--text-primary)]">
-                Tìm kiếm ẩn danh theo cơ chế Opt-In cho {orgName}
+                {t("candidateUi.talentPool.optInHeaderTitle", { org: orgName })}
               </p>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                 {t("talentPool.anonymizedNotice")}
@@ -222,9 +224,14 @@ export function TalentPoolExplorer({
         <Card data-testid="daily-quota-meter">
           <CardContent className="flex flex-col gap-2 p-4">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-medium text-[var(--text-secondary)]">Hạn mức lời mời ngày</span>
+              <span className="font-medium text-[var(--text-secondary)]">
+                {t("candidateUi.talentPool.dailyQuotaTitle")}
+              </span>
               <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                {dailyQuota.used}/{dailyQuota.cap} lượt mời hôm nay · Asia/Ho_Chi_Minh
+                {t("candidateUi.talentPool.dailyQuotaUsage", {
+                  used: dailyQuota.used,
+                  cap: dailyQuota.cap,
+                })}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
@@ -234,7 +241,9 @@ export function TalentPoolExplorer({
               />
             </div>
             <p className="text-xs text-[var(--text-muted)] tabular-nums">
-              Còn lại {dailyQuota.remaining} lượt mời khả dụng hôm nay
+              {t("candidateUi.talentPool.dailyQuotaRemaining", {
+                remaining: dailyQuota.remaining,
+              })}
             </p>
           </CardContent>
         </Card>
@@ -275,7 +284,7 @@ export function TalentPoolExplorer({
               >
                 <div className="flex flex-col gap-1 sm:col-span-2">
                   <Label htmlFor="tp-filter-q" className="text-xs">
-                    Từ khóa kỹ năng / chức danh
+                    {t("candidateUi.talentPool.filterKeywordLabel")}
                   </Label>
                   <div className="relative">
                     <Search
@@ -287,7 +296,7 @@ export function TalentPoolExplorer({
                       id="tp-filter-q"
                       value={q}
                       onChange={(event) => setQ(event.target.value)}
-                      placeholder="VD: Go, Backend, Next.js..."
+                      placeholder={t("candidateUi.talentPool.filterKeywordPlaceholder")}
                       className="pl-9"
                     />
                   </div>
@@ -295,7 +304,7 @@ export function TalentPoolExplorer({
 
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="tp-filter-skill" className="text-xs">
-                    Kỹ năng
+                    {t("candidateUi.talentPool.filterSkillLabel")}
                   </Label>
                   <select
                     id="tp-filter-skill"
@@ -303,7 +312,7 @@ export function TalentPoolExplorer({
                     onChange={(event) => setSkill(event.target.value)}
                     className="h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15"
                   >
-                    <option value="">Tất cả kỹ năng</option>
+                    <option value="">{t("candidateUi.talentPool.filterAllSkills")}</option>
                     {skillsCatalog.map((item) => (
                       <option key={item.canonicalSlug} value={item.canonicalSlug}>
                         {item.name}
@@ -314,7 +323,7 @@ export function TalentPoolExplorer({
 
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="tp-filter-level" className="text-xs">
-                    Cấp bậc
+                    {t("candidateUi.talentPool.filterLevelLabel")}
                   </Label>
                   <select
                     id="tp-filter-level"
@@ -322,7 +331,7 @@ export function TalentPoolExplorer({
                     onChange={(event) => setLevel(event.target.value)}
                     className="h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15"
                   >
-                    <option value="">Tất cả cấp bậc</option>
+                    <option value="">{t("candidateUi.talentPool.filterAllLevels")}</option>
                     {JOB_LEVELS.map((lvl) => (
                       <option key={lvl} value={lvl}>
                         {t(`jobs.levels.${lvl}`)}
@@ -333,7 +342,7 @@ export function TalentPoolExplorer({
 
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="tp-filter-city" className="text-xs">
-                    Địa điểm
+                    {t("candidateUi.talentPool.filterCityLabel")}
                   </Label>
                   <select
                     id="tp-filter-city"
@@ -341,10 +350,10 @@ export function TalentPoolExplorer({
                     onChange={(event) => setCitySlug(event.target.value)}
                     className="h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15"
                   >
-                    <option value="">Tất cả địa điểm</option>
+                    <option value="">{t("candidateUi.talentPool.filterAllCities")}</option>
                     {VN_LOCATIONS.map((loc) => (
                       <option key={loc.slug} value={loc.slug}>
-                        {loc.name}
+                        {getLocationDisplayName(loc, locale)}
                       </option>
                     ))}
                   </select>
@@ -352,7 +361,7 @@ export function TalentPoolExplorer({
 
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="tp-filter-working-form" className="text-xs">
-                    Hình thức
+                    {t("candidateUi.talentPool.filterWorkingFormLabel")}
                   </Label>
                   <select
                     id="tp-filter-working-form"
@@ -360,7 +369,7 @@ export function TalentPoolExplorer({
                     onChange={(event) => setWorkingForm(event.target.value)}
                     className="h-10 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15"
                   >
-                    <option value="">Tất cả hình thức</option>
+                    <option value="">{t("candidateUi.talentPool.filterAllWorkingForms")}</option>
                     {WORKING_FORMS.map((wf) => (
                       <option key={wf} value={wf}>
                         {t(`jobs.workingForms.${wf}`)}
@@ -371,7 +380,7 @@ export function TalentPoolExplorer({
 
                 <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-2">
                   <Label htmlFor="tp-filter-max-salary" className="text-xs">
-                    Lương kỳ vọng tối đa (VND Gross)
+                    {t("candidateUi.talentPool.filterMaxSalaryLabel")}
                   </Label>
                   <Input
                     id="tp-filter-max-salary"
@@ -380,7 +389,7 @@ export function TalentPoolExplorer({
                     step={1000000}
                     value={maxSalaryVndGross}
                     onChange={(event) => setMaxSalaryVndGross(event.target.value)}
-                    placeholder="VD: 50000000"
+                    placeholder={t("candidateUi.talentPool.filterMaxSalaryPlaceholder")}
                     className="tabular-nums"
                   />
                 </div>
@@ -392,7 +401,7 @@ export function TalentPoolExplorer({
                   </Button>
                   <Button type="submit">
                     <Filter className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Lọc ứng viên</span>
+                    <span>{t("candidateUi.talentPool.filterSubmitAction")}</span>
                   </Button>
                 </div>
               </form>
@@ -410,8 +419,7 @@ export function TalentPoolExplorer({
                   {t("talentPool.emptyResults")}
                 </p>
                 <p className="max-w-md text-xs text-[var(--text-secondary)]">
-                  Thử nới lỏng bộ lọc kỹ năng, địa điểm hoặc mức lương để khám phá thêm ứng viên IT
-                  đang bật Sẵn sàng nhận việc.
+                  {t("candidateUi.talentPool.emptyResultsHint")}
                 </p>
               </CardContent>
             </Card>
@@ -440,17 +448,21 @@ export function TalentPoolExplorer({
                             ) : null}
                             {card.yearsOfExperience !== null ? (
                               <Badge variant="outline" className="tabular-nums">
-                                {card.yearsOfExperience} năm KN
+                                {t("candidateUi.talentPool.yoeShortBadge", {
+                                  years: card.yearsOfExperience,
+                                })}
                               </Badge>
                             ) : null}
                           </div>
                           <CardTitle className="mt-1">
-                            {card.headline ?? "Kỹ sư phần mềm IT"}
+                            {card.headline ?? t("candidateUi.talentPool.defaultHeadline")}
                           </CardTitle>
                         </div>
 
                         <Badge variant="secondary" className="shrink-0 tabular-nums">
-                          Hồ sơ {card.profileCompletenessScore}%
+                          {t("candidateUi.talentPool.profileScoreBadge", {
+                            score: card.profileCompletenessScore,
+                          })}
                         </Badge>
                       </div>
                     </CardHeader>
@@ -466,7 +478,7 @@ export function TalentPoolExplorer({
                         {card.preferredCitySlug ? (
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>{formatCityLabel(card.preferredCitySlug)}</span>
+                            <span>{formatCityLabel(card.preferredCitySlug, locale)}</span>
                           </span>
                         ) : null}
                         {card.preferredWorkingForm ? (
@@ -482,15 +494,21 @@ export function TalentPoolExplorer({
                         {card.noticePeriod ? (
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Nhận việc: {card.noticePeriod}</span>
+                            <span>
+                              {t("candidateUi.talentPool.noticePeriodPrefix", {
+                                period: card.noticePeriod,
+                              })}
+                            </span>
                           </span>
                         ) : null}
                       </div>
 
                       <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
-                        <span className="text-[var(--text-muted)]">Mức lương kỳ vọng: </span>
+                        <span className="text-[var(--text-muted)]">
+                          {t("candidateUi.talentPool.expectedSalaryPrefix")}
+                        </span>
                         <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                          {formatExpectedSalaryVnd(card.expectedSalaryVndGross)}
+                          {formatExpectedSalaryVnd(card.expectedSalaryVndGross, t)}
                         </span>
                       </div>
 
@@ -512,17 +530,21 @@ export function TalentPoolExplorer({
 
                     <CardFooter className="justify-between gap-2 border-t border-[var(--border-default)] pt-4">
                       {inviteState === "pending" ? (
-                        <Badge variant="warning">Đang chờ ứng viên phản hồi</Badge>
+                        <Badge variant="warning">
+                          {t("candidateUi.talentPool.invitePendingBadge")}
+                        </Badge>
                       ) : inviteState === "accepted" ? (
                         <Badge variant="success">
                           <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>Ứng viên đã đồng ý</span>
+                          <span>{t("candidateUi.talentPool.inviteAcceptedBadge")}</span>
                         </Badge>
                       ) : inviteState === "cooldown" ? (
-                        <Badge variant="secondary">Đang trong thời gian chờ 30 ngày</Badge>
+                        <Badge variant="secondary">
+                          {t("candidateUi.talentPool.inviteCooldownBadge")}
+                        </Badge>
                       ) : (
                         <span className="text-xs text-[var(--text-muted)]">
-                          Ẩn danh — Opt-In
+                          {t("candidateUi.talentPool.anonymousOptInLabel")}
                         </span>
                       )}
 
@@ -548,7 +570,11 @@ export function TalentPoolExplorer({
           {searchResult.totalPages > 1 ? (
             <div className="flex items-center justify-between border-t border-[var(--border-default)] pt-4 text-sm">
               <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                Trang {searchResult.page}/{searchResult.totalPages} ({searchResult.total} ứng viên)
+                {t("candidateUi.talentPool.paginationSummary", {
+                  page: searchResult.page,
+                  totalPages: searchResult.totalPages,
+                  total: searchResult.total,
+                })}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -558,7 +584,7 @@ export function TalentPoolExplorer({
                   disabled={searchResult.page <= 1}
                   onClick={() => router.push(buildFilterUrl(searchResult.page - 1))}
                 >
-                  Trang trước
+                  {t("common.previousPage")}
                 </Button>
                 <Button
                   type="button"
@@ -567,7 +593,7 @@ export function TalentPoolExplorer({
                   disabled={searchResult.page >= searchResult.totalPages}
                   onClick={() => router.push(buildFilterUrl(searchResult.page + 1))}
                 >
-                  Trang sau
+                  {t("common.nextPage")}
                 </Button>
               </div>
             </div>

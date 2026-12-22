@@ -9,19 +9,23 @@ import {
   getWorkspaceQuotaUsage,
   listWorkspaceJobs,
 } from "@/features/workspace/jobs/service";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("workspace.jobs"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("workspace.jobs"),
+  };
+}
 
 interface WorkspaceJobsPageProps {
   params: Promise<{ orgSlug: string }>;
 }
 
 export default async function WorkspaceJobsPage({ params }: WorkspaceJobsPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug } = await params;
 
   let ctx;
@@ -39,15 +43,15 @@ export default async function WorkspaceJobsPage({ params }: WorkspaceJobsPagePro
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền truy cập tin tuyển dụng
+              {t("workspaceUi.forbiddenJobsTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Bạn không có quyền xem danh sách tin tuyển dụng của workspace này.
+              {t("workspaceUi.forbiddenJobsDesc")}
             </p>
           </div>
           <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại danh sách Workspace</span>
+            <span>{t("workspaceUi.backToWorkspaceList")}</span>
           </Link>
         </div>
       );
@@ -70,11 +74,7 @@ export default async function WorkspaceJobsPage({ params }: WorkspaceJobsPagePro
             {t("workspace.jobs")}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Quản lý tin tuyển dụng, trạng thái kiểm duyệt và hạn mức đăng tin của{" "}
-            <span className="font-semibold text-[var(--text-primary)]">
-              {ctx.organization.name}
-            </span>
-            .
+            {t("workspaceUi.jobsSubtitle", { orgName: ctx.organization.name })}
           </p>
         </div>
 
@@ -84,7 +84,7 @@ export default async function WorkspaceJobsPage({ params }: WorkspaceJobsPagePro
             className={buttonVariants({ variant: "default" })}
           >
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Tạo tin mới</span>
+            <span>{t("workspaceUi.createNewJobAction")}</span>
           </Link>
         ) : null}
       </div>
@@ -99,10 +99,7 @@ export default async function WorkspaceJobsPage({ params }: WorkspaceJobsPagePro
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <span>
-            Vai trò <strong>Hiring Manager</strong> chỉ xem các tin tuyển dụng được phân công và
-            không có quyền tạo mới hoặc chỉnh sửa tin.
-          </span>
+          <span>{t("workspaceUi.hiringManagerReadOnlyNotice")}</span>
         </div>
       ) : null}
 

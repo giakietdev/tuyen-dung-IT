@@ -5,17 +5,21 @@ import { db } from "@/db";
 import { members, organizations } from "@/db/schema";
 import { ForbiddenError, requireSession, UnauthorizedError } from "@/features/auth/guards";
 import { resolveDefaultPostLoginPath } from "@/features/auth/post-login";
+import { getServerI18n } from "@/lib/i18n-server";
 import { appendWelcomeQuery, WELCOME_QUERY_PARAM } from "@/lib/welcome-splash";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Đang chuyển hướng...",
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("authUi.pages.postLoginTitle"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 interface PostLoginPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

@@ -5,16 +5,19 @@ import { PdplAccountControls } from "@/features/candidate/privacy/components/pdp
 import { PrivacyBlockManager } from "@/features/candidate/privacy/components/privacy-block-manager";
 import { listCandidatePrivacyBlocks } from "@/features/candidate/privacy/service";
 import { listVerifiedCompanies } from "@/features/companies/queries";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("privacy.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("privacy.title"),
+  };
+}
 
 export default async function CandidatePrivacySettingsPage() {
-  const session = await requireSession();
+  const [{ t }, session] = await Promise.all([getServerI18n(), requireSession()]);
 
   const [blocks, verifiedCompaniesResult, aiConsentStatus] = await Promise.all([
     listCandidatePrivacyBlocks(session.user.id),

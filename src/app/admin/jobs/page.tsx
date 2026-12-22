@@ -13,18 +13,21 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-export const metadata: Metadata = {
-  title: `${t("moderation.jobsQueue")} | ${t("nav.admin")}`,
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: `${t("moderation.jobsQueue")} | ${t("nav.admin")}`,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,6 +36,7 @@ export default async function AdminJobsPage({
 }: Readonly<{
   searchParams: Promise<{ status?: string; q?: string; id?: string; page?: string }>;
 }>) {
+  const { t } = await getServerI18n();
   try {
     await requirePlatformAdmin({ allowRedirect: true });
   } catch (error) {
@@ -79,7 +83,7 @@ export default async function AdminJobsPage({
         </h1>
         <AdminInfoToggletip
           triggerLabel={t("adminOps.jobRestoreRuleTrigger")}
-          content="Khôi phục tin chỉ áp dụng cho tin bị quản trị viên tạm ẩn còn hạn và chưa tuyển đủ; hệ thống không tự mở lại tin do doanh nghiệp tự tạm dừng."
+          content={t("adminUi.jobRestoreRuleBody")}
         />
       </div>
 

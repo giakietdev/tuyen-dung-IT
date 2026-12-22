@@ -29,7 +29,8 @@ import {
   generateScreeningSummaryAction,
   getCachedScreeningAndKitAction,
 } from "@/features/ai/screening-kit-actions";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey, Translator } from "@/lib/i18n";
 
 export interface AtsAiScreeningCardProps {
   orgSlug: string;
@@ -52,7 +53,7 @@ const VERDICT_LABEL_KEY: Record<ScreeningVerdict, MessageKey> = {
   weak_fit: "aiScreening.verdicts.weak_match",
 };
 
-function formatKitForClipboard(kit: InterviewKitResult): string {
+function formatKitForClipboard(kit: InterviewKitResult, t: Translator): string {
   return kit.questions
     .map(
       (item, index) =>
@@ -72,6 +73,7 @@ export function AtsAiScreeningCard({
   hasCvSnapshot,
   cvVersionNo,
 }: AtsAiScreeningCardProps) {
+  const t = useT();
   const [summaryState, setSummaryState] = React.useState<{
     appId: string;
     data: ScreeningSummaryResult;
@@ -211,7 +213,7 @@ export function AtsAiScreeningCard({
 
   const handleCopyKit = async () => {
     if (!interviewKit) return;
-    const text = formatKitForClipboard(interviewKit);
+    const text = formatKitForClipboard(interviewKit, t);
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);

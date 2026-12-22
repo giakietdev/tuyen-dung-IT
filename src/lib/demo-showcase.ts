@@ -11,6 +11,8 @@
  * or asks search engines to index simulated postings under third-party brands.
  */
 
+import type { Locale } from "@/lib/i18n";
+
 export const PORTFOLIO_DEMO_ORG_SLUGS: ReadonlySet<string> = new Set([
   "fpt-software",
   "vng-corporation",
@@ -27,6 +29,10 @@ export const LEGACY_SHOWCASE_ORG_SLUGS: ReadonlySet<string> = new Set([
 ]);
 
 export const PORTFOLIO_DEMO_BADGE_LABEL = "Demo Portfolio" as const;
+
+export function getPortfolioDemoBadgeLabel(locale: Locale = "vi"): string {
+  return locale === "en" ? "Demo" : "Mẫu minh họa";
+}
 
 export function isPortfolioDemoOrg(slug: string | null | undefined): boolean {
   if (!slug) {

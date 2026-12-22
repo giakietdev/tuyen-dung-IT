@@ -28,7 +28,8 @@ import type {
 } from "@/features/admin/ai-types";
 import { bulkUpdateReportsByTargetAction } from "@/features/admin/ops-actions";
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ReportAiTriagePanelProps {
@@ -70,7 +71,7 @@ const SUGGESTED_CATEGORY_LABELS: Record<string, string> = {
   wrong_company_location: "Báo vị trí bản đồ công ty sai",
 };
 
-function getSourceBadgeLabel(source: AdminAiSource): string {
+function getSourceBadgeLabel(source: AdminAiSource, t: Translator): string {
   switch (source) {
     case "gemini":
       return t("adminAi.sourceGemini");
@@ -94,6 +95,7 @@ export function ReportAiTriagePanel({
   onInsertResolutionNote,
   onBulkClosed,
 }: ReportAiTriagePanelProps) {
+  const t = useT();
   const [isAnalyzing, startAnalyzeTransition] = React.useTransition();
   const [triageResult, setTriageResult] = React.useState<ReportTriageResult | null>(null);
   const [triageError, setTriageError] = React.useState<string | null>(null);
@@ -363,7 +365,7 @@ export function ReportAiTriagePanel({
                   ? "Kết quả đối chiếu AI với mục tiêu"
                   : "Kết quả phân loại đơn liên hệ AI"}
               </span>
-              <Badge variant="sky">{getSourceBadgeLabel(triageResult.source)}</Badge>
+              <Badge variant="sky">{getSourceBadgeLabel(triageResult.source, t)}</Badge>
               <Badge variant={PRIORITY_BADGE_MAP[triageResult.priority].variant}>
                 {PRIORITY_BADGE_MAP[triageResult.priority].label}
               </Badge>

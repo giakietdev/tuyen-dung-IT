@@ -15,10 +15,11 @@ import {
   ShieldCheck,
   UserPlus,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import type { NotificationFilter } from "@/features/notifications/schemas";
 import type { NotificationItemDto } from "@/features/notifications/service";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const VISIBILITY_REFRESH_THROTTLE_MS = 60_000;
@@ -114,7 +115,7 @@ function getNotificationVisualMeta(type: string): NotificationVisualMeta {
   };
 }
 
-function formatRelativeTimeVi(isoTimestamp: string): string {
+function formatRelativeTime(isoTimestamp: string, t: Translator): string {
   const parsed = new Date(isoTimestamp);
   if (Number.isNaN(parsed.getTime())) {
     return formatVnDateTime(isoTimestamp);
@@ -142,6 +143,7 @@ export function NotificationBell({
   initialUnreadCount = 0,
   className,
 }: NotificationBellProps) {
+  const { t } = useI18n();
   const router = useRouter();
   const panelId = React.useId();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -228,7 +230,7 @@ export function NotificationBell({
         }
       }
     },
-    []
+    [t]
   );
 
   // Zero-polling: refresh summary badge only when tab becomes visible after >= 60s
@@ -565,7 +567,7 @@ export function NotificationBell({
                               title={exactTimestamp}
                               className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums"
                             >
-                              {formatRelativeTimeVi(item.createdAt)}
+                              {formatRelativeTime(item.createdAt, t)}
                             </time>
 
                             {item.actionUrl ? (

@@ -17,6 +17,7 @@ import {
   Loader2,
   Radio,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,7 +43,7 @@ import type {
   SelectInterviewSlotOptionResult,
 } from "@/features/ats/scheduling/schemas";
 import { useRealtimeChannel } from "@/hooks/use-realtime-channel";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { buildGoogleCalendarUrl } from "@/lib/ics";
 import { cn } from "@/lib/utils";
 
@@ -59,31 +60,6 @@ export interface CandidateInterviewPickerProps {
   nowMs?: number;
 }
 
-const VN_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  weekday: "short",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-
-const VN_TIME_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-const VN_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
@@ -91,25 +67,47 @@ function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-function formatSlotRange(startAt: Date | string, endAt: Date | string): {
+function formatSlotRange(
+  startAt: Date | string,
+  endAt: Date | string,
+  intlLocale: string,
+): {
   dateLabel: string;
   timeRangeLabel: string;
 } {
   const start = toDate(startAt);
   const end = toDate(endAt);
+  const dateFormatter = new Intl.DateTimeFormat(intlLocale, {
+    timeZone: "Asia/Ho_Chi_Minh",
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
   return {
-    dateLabel: VN_DATE_FORMATTER.format(start),
-    timeRangeLabel: `${VN_TIME_FORMATTER.format(start)} – ${VN_TIME_FORMATTER.format(end)} (GMT+7)`,
+    dateLabel: dateFormatter.format(start),
+    timeRangeLabel: `${timeFormatter.format(start)} – ${timeFormatter.format(end)} (GMT+7)`,
   };
 }
 
 function formatExpiryCountdown(
   expiresAt: Date | string,
   nowMs: number,
+  t: Translator,
 ): { label: string; isUrgent: boolean; isExpired: boolean } {
   const diffMs = toDate(expiresAt).getTime() - nowMs;
   if (diffMs <= 0) {
-    return { label: "Đã hết hạn chọn lịch", isUrgent: true, isExpired: true };
+    return {
+      label: t("candidateUi.applications.interviewExpiredLabel"),
+      isUrgent: true,
+      isExpired: true,
+    };
   }
   const days = Math.floor(diffMs / DAY_MS);
   const hours = Math.floor((diffMs % DAY_MS) / HOUR_MS);
@@ -117,20 +115,20 @@ function formatExpiryCountdown(
 
   if (days >= 1) {
     return {
-      label: `Còn ${days} ngày ${hours} giờ`,
+      label: t("candidateUi.applications.countdownDaysHours", { days, hours }),
       isUrgent: diffMs < 24 * HOUR_MS,
       isExpired: false,
     };
   }
   if (hours >= 1) {
     return {
-      label: `Còn ${hours} giờ ${minutes} phút`,
+      label: t("candidateUi.applications.countdownHoursMinutes", { hours, minutes }),
       isUrgent: true,
       isExpired: false,
     };
   }
   return {
-    label: `Còn ${minutes} phút`,
+    label: t("candidateUi.applications.countdownMinutes", { minutes }),
     isUrgent: true,
     isExpired: false,
   };
@@ -172,6 +170,20 @@ function CandidateInterviewRoundCard({
   onRequestReschedule,
   nowMs,
 }: CandidateInterviewRoundCardProps) {
+  const { intlLocale, t } = useI18n();
+  const dateTimeFormatter = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat(intlLocale, {
+        timeZone: "Asia/Ho_Chi_Minh",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }),
+    [intlLocale],
+  );
   const router = useRouter();
   const [status, setStatus] = React.useState(round.status);
   const [scheduledStartAt, setScheduledStartAt] = React.useState(round.scheduledStartAt);
@@ -221,7 +233,7 @@ function CandidateInterviewRoundCard({
     enabled: status === "awaiting_slot_pick",
     onEvent: (eventName) => {
       if (eventName === "slot_taken") {
-        setLiveNotice("Một khung giờ vừa thay đổi trạng thái. Đang cập nhật danh sách mới nhất...");
+        setLiveNotice(t("candidateUi.applications.slotChangedLiveNotice"));
       }
       router.refresh();
     },
@@ -232,7 +244,7 @@ function CandidateInterviewRoundCard({
   });
 
   const expiryInfo = round.invitationExpiresAt
-    ? formatExpiryCountdown(round.invitationExpiresAt, effectiveNowMs)
+    ? formatExpiryCountdown(round.invitationExpiresAt, effectiveNowMs, t)
     : null;
 
   const availableOptions = slotOptions.filter((opt) => opt.status === "available");
@@ -282,7 +294,7 @@ function CandidateInterviewRoundCard({
       );
       setFeedback({
         type: "success",
-        text: "Đã chốt lịch phỏng vấn thành công! Bạn có thể tải tệp .ics để thêm vào lịch cá nhân.",
+        text: t("candidateUi.applications.slotConfirmedSuccess"),
       });
       router.refresh();
     });
@@ -310,7 +322,7 @@ function CandidateInterviewRoundCard({
       setRescheduleReason("");
       setFeedback({
         type: "success",
-        text: "Đã gửi đề nghị đổi lịch tới nhà tuyển dụng. HR sẽ sớm đề xuất khung giờ mới.",
+        text: t("candidateUi.applications.rescheduleRequestedSuccess"),
       });
       router.refresh();
     });
@@ -318,7 +330,7 @@ function CandidateInterviewRoundCard({
 
   const confirmedRange =
     scheduledStartAt && scheduledEndAt
-      ? formatSlotRange(scheduledStartAt, scheduledEndAt)
+      ? formatSlotRange(scheduledStartAt, scheduledEndAt, intlLocale)
       : null;
 
   return (
@@ -328,7 +340,7 @@ function CandidateInterviewRoundCard({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className="tabular-nums">
-                Vòng {round.roundNumber}
+                {t("candidateUi.applications.roundBadge", { number: round.roundNumber })}
               </Badge>
               <Badge variant={getRoundBadgeVariant(status)}>
                 {t(`scheduling.roundStatuses.${status}`)}
@@ -354,7 +366,9 @@ function CandidateInterviewRoundCard({
                   : "border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]",
               )}
             >
-              <p className="text-[11px] font-medium">Hạn chọn lịch</p>
+              <p className="text-[11px] font-medium">
+                {t("candidateUi.applications.pickDeadlineLabel")}
+              </p>
               <p className="text-xs font-semibold tabular-nums">{expiryInfo.label}</p>
             </div>
           ) : null}
@@ -380,7 +394,11 @@ function CandidateInterviewRoundCard({
           {round.interviewers.length > 0 ? (
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-              <span>Hội đồng: {round.interviewers.map((item) => item.name).join(", ")}</span>
+              <span>
+                {t("candidateUi.applications.panelPrefix", {
+                  names: round.interviewers.map((item) => item.name).join(", "),
+                })}
+              </span>
             </span>
           ) : null}
         </div>
@@ -432,14 +450,20 @@ function CandidateInterviewRoundCard({
               </span>
               {round.invitationExpiresAt ? (
                 <span className="text-[11px] tabular-nums">
-                  Hạn: {VN_DATE_TIME_FORMATTER.format(toDate(round.invitationExpiresAt))}
+                  {t("candidateUi.applications.deadlinePrefix", {
+                    time: dateTimeFormatter.format(toDate(round.invitationExpiresAt)),
+                  })}
                 </span>
               ) : null}
             </div>
 
             <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("scheduling.pickSlotTitle")}>
               {slotOptions.map((option) => {
-                const { dateLabel, timeRangeLabel } = formatSlotRange(option.startAt, option.endAt);
+                const { dateLabel, timeRangeLabel } = formatSlotRange(
+                  option.startAt,
+                  option.endAt,
+                  intlLocale,
+                );
                 const isAvailable = option.status === "available";
                 const isTaken = option.status === "taken_by_other";
                 const isSelected = selectedOptionId === option.id && isAvailable;
@@ -497,7 +521,7 @@ function CandidateInterviewRoundCard({
 
             {availableOptions.length === 0 ? (
               <p className="text-xs text-[var(--status-warning-text)]">
-                Tất cả khung giờ đề xuất hiện không còn trống. Nhà tuyển dụng sẽ gửi thêm lựa chọn mới.
+                {t("candidateUi.applications.noSlotsAvailable")}
               </p>
             ) : (
               <div className="flex justify-end pt-1">
@@ -577,22 +601,45 @@ function CandidateInterviewRoundCard({
                 <a
                   href={buildGoogleCalendarUrl({
                     title: jobTitle
-                      ? `Phỏng vấn ${jobTitle}${organizationName ? ` · ${organizationName}` : ""} (Vòng ${round.roundNumber}: ${round.title})`
-                      : `Vòng ${round.roundNumber}: ${round.title}`,
+                      ? t("candidateUi.applications.gcalInterviewTitle", {
+                          job: jobTitle,
+                          org: organizationName ? ` · ${organizationName}` : "",
+                          round: round.roundNumber,
+                          title: round.title,
+                        })
+                      : t("candidateUi.applications.gcalRoundTitle", {
+                          round: round.roundNumber,
+                          title: round.title,
+                        }),
                     startAt: scheduledStartAt,
                     endAt: scheduledEndAt,
                     location:
                       round.locationType === "online"
                         ? (round.meetingLink ?? "Online")
-                        : (round.locationAddress ?? "Trực tiếp"),
+                        : (round.locationAddress ??
+                          t("candidateUi.applications.gcalLocationOffline")),
                     details: [
-                      jobTitle ? `Vị trí: ${jobTitle}` : null,
-                      organizationName ? `Doanh nghiệp: ${organizationName}` : null,
-                      round.interviewers.length > 0
-                        ? `Hội đồng: ${round.interviewers.map((item) => item.name).join(", ")}`
+                      jobTitle
+                        ? t("candidateUi.applications.gcalDetailPosition", { job: jobTitle })
                         : null,
-                      round.meetingLink ? `Liên kết họp: ${round.meetingLink}` : null,
-                      round.notesPlain ? `Ghi chú: ${round.notesPlain}` : null,
+                      organizationName
+                        ? t("candidateUi.applications.gcalDetailCompany", {
+                            org: organizationName,
+                          })
+                        : null,
+                      round.interviewers.length > 0
+                        ? t("candidateUi.applications.gcalDetailPanel", {
+                            names: round.interviewers.map((item) => item.name).join(", "),
+                          })
+                        : null,
+                      round.meetingLink
+                        ? t("candidateUi.applications.gcalDetailLink", { link: round.meetingLink })
+                        : null,
+                      round.notesPlain
+                        ? t("candidateUi.applications.gcalDetailNotes", {
+                            notes: round.notesPlain,
+                          })
+                        : null,
                     ]
                       .filter(Boolean)
                       .join("\n"),
@@ -638,7 +685,7 @@ function CandidateInterviewRoundCard({
           <DialogHeader>
             <DialogTitle>{t("scheduling.requestRescheduleAction")}</DialogTitle>
             <DialogDescription>
-              Gửi yêu cầu đổi lịch phỏng vấn tới nhà tuyển dụng. HR sẽ liên hệ hoặc gửi lời mời khung giờ mới cho bạn.
+              {t("candidateUi.applications.rescheduleDialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
@@ -647,7 +694,7 @@ function CandidateInterviewRoundCard({
               htmlFor={`reschedule-reason-${round.id}`}
               className="text-xs font-medium text-[var(--text-primary)]"
             >
-              Lý do & khung giờ mong muốn (không bắt buộc)
+              {t("candidateUi.applications.rescheduleReasonLabel")}
             </label>
             <textarea
               id={`reschedule-reason-${round.id}`}
@@ -655,7 +702,7 @@ function CandidateInterviewRoundCard({
               maxLength={500}
               value={rescheduleReason}
               onChange={(event) => setRescheduleReason(event.target.value)}
-              placeholder="VD: Bận lịch họp đột xuất, mong muốn dời sang chiều thứ 5..."
+              placeholder={t("candidateUi.applications.rescheduleReasonPlaceholder")}
               className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
             />
           </div>
@@ -689,6 +736,7 @@ export function CandidateInterviewPicker({
   onRequestReschedule,
   nowMs,
 }: CandidateInterviewPickerProps) {
+  const { t } = useI18n();
   if (rounds.length === 0) {
     return null;
   }
@@ -698,7 +746,7 @@ export function CandidateInterviewPicker({
       <div className="flex items-center gap-2">
         <Calendar className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
         <h2 className="text-base font-semibold text-[var(--text-primary)]">
-          Lịch phỏng vấn ({rounds.length})
+          {t("candidateUi.applications.interviewSectionHeading", { count: rounds.length })}
         </h2>
       </div>
       {rounds.map((round) => (

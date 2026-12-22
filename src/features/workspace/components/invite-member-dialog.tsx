@@ -22,7 +22,8 @@ import {
   inviteOrgMemberSchema,
   type InvitableOrgRole,
 } from "@/features/workspace/schemas";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 
 export interface InviteMemberDialogProps {
   orgSlug: string;
@@ -52,6 +53,7 @@ const ROLE_OPTIONS: ReadonlyArray<{
 ];
 
 export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps) {
+  const t = useT();
   const router = useRouter();
   const emailId = React.useId();
   const roleId = React.useId();

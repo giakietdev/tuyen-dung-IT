@@ -47,7 +47,7 @@ import type {
 } from "@/features/admin/reviews-service";
 import type { AdminCompanyReviewItem } from "@/features/reviews/types";
 import { formatVnDate } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 export interface ReviewModerationListProps {
@@ -63,32 +63,6 @@ export interface ReviewModerationListProps {
 
 const QUICK_APPROVE_REASON = "Phê duyệt nhanh: nội dung đạt chuẩn, không ghi nhận cờ rủi ro.";
 
-const REVIEW_STATUS_TABS: ReadonlyArray<{
-  value: AdminReviewStatusFilter;
-  label: string;
-}> = [
-  { value: "pending_moderation", label: "Chờ duyệt" },
-  { value: "published", label: "Đã xuất bản" },
-  { value: "hidden", label: "Đang ẩn" },
-  { value: "rejected", label: "Bị từ chối" },
-  { value: "all", label: "Tất cả" },
-];
-
-const RISK_FLAG_FILTERS: ReadonlyArray<{
-  value: string;
-  label: string;
-}> = [
-  { value: "all", label: "Tất cả cờ rủi ro" },
-  { value: "ai_flagged", label: "AI gắn cờ" },
-  { value: "ai_unavailable_quarantine", label: "AI tạm gián đoạn" },
-  { value: "self_hr_ip_overlap", label: "Trùng IP HR nội bộ" },
-  { value: "competitor_hr_ip_overlap", label: "Trùng IP HR đối thủ" },
-  { value: "trigram_duplicate", label: "Trùng lặp nội dung" },
-  { value: "burst_quarantine", label: "Đột biến bất thường" },
-  { value: "legal_allegation", label: "Cáo buộc pháp lý" },
-  { value: "prompt_injection_suspected", label: "Nghi vấn Prompt Injection" },
-];
-
 const HIGH_SEVERITY_RISK_FLAGS = new Set([
   "prompt_injection_suspected",
   "legal_allegation",
@@ -98,14 +72,6 @@ const HIGH_SEVERITY_RISK_FLAGS = new Set([
   "competitor_hr_ip_overlap",
   "coordinated_spam",
 ]);
-
-const TABLE_HEADERS: ReadonlyArray<AdminQueueTableHeader> = [
-  { key: "review", label: "Đánh giá & Công ty" },
-  { key: "rating", label: "Điểm & Ngày" },
-  { key: "status", label: "Trạng thái & Báo cáo" },
-  { key: "flags", label: "Cờ rủi ro" },
-  { key: "actions", label: "Thao tác", align: "right" },
-];
 
 function buildReviewsHref(params: {
   status: AdminReviewStatusFilter;
@@ -145,7 +111,44 @@ export function ReviewModerationList({
   page,
   pageSize,
 }: ReviewModerationListProps) {
+  const t = useT();
   const router = useRouter();
+  const reviewStatusTabs = React.useMemo<
+    ReadonlyArray<{ value: AdminReviewStatusFilter; label: string }>
+  >(
+    () => [
+      { value: "pending_moderation", label: t("adminUi.statusPending") },
+      { value: "published", label: t("adminUi.statusPublishedReview") },
+      { value: "hidden", label: t("adminUi.statusHidden") },
+      { value: "rejected", label: t("adminUi.statusRejectedModeration") },
+      { value: "all", label: t("adminUi.statusAll") },
+    ],
+    [t],
+  );
+  const riskFlagFilters = React.useMemo<ReadonlyArray<{ value: string; label: string }>>(
+    () => [
+      { value: "all", label: t("adminUi.flagAll") },
+      { value: "ai_flagged", label: t("adminUi.flagAiFlagged") },
+      { value: "ai_unavailable_quarantine", label: t("adminUi.flagAiUnavailable") },
+      { value: "self_hr_ip_overlap", label: t("adminUi.flagSelfHrIp") },
+      { value: "competitor_hr_ip_overlap", label: t("adminUi.flagCompetitorHrIp") },
+      { value: "trigram_duplicate", label: t("adminUi.flagTrigramDuplicate") },
+      { value: "burst_quarantine", label: t("adminUi.flagBurstQuarantine") },
+      { value: "legal_allegation", label: t("adminUi.flagLegalAllegation") },
+      { value: "prompt_injection_suspected", label: t("adminUi.flagPromptInjection") },
+    ],
+    [t],
+  );
+  const tableHeaders = React.useMemo<ReadonlyArray<AdminQueueTableHeader>>(
+    () => [
+      { key: "review", label: t("adminUi.reviewColReviewOrg") },
+      { key: "rating", label: t("adminUi.reviewColRatingDate") },
+      { key: "status", label: t("adminUi.reviewColStatusReports") },
+      { key: "flags", label: t("adminUi.reviewColFlags") },
+      { key: "actions", label: t("adminUi.colActions"), align: "right" },
+    ],
+    [t],
+  );
   const [busyReviewId, setBusyReviewId] = React.useState<string | null>(null);
   const [rescanningReviewId, setRescanningReviewId] = React.useState<string | null>(null);
   const [rescanOverrides, setRescanOverrides] = React.useState<
@@ -392,7 +395,7 @@ export function ReviewModerationList({
             aria-label="Lọc trạng thái đánh giá công ty"
             className="flex flex-wrap items-center gap-2"
           >
-            {REVIEW_STATUS_TABS.map((tab) => {
+            {reviewStatusTabs.map((tab) => {
               const isActive = activeStatus === tab.value;
               return (
                 <Link
@@ -432,7 +435,7 @@ export function ReviewModerationList({
             }}
             className={ADMIN_FILTER_SELECT_CLASS}
           >
-            {RISK_FLAG_FILTERS.map((flagFilter) => (
+            {riskFlagFilters.map((flagFilter) => (
               <option key={flagFilter.value} value={flagFilter.value}>
                 {flagFilter.label}
               </option>
@@ -477,7 +480,7 @@ export function ReviewModerationList({
           {/* Desktop Compact Queue Table */}
           <AdminQueueTableRegion
             ariaLabel="Danh sách đánh giá công ty cần kiểm duyệt"
-            headers={TABLE_HEADERS}
+            headers={tableHeaders}
           >
             {items.map((item) => {
               const statusInfo = STATUS_BADGES[item.status];

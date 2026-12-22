@@ -27,6 +27,7 @@ import {
   Trash2,
   User,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,7 +52,6 @@ import {
 import { CvLivePreview } from "@/features/candidate/cvs/components/cv-live-preview";
 import { CvTailorPanel } from "@/features/candidate/cvs/components/cv-tailor-panel";
 import { CvTemplatePicker } from "@/features/candidate/cvs/components/cv-template-picker";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CvBuilderStudioProps {
@@ -92,6 +92,7 @@ function SectionCardHeader({
   onToggle: (key: CvBuilderSectionKey) => void;
   onAdd?: () => void;
 }) {
+  const t = useT();
   return (
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
       <CardTitle className="flex items-center gap-2 text-base">
@@ -150,6 +151,7 @@ function ItemToolbar({
   onMoveDown: () => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   return (
     <div className="flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-2">
       <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
@@ -204,6 +206,7 @@ function ItemToolbar({
 }
 
 export function CvBuilderStudio({ initialData, onSaveToVault }: CvBuilderStudioProps) {
+  const t = useT();
   const [draft, setDraft] = React.useState<CvBuilderDraft>(initialData.initialDraft);
   const [selectedJobSlug, setSelectedJobSlug] = React.useState<string | null>(
     initialData.initialJobSlug

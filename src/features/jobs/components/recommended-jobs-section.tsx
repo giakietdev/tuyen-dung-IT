@@ -1,13 +1,16 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Briefcase, MapPin, Target } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { CompareJobButton } from "@/features/jobs/components/compare-job-button";
 import type { RecommendedJobItem } from "@/features/jobs/recommendations";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
-import { t, type MessageKey } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +29,7 @@ export function RecommendedJobsSection({
   variant = "dashboard",
   className,
 }: RecommendedJobsSectionProps) {
+  const { locale, t } = useI18n();
   if (!hasProfileSignal) {
     if (!showColdStart) {
       return null;
@@ -108,13 +112,16 @@ export function RecommendedJobsSection({
 
       <div className="grid gap-4 md:grid-cols-2">
         {items.map((job) => {
-          const salary = formatSalaryDisplay({
-            salaryCurrency: job.salaryCurrency,
-            salaryType: job.salaryType,
-            salaryMin: job.salaryMin,
-            salaryMax: job.salaryMax,
-            isNegotiable: job.isNegotiable,
-          });
+          const salary = formatSalaryDisplay(
+            {
+              salaryCurrency: job.salaryCurrency,
+              salaryType: job.salaryType,
+              salaryMin: job.salaryMin,
+              salaryMax: job.salaryMax,
+              isNegotiable: job.isNegotiable,
+            },
+            locale
+          );
           const matchedSkills = job.match.matchedSkills.slice(0, 3);
 
           return (
@@ -175,7 +182,7 @@ export function RecommendedJobsSection({
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>
-                      {formatCityLabel(job.citySlug)} ·{" "}
+                      {formatCityLabel(job.citySlug, locale)} ·{" "}
                       {t(`jobs.workingForms.${job.workingForm}` as MessageKey)}
                     </span>
                   </span>
@@ -216,7 +223,7 @@ export function RecommendedJobsSection({
                   </p>
                   {salary.typeLabel ? (
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      {salary.typeLabel} / tháng
+                      {t("publicUi.perMonth", { type: salary.typeLabel })}
                     </p>
                   ) : null}
                 </div>

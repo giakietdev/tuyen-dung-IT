@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, KeyRound, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
 import { twoFactorBackupSchema, twoFactorTotpSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
+import { translate, type Locale } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 import { markLoginWelcomePending } from "@/lib/welcome-splash";
 
@@ -26,15 +27,17 @@ export const TWO_FACTOR_INVALID_CODE_MESSAGE =
   "Mã xác thực không đúng hoặc đã hết hạn.";
 
 export function resolveTwoFactorErrorMessage(
-  error: { status?: number | null; message?: string | null } | null | undefined
+  error: { status?: number | null; message?: string | null } | null | undefined,
+  locale: Locale = "vi"
 ): string {
   if (typeof error?.status === "number" && error.status >= 500) {
-    return TWO_FACTOR_SERVER_ERROR_MESSAGE;
+    return translate(locale, "authUi.forms.twoFactorServerError");
   }
-  return TWO_FACTOR_INVALID_CODE_MESSAGE;
+  return translate(locale, "authUi.forms.twoFactorInvalidCode");
 }
 
 export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps) {
+  const { locale, t } = useI18n();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, POST_LOGIN_DEFAULT_PATH);
 
@@ -52,7 +55,9 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
   function validateCode(value: string, backupMode: boolean) {
     const schema = backupMode ? twoFactorBackupSchema.shape.code : twoFactorTotpSchema.shape.code;
     const parsed = schema.safeParse(value);
-    setCodeError(parsed.success ? null : (parsed.error.issues[0]?.message ?? "Mã không hợp lệ."));
+    setCodeError(
+      parsed.success ? null : (parsed.error.issues[0]?.message ?? t("authUi.forms.twoFactorCodeInvalid")),
+    );
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -62,7 +67,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
     const schema = useBackupCode ? twoFactorBackupSchema : twoFactorTotpSchema;
     const parsed = schema.safeParse({ code });
     if (!parsed.success) {
-      setCodeError(parsed.error.issues[0]?.message ?? "Mã xác thực không hợp lệ.");
+      setCodeError(parsed.error.issues[0]?.message ?? t("authUi.forms.twoFactorAuthInvalid"));
       shake();
       return;
     }
@@ -81,18 +86,18 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
           });
 
       if (result.error) {
-        const message = resolveTwoFactorErrorMessage(result.error);
+        const message = resolveTwoFactorErrorMessage(result.error, locale);
         setFormError(message);
         shake();
         return;
       }
 
       markLoginWelcomePending();
-      toast.success("Xác thực hai lớp thành công.");
+      toast.success(t("authUi.forms.twoFactorSuccess"));
       router.push(safeNext);
       router.refresh();
     } catch {
-      setFormError(TWO_FACTOR_SERVER_ERROR_MESSAGE);
+      setFormError(t("authUi.forms.twoFactorServerError"));
       shake();
     } finally {
       setIsSubmitting(false);
@@ -114,7 +119,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={codeId}>
-            {useBackupCode ? "Mã dự phòng (Backup Code)" : "Mã xác thực 6 chữ số (TOTP)"}
+            {useBackupCode ? t("authUi.forms.backupCodeLabel") : t("authUi.forms.totpCodeLabel")}
           </Label>
           <Input
             id={codeId}
@@ -125,7 +130,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
             spellCheck={false}
             maxLength={useBackupCode ? 32 : 6}
             required
-            placeholder={useBackupCode ? "Nhập mã dự phòng" : "000000"}
+            placeholder={useBackupCode ? t("authUi.forms.backupCodePlaceholder") : "000000"}
             value={code}
             onChange={(event) => {
               const nextVal = useBackupCode
@@ -159,7 +164,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
             onChange={(event) => setTrustDevice(event.target.checked)}
             className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
           />
-          <span>Tin cậy thiết bị này trong 30 ngày</span>
+          <span>{t("authUi.forms.trustDeviceLabel")}</span>
         </label>
 
         <Button type="submit" disabled={isSubmitting} className="mt-1 w-full">
@@ -168,7 +173,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
           ) : (
             <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           )}
-          <span>{isSubmitting ? t("common.loading") : "Xác nhận mã 2FA"}</span>
+          <span>{isSubmitting ? t("common.loading") : t("authUi.forms.confirm2faButton")}</span>
         </Button>
       </form>
 
@@ -184,7 +189,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
           className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--accent-primary)] hover:underline"
         >
           <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          <span>{useBackupCode ? "Dùng mã ứng dụng TOTP" : "Dùng mã dự phòng"}</span>
+          <span>{useBackupCode ? t("authUi.forms.useTotpCode") : t("authUi.forms.useBackupCode")}</span>
         </button>
 
         <Link

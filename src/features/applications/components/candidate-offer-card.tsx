@@ -13,6 +13,7 @@ import {
   Loader2,
   Gift,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,7 +36,7 @@ import {
   type OfferDto,
   type RespondToOfferInput,
 } from "@/features/ats/offers/schemas";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CandidateOfferCardProps {
@@ -73,10 +74,15 @@ function getOfferStatusBadgeVariant(
 function formatOfferCountdown(
   expiresAt: Date | string,
   nowMs: number,
+  t: Translator,
 ): { label: string; isExpiringSoon: boolean; isExpired: boolean } {
   const diffMs = toDate(expiresAt).getTime() - nowMs;
   if (diffMs <= 0) {
-    return { label: "Đã hết hạn phản hồi", isExpiringSoon: false, isExpired: true };
+    return {
+      label: t("candidateUi.applications.offerExpiredLabel"),
+      isExpiringSoon: false,
+      isExpired: true,
+    };
   }
   const days = Math.floor(diffMs / DAY_MS);
   const hours = Math.floor((diffMs % DAY_MS) / HOUR_MS);
@@ -85,20 +91,20 @@ function formatOfferCountdown(
 
   if (days >= 1) {
     return {
-      label: `Còn ${days} ngày ${hours} giờ`,
+      label: t("candidateUi.applications.countdownDaysHours", { days, hours }),
       isExpiringSoon,
       isExpired: false,
     };
   }
   if (hours >= 1) {
     return {
-      label: `Còn ${hours} giờ ${minutes} phút`,
+      label: t("candidateUi.applications.countdownHoursMinutes", { hours, minutes }),
       isExpiringSoon,
       isExpired: false,
     };
   }
   return {
-    label: `Còn ${minutes} phút`,
+    label: t("candidateUi.applications.countdownMinutes", { minutes }),
     isExpiringSoon,
     isExpired: false,
   };
@@ -110,6 +116,7 @@ export function CandidateOfferCard({
   onLifecycleChange,
   nowMs,
 }: CandidateOfferCardProps) {
+  const t = useT();
   const router = useRouter();
   const [offers, setOffers] = React.useState<OfferDto[]>(initialOffers);
   const [dialogMode, setDialogMode] = React.useState<"accept" | "decline" | null>(null);
@@ -145,7 +152,7 @@ export function CandidateOfferCard({
   }
   const historicalOffers = offers.filter((item) => item.id !== primaryOffer.id);
 
-  const countdown = formatOfferCountdown(primaryOffer.expiresAt, effectiveNowMs);
+  const countdown = formatOfferCountdown(primaryOffer.expiresAt, effectiveNowMs, t);
   const canRespond = primaryOffer.status === "pending" && !countdown.isExpired;
 
   function openDialog(offerId: string, mode: "accept" | "decline") {
@@ -197,8 +204,8 @@ export function CandidateOfferCard({
         type: "success",
         text:
           decision === "accept"
-            ? "Chúc mừng! Bạn đã chấp nhận đề nghị tuyển dụng (Offer). Hồ sơ đã chuyển sang trạng thái Đã nhận việc."
-            : "Đã gửi phản hồi từ chối Offer. Trạng thái Đã từ chối Offer được ghi nhận tách biệt với Bị từ chối.",
+            ? t("candidateUi.applications.offerAcceptedSuccess")
+            : t("candidateUi.applications.offerDeclinedSuccess"),
       });
       router.refresh();
     });
@@ -273,7 +280,9 @@ export function CandidateOfferCard({
                 </p>
               ) : primaryOffer.respondedAt ? (
                 <p className="mt-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
-                  Phản hồi: {formatVietnamDateTimeLabel(toDate(primaryOffer.respondedAt))}
+                  {t("candidateUi.applications.offerRespondedAt", {
+                    time: formatVietnamDateTimeLabel(toDate(primaryOffer.respondedAt)),
+                  })}
                 </p>
               ) : null}
             </div>
@@ -340,7 +349,9 @@ export function CandidateOfferCard({
 
           {primaryOffer.candidateResponseNote ? (
             <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Phản hồi của bạn</p>
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                {t("candidateUi.applications.yourResponseLabel")}
+              </p>
               <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--text-primary)]">
                 {primaryOffer.candidateResponseNote}
               </p>
@@ -424,7 +435,7 @@ export function CandidateOfferCard({
               htmlFor="offer-response-note"
               className="text-xs font-medium text-[var(--text-primary)]"
             >
-              Lời nhắn gửi nhà tuyển dụng (không bắt buộc)
+              {t("candidateUi.applications.offerMessageToEmployerLabel")}
             </label>
             <textarea
               id="offer-response-note"

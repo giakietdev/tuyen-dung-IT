@@ -44,7 +44,8 @@ import {
   FREE_MONTHLY_PUBLISH_CAP,
 } from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { cn } from "@/lib/utils";
@@ -59,25 +60,6 @@ export interface OrgModerationListProps {
   page?: number;
   pageSize?: number;
 }
-
-const ORG_FILTER_TABS: ReadonlyArray<{
-  value: NonNullable<OrgStatusFilter>;
-  label: string;
-}> = [
-  { value: "pending", label: "Chờ duyệt" },
-  { value: "verified", label: "Đã xác thực" },
-  { value: "rejected", label: "Từ chối" },
-  { value: "suspended", label: "Tạm khóa" },
-  { value: "all", label: "Tất cả" },
-];
-
-const ORG_TABLE_HEADERS: ReadonlyArray<AdminQueueTableHeader> = [
-  { key: "org", label: "Doanh nghiệp" },
-  { key: "legal", label: "Pháp lý & Quy mô" },
-  { key: "status", label: "Trạng thái & KYB" },
-  { key: "updated", label: "Cập nhật" },
-  { key: "actions", label: "Thao tác", align: "right" },
-];
 
 const KYB_SEVERITY_ORDER: Record<OrgKybFlagSeverity, number> = {
   critical: 0,
@@ -101,7 +83,8 @@ function getKybPillVariant(severity: OrgKybFlagSeverity): AdminRiskPillItem["var
 
 function buildOrgRiskPills(
   org: AdminOrganizationListItem,
-  hasUnsafeWebsiteUrl: boolean
+  hasUnsafeWebsiteUrl: boolean,
+  t: Translator
 ): AdminRiskPillItem[] {
   const sortedFlags = [...(org.kybTier0?.flags ?? [])].sort(
     (a, b) => KYB_SEVERITY_ORDER[a.severity] - KYB_SEVERITY_ORDER[b.severity]
@@ -168,7 +151,30 @@ export function OrgModerationList({
   page = 1,
   pageSize = 20,
 }: OrgModerationListProps) {
+  const t = useT();
   const router = useRouter();
+  const orgFilterTabs = React.useMemo<
+    ReadonlyArray<{ value: NonNullable<OrgStatusFilter>; label: string }>
+  >(
+    () => [
+      { value: "pending", label: t("adminUi.statusPending") },
+      { value: "verified", label: t("adminUi.statusVerified") },
+      { value: "rejected", label: t("adminUi.statusRejected") },
+      { value: "suspended", label: t("adminUi.statusSuspended") },
+      { value: "all", label: t("adminUi.statusAll") },
+    ],
+    [t]
+  );
+  const orgTableHeaders = React.useMemo<ReadonlyArray<AdminQueueTableHeader>>(
+    () => [
+      { key: "org", label: t("adminUi.orgColName") },
+      { key: "legal", label: t("adminUi.orgColLegal") },
+      { key: "status", label: t("adminUi.orgColStatusKyb") },
+      { key: "updated", label: t("adminUi.orgColUpdated") },
+      { key: "actions", label: t("adminUi.colActions"), align: "right" },
+    ],
+    [t]
+  );
   const [searchInput, setSearchInput] = React.useState(query);
   const [busyOrgId, setBusyOrgId] = React.useState<string | null>(null);
   const [feedbackByOrg, setFeedbackByOrg] = React.useState<Record<string, OrgRowFeedback>>({});
@@ -375,7 +381,7 @@ export function OrgModerationList({
             aria-label="Lọc trạng thái doanh nghiệp"
             className="flex flex-wrap items-center gap-2"
           >
-            {ORG_FILTER_TABS.map((tab) => {
+            {orgFilterTabs.map((tab) => {
               const isActive = activeStatus === tab.value;
               return (
                 <Link
@@ -462,13 +468,13 @@ export function OrgModerationList({
         <>
           <AdminQueueTableRegion
             ariaLabel="Danh sách doanh nghiệp kiểm duyệt"
-            headers={ORG_TABLE_HEADERS}
+            headers={orgTableHeaders}
           >
             {organizations.map((org) => {
-              const statusBadge = getOrgStatusBadge(org.verificationStatus);
+              const statusBadge = getOrgStatusBadge(org.verificationStatus, t);
               const hasUnsafeWebsiteUrl =
                 Boolean(org.websiteUrl?.trim()) && toSafeHttpUrl(org.websiteUrl) === null;
-              const riskPills = buildOrgRiskPills(org, hasUnsafeWebsiteUrl);
+              const riskPills = buildOrgRiskPills(org, hasUnsafeWebsiteUrl, t);
               const customQuota = hasCustomQuota(org);
               const isTargeted = Boolean(targetId && org.id === targetId);
               const isSelected = selectedOrgId === org.id;
@@ -568,10 +574,10 @@ export function OrgModerationList({
 
           <div className="flex flex-col gap-2.5 md:hidden">
             {organizations.map((org) => {
-              const statusBadge = getOrgStatusBadge(org.verificationStatus);
+              const statusBadge = getOrgStatusBadge(org.verificationStatus, t);
               const hasUnsafeWebsiteUrl =
                 Boolean(org.websiteUrl?.trim()) && toSafeHttpUrl(org.websiteUrl) === null;
-              const riskPills = buildOrgRiskPills(org, hasUnsafeWebsiteUrl);
+              const riskPills = buildOrgRiskPills(org, hasUnsafeWebsiteUrl, t);
               const customQuota = hasCustomQuota(org);
               const isTargeted = Boolean(targetId && org.id === targetId);
               const isSelected = selectedOrgId === org.id;

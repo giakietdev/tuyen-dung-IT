@@ -7,28 +7,34 @@ import { buttonVariants } from "@/components/ui/button";
 import { getSalaryBenchmark } from "@/features/salary/benchmark";
 import { SalaryBenchmarkSection } from "@/features/salary/components/salary-benchmark-section";
 import { APP_URL_DEFAULT } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("salaryPage.metaTitle"),
-  description: t("salaryPage.metaDescription"),
-  alternates: {
-    canonical: `${APP_URL_DEFAULT}/salary`,
-  },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getServerI18n();
+  return {
     title: t("salaryPage.metaTitle"),
     description: t("salaryPage.metaDescription"),
-    url: `${APP_URL_DEFAULT}/salary`,
-    siteName: "VN.ITJobs",
-    type: "website",
-    locale: "vi_VN",
-  },
-};
+    alternates: {
+      canonical: `${APP_URL_DEFAULT}/salary`,
+    },
+    openGraph: {
+      title: t("salaryPage.metaTitle"),
+      description: t("salaryPage.metaDescription"),
+      url: `${APP_URL_DEFAULT}/salary`,
+      siteName: "VN.ITJobs",
+      type: "website",
+      locale: locale === "en" ? "en_US" : "vi_VN",
+    },
+  };
+}
 
 export default async function SalaryCalculatorPage() {
-  const initialBenchmark = await getSalaryBenchmark();
+  const [{ t }, initialBenchmark] = await Promise.all([
+    getServerI18n(),
+    getSalaryBenchmark(),
+  ]);
 
   return (
     <PublicShellServer heroTone="light" fullBleed>
@@ -39,11 +45,11 @@ export default async function SalaryCalculatorPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#a7f3d0] bg-white/95 px-3 py-1 text-xs font-semibold text-[#065f46] shadow-2xs">
               <DuotoneSalaryMark className="h-4 w-4" />
-              <span>Luật Thuế TNCN 2026</span>
+              <span>{t("publicUi.salaryLawBadge")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#bae6fd] bg-white/95 px-3 py-1 text-xs font-semibold text-[var(--accent-sky-text)] shadow-2xs">
               <Scale className="h-3.5 w-3.5 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
-              <span>Luật 109/2025/QH15 · NĐ 161/2026</span>
+              <span>{t("publicUi.salaryDecreeBadge")}</span>
             </span>
           </div>
 
@@ -66,18 +72,17 @@ export default async function SalaryCalculatorPage() {
               <div className="max-w-[68ch] space-y-1">
                 <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                   <VerifiedSealIcon className="h-4 w-4" />
-                  <span>So sánh mức lương Gross/Net thực tế trên VN.ITJobs</span>
+                  <span>{t("publicUi.salaryCompareTitle")}</span>
                 </div>
                 <p className="text-sm text-[var(--text-secondary)]">
-                  Mọi tin tuyển dụng công khai lương trên VN.ITJobs đều được chuẩn hóa về tương đương
-                  VND Gross theo cùng công thức 2026 để lọc công bằng giữa VND/USD và Gross/Net.
+                  {t("publicUi.salaryCompareDesc")}
                 </p>
               </div>
               <Link
                 href="/search"
                 className={buttonVariants({ variant: "default", size: "default" })}
               >
-                <span>Tìm việc làm IT ngay</span>
+                <span>{t("publicUi.salaryFindJobsCta")}</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             </div>

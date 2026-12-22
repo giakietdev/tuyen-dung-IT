@@ -1,5 +1,6 @@
 import type { SalaryCurrency, SalaryType } from "@/db/schema/jobs";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
+import type { Locale } from "@/lib/i18n";
 import type { VnRegionCode } from "@/lib/locations";
 
 export interface PitBracket {
@@ -360,12 +361,21 @@ export function normalizeJobSalaryToVndGrossEquiv(input: {
 const VI_DECIMAL_FORMATTER = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 1,
 });
+const EN_DECIMAL_FORMATTER = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+});
 const VI_INT_FORMATTER = new Intl.NumberFormat("vi-VN");
 const USD_INT_FORMATTER = new Intl.NumberFormat("en-US");
 
-function formatVndSingle(amount: number): string {
+function formatVndSingle(amount: number, locale: Locale = "vi"): string {
   if (amount >= 1_000_000) {
+    if (locale === "en") {
+      return `${EN_DECIMAL_FORMATTER.format(amount / 1_000_000)}M VND`;
+    }
     return `${VI_DECIMAL_FORMATTER.format(amount / 1_000_000)} triệu`;
+  }
+  if (locale === "en") {
+    return `${USD_INT_FORMATTER.format(Math.round(amount))} VND`;
   }
   return `${VI_INT_FORMATTER.format(Math.round(amount))} ₫`;
 }
@@ -374,13 +384,16 @@ function formatUsdSingle(amount: number): string {
   return `$${USD_INT_FORMATTER.format(Math.round(amount))}`;
 }
 
-export function formatSalaryDisplay(input: {
-  salaryCurrency: SalaryCurrency;
-  salaryType: SalaryType;
-  salaryMin: number | null;
-  salaryMax: number | null;
-  isNegotiable: boolean;
-}): { primaryText: string; typeLabel: string } {
+export function formatSalaryDisplay(
+  input: {
+    salaryCurrency: SalaryCurrency;
+    salaryType: SalaryType;
+    salaryMin: number | null;
+    salaryMax: number | null;
+    isNegotiable: boolean;
+  },
+  locale: Locale = "vi"
+): { primaryText: string; typeLabel: string } {
   const minVal =
     input.salaryMin !== null && Number.isFinite(input.salaryMin) && input.salaryMin > 0
       ? input.salaryMin
@@ -391,10 +404,12 @@ export function formatSalaryDisplay(input: {
       : null;
 
   if (input.isNegotiable || (minVal === null && maxVal === null)) {
-    return { primaryText: "Thỏa thuận", typeLabel: "" };
+    return { primaryText: locale === "en" ? "Negotiable" : "Thỏa thuận", typeLabel: "" };
   }
 
   const typeLabel = input.salaryType === "net" ? "Net" : "Gross";
+  const fromPrefix = locale === "en" ? "From" : "Từ";
+  const upToPrefix = locale === "en" ? "Up to" : "Đến";
 
   if (input.salaryCurrency === "USD") {
     if (minVal !== null && maxVal !== null) {
@@ -405,29 +420,31 @@ export function formatSalaryDisplay(input: {
       return { primaryText: text, typeLabel };
     }
     if (minVal !== null) {
-      return { primaryText: `Từ ${formatUsdSingle(minVal)}`, typeLabel };
+      return { primaryText: `${fromPrefix} ${formatUsdSingle(minVal)}`, typeLabel };
     }
-    return { primaryText: `Đến ${formatUsdSingle(maxVal!)}`, typeLabel };
+    return { primaryText: `${upToPrefix} ${formatUsdSingle(maxVal!)}`, typeLabel };
   }
 
   if (minVal !== null && maxVal !== null) {
     if (minVal === maxVal) {
-      return { primaryText: formatVndSingle(minVal), typeLabel };
+      return { primaryText: formatVndSingle(minVal, locale), typeLabel };
     }
     if (minVal >= 1_000_000 && maxVal >= 1_000_000) {
-      const minMil = VI_DECIMAL_FORMATTER.format(minVal / 1_000_000);
-      const maxMil = VI_DECIMAL_FORMATTER.format(maxVal / 1_000_000);
-      return { primaryText: `${minMil} – ${maxMil} triệu`, typeLabel };
+      const decimalFormatter = locale === "en" ? EN_DECIMAL_FORMATTER : VI_DECIMAL_FORMATTER;
+      const minMil = decimalFormatter.format(minVal / 1_000_000);
+      const maxMil = decimalFormatter.format(maxVal / 1_000_000);
+      const suffix = locale === "en" ? "M VND" : " triệu";
+      return { primaryText: `${minMil} – ${maxMil}${suffix}`, typeLabel };
     }
     return {
-      primaryText: `${formatVndSingle(minVal)} – ${formatVndSingle(maxVal)}`,
+      primaryText: `${formatVndSingle(minVal, locale)} – ${formatVndSingle(maxVal, locale)}`,
       typeLabel,
     };
   }
 
   if (minVal !== null) {
-    return { primaryText: `Từ ${formatVndSingle(minVal)}`, typeLabel };
+    return { primaryText: `${fromPrefix} ${formatVndSingle(minVal, locale)}`, typeLabel };
   }
 
-  return { primaryText: `Đến ${formatVndSingle(maxVal!)}`, typeLabel };
+  return { primaryText: `${upToPrefix} ${formatVndSingle(maxVal!, locale)}`, typeLabel };
 }

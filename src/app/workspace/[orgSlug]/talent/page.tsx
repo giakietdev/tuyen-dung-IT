@@ -14,13 +14,16 @@ import {
 } from "@/features/talent-pool/queries";
 import { TALENT_POOL_ROLES } from "@/features/talent-pool/schemas";
 import { listWorkspaceJobs } from "@/features/workspace/jobs/service";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("workspace.talentPool"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("workspace.talentPool"),
+  };
+}
 
 interface WorkspaceTalentPageProps {
   params: Promise<{ orgSlug: string }>;
@@ -43,6 +46,7 @@ export default async function WorkspaceTalentPage({
   params,
   searchParams,
 }: WorkspaceTalentPageProps) {
+  const { t } = await getServerI18n();
   const [{ orgSlug }, resolvedSearchParams] = await Promise.all([params, searchParams]);
 
   let ctx;
@@ -60,15 +64,15 @@ export default async function WorkspaceTalentPage({
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền truy cập Talent Pool
+              {t("workspaceUi.forbiddenTalentTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Bạn không có quyền xem Opt-In Talent Pool của workspace này.
+              {t("workspaceUi.forbiddenTalentDesc")}
             </p>
           </div>
           <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại danh sách Workspace</span>
+            <span>{t("workspaceUi.backToWorkspaceList")}</span>
           </Link>
         </div>
       );
@@ -85,7 +89,7 @@ export default async function WorkspaceTalentPage({
         </div>
         <div>
           <h1 className="text-xl font-bold text-[var(--text-primary)]">
-            403 — Không có quyền truy cập Talent Pool
+            {t("workspaceUi.forbiddenTalentTitle")}
           </h1>
           <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
             {t("talentPool.forbiddenNotice")}
@@ -96,7 +100,7 @@ export default async function WorkspaceTalentPage({
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Quay lại Tổng quan Workspace</span>
+          <span>{t("workspaceUi.backToWorkspaceOverview")}</span>
         </Link>
       </div>
     );
@@ -121,7 +125,7 @@ export default async function WorkspaceTalentPage({
               </div>
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                  Doanh nghiệp chưa hoàn tất xác thực
+                  {t("workspaceUi.unverifiedCompanyTitle")}
                 </h2>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   {t("talentPool.unverifiedNotice")}
@@ -132,7 +136,7 @@ export default async function WorkspaceTalentPage({
               href={`/workspace/${ctx.organization.slug}/settings`}
               className={buttonVariants({ variant: "default", size: "sm" })}
             >
-              Đi tới Cài đặt & Xác thực
+              {t("workspaceUi.goToSettingsVerificationAction")}
             </Link>
           </CardContent>
         </Card>

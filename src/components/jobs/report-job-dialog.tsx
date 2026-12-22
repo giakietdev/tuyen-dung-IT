@@ -15,9 +15,10 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { useT } from "@/components/i18n/locale-provider";
 import { reportJobAction } from "@/features/jobs/actions";
 import type { JobReportType } from "@/features/jobs/schemas";
-import { t } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
 
 export interface ReportJobDialogProps {
   jobId: string;
@@ -25,14 +26,15 @@ export interface ReportJobDialogProps {
   defaultEmail?: string | null;
 }
 
-const REPORT_TYPE_OPTIONS: ReadonlyArray<{ value: JobReportType; label: string }> = [
-  { value: "scam_job", label: "Tin nghi lừa đảo, thu phí hoặc sai sự thật" },
-  { value: "spam_company", label: "Công ty spam hoặc mạo danh doanh nghiệp" },
-  { value: "bug_report", label: "Lỗi hiển thị hoặc liên kết hỏng" },
-  { value: "feature_feedback", label: "Góp ý cải thiện khác" },
+const REPORT_TYPE_OPTIONS: ReadonlyArray<{ value: JobReportType; labelKey: MessageKey }> = [
+  { value: "scam_job", labelKey: "publicUi.reportTypeScam" },
+  { value: "spam_company", labelKey: "publicUi.reportTypeSpam" },
+  { value: "bug_report", labelKey: "publicUi.reportTypeBug" },
+  { value: "feature_feedback", labelKey: "publicUi.reportTypeFeedback" },
 ];
 
 export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDialogProps) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [type, setType] = React.useState<JobReportType>("scam_job");
   const [description, setDescription] = React.useState("");
@@ -57,7 +59,7 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
     setError(null);
 
     if (description.trim().length < 10) {
-      setError("Vui lòng mô tả chi tiết ít nhất 10 ký tự để quản trị viên xử lý.");
+      setError(t("publicUi.reportMinCharsError"));
       return;
     }
 
@@ -75,7 +77,7 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
       }
 
       setSubmitted(true);
-      toast.success("Đã ghi nhận báo cáo của bạn. Cảm ơn bạn đã góp phần giữ môi trường minh bạch.");
+      toast.success(t("publicUi.reportSuccessToast"));
     });
   };
 
@@ -90,8 +92,9 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
         <DialogHeader>
           <DialogTitle>{t("jobs.reportJob")}</DialogTitle>
           <DialogDescription>
-            Báo cáo tin <span className="font-medium text-[var(--text-primary)]">{jobTitle}</span>{" "}
-            nếu phát hiện dấu hiệu thu phí, lừa đảo hoặc thông tin không đúng thực tế.
+            {t("publicUi.reportDialogDescPrefix")}{" "}
+            <span className="font-medium text-[var(--text-primary)]">{jobTitle}</span>{" "}
+            {t("publicUi.reportDialogDescSuffix")}
           </DialogDescription>
         </DialogHeader>
 
@@ -99,9 +102,9 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
           <div className="mt-4 flex flex-col gap-3 rounded-lg border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] p-4 text-sm text-[var(--status-success-text)]">
             <div className="flex items-center gap-2 font-semibold">
               <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>Đã gửi báo cáo thành công</span>
+              <span>{t("publicUi.reportSuccessTitle")}</span>
             </div>
-            <p>Đội ngũ kiểm duyệt VN.ITJobs sẽ rà soát tin tuyển dụng này trong thời gian sớm nhất.</p>
+            <p>{t("publicUi.reportSuccessBody")}</p>
             <DialogFooter className="mt-2">
               <Button type="button" onClick={() => handleOpenChange(false)}>
                 {t("common.close")}
@@ -111,7 +114,7 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="report-type">Loại báo cáo</Label>
+              <Label htmlFor="report-type">{t("publicUi.reportTypeLabel")}</Label>
               <select
                 id="report-type"
                 value={type}
@@ -120,14 +123,14 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
               >
                 {REPORT_TYPE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {t(option.labelKey)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="report-description">Mô tả chi tiết</Label>
+              <Label htmlFor="report-description">{t("publicUi.reportDescLabel")}</Label>
               <textarea
                 id="report-description"
                 rows={4}
@@ -136,19 +139,19 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
                 maxLength={2000}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Nêu rõ dấu hiệu bất thường (ví dụ: yêu cầu đặt cọc, sai lệch mức lương, giả mạo doanh nghiệp)..."
+                placeholder={t("publicUi.reportDescPlaceholder")}
                 className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="report-email">Email liên hệ (không bắt buộc)</Label>
+              <Label htmlFor="report-email">{t("publicUi.reportEmailOptional")}</Label>
               <Input
                 id="report-email"
                 type="email"
                 value={reporterEmail}
                 onChange={(event) => setReporterEmail(event.target.value)}
-                placeholder="ban@example.com"
+                placeholder={t("publicUi.emailPlaceholder")}
               />
             </div>
 
@@ -172,7 +175,7 @@ export function ReportJobDialog({ jobId, jobTitle, defaultEmail }: ReportJobDial
                 {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={isPending}>
-                {isPending ? t("common.loading") : "Gửi báo cáo"}
+                {isPending ? t("common.loading") : t("publicUi.reportSubmitBtn")}
               </Button>
             </DialogFooter>
           </form>

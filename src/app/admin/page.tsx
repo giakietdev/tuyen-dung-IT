@@ -39,17 +39,20 @@ import {
   UnauthorizedError,
 } from "@/features/auth/guards";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: `${t("moderation.overviewTitle")} | ${t("nav.admin")}`,
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: `${t("moderation.overviewTitle")} | ${t("nav.admin")}`,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 function extractAuditDetail(metadataJson: Record<string, unknown> | null): string {
   if (!metadataJson) {
@@ -71,6 +74,7 @@ function extractAuditDetail(metadataJson: Record<string, unknown> | null): strin
 }
 
 export default async function AdminDashboardPage() {
+  const { t } = await getServerI18n();
   let session;
   try {
     session = await requirePlatformAdmin({ allowRedirect: true });
@@ -90,14 +94,16 @@ export default async function AdminDashboardPage() {
   ]);
 
   const roleDisplayLabel =
-    session.user.platformRole === "superadmin" ? "Quản trị cấp cao" : "Quản trị viên";
+    session.user.platformRole === "superadmin"
+      ? t("adminUi.roleSuperAdmin")
+      : t("adminUi.roleAdmin");
 
   const metrics = [
     {
       label: t("moderation.pendingOrgsCount"),
       href: "/admin/organizations?status=pending",
       value: summary.pendingOrgsCount,
-      subtext: `Tổng ${summary.totalOrgsCount} tổ chức`,
+      subtext: t("adminUi.totalOrgsSubtext", { count: summary.totalOrgsCount }),
       sticker: KpiPendingOrgsSticker,
       iconWellClass:
         summary.pendingOrgsCount > 0
@@ -110,7 +116,7 @@ export default async function AdminDashboardPage() {
       label: t("moderation.pendingJobsCount"),
       href: "/admin/jobs?status=pending_moderation",
       value: summary.pendingJobsCount,
-      subtext: `${summary.pausedJobsCount} tin đang tạm dừng`,
+      subtext: t("adminUi.pausedJobsSubtext", { count: summary.pausedJobsCount }),
       sticker: KpiPendingJobsSticker,
       iconWellClass:
         summary.pendingJobsCount > 0
@@ -120,10 +126,10 @@ export default async function AdminDashboardPage() {
         summary.pendingJobsCount > 0 ? "hover:border-[#fcd34d]" : "hover:border-[#7dd3fc]",
     },
     {
-      label: "Đánh giá chờ duyệt",
+      label: t("adminUi.pendingReviewsKpi"),
       href: "/admin/reviews?status=pending_moderation",
       value: summary.pendingReviewsCount,
-      subtext: `${summary.openReportsCount} báo cáo đang mở`,
+      subtext: t("adminUi.openReportsSubtext", { count: summary.openReportsCount }),
       sticker: MessageSquareText,
       iconWellClass:
         summary.pendingReviewsCount > 0
@@ -136,7 +142,7 @@ export default async function AdminDashboardPage() {
       label: t("moderation.verifiedOrgsCount"),
       href: "/admin/organizations?status=verified",
       value: summary.verifiedOrgsCount,
-      subtext: `${summary.suspendedOrgsCount} đang tạm khóa`,
+      subtext: t("adminUi.suspendedOrgsSubtext", { count: summary.suspendedOrgsCount }),
       sticker: KpiVerifiedOrgsSticker,
       iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
       hoverBorderClass: "hover:border-[#7dd3fc]",
@@ -145,7 +151,10 @@ export default async function AdminDashboardPage() {
       label: t("moderation.activeJobsCount"),
       href: "/admin/jobs?status=published",
       value: summary.activeJobsCount,
-      subtext: `Tổng ${summary.totalJobsCount} tin · ${summary.totalUsersCount} người dùng`,
+      subtext: t("adminUi.totalJobsUsersSubtext", {
+        jobs: summary.totalJobsCount,
+        users: summary.totalUsersCount,
+      }),
       sticker: KpiActiveJobsSticker,
       iconWellClass: "border-[#a7f3d0] bg-[var(--accent-primary-soft)]",
       hoverBorderClass: "hover:border-[#6ee7b7]",
@@ -168,16 +177,16 @@ export default async function AdminDashboardPage() {
               </Badge>
               <Badge variant="success" className="gap-1">
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Xác thực 2FA</span>
+                <span>{t("adminUi.twoFaBadgeShort")}</span>
               </Badge>
             </div>
             <h1 className="flex items-start gap-2 text-balance font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
-              Trung tâm Quản trị Hệ thống
+              {t("adminUi.dashboardTitle")}
             </h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Phiên quản trị:{" "}
+              {t("adminUi.dashboardSessionPrefix")}{" "}
               <span className="font-medium text-[var(--text-primary)]">{roleDisplayLabel}</span> (
-              {session.user.email}) · Kiểm duyệt tổ chức, tin tuyển dụng và nhật ký bảo mật.
+              {session.user.email}) · {t("adminUi.dashboardSessionSuffix")}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -186,7 +195,7 @@ export default async function AdminDashboardPage() {
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <NavOrgModerationCraftIcon className="h-4 w-4" />
-              <span>Duyệt Công ty</span>
+              <span>{t("adminUi.navOrganizations")}</span>
               <span className="tabular-nums">({summary.pendingOrgsCount})</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
@@ -195,7 +204,7 @@ export default async function AdminDashboardPage() {
               className={buttonVariants({ variant: "default", size: "sm" })}
             >
               <NavJobModerationCraftIcon className="h-4 w-4" />
-              <span>Duyệt Tin tuyển dụng</span>
+              <span>{t("adminUi.navJobs")}</span>
               <span className="tabular-nums">({summary.pendingJobsCount})</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
@@ -204,7 +213,7 @@ export default async function AdminDashboardPage() {
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Duyệt Đánh giá</span>
+              <span>{t("adminUi.reviewReviewsAction")}</span>
               <span className="tabular-nums">({summary.pendingReviewsCount})</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
@@ -257,32 +266,30 @@ export default async function AdminDashboardPage() {
           <div>
             <CardTitle className="inline-flex items-center gap-2">
               <NavAuditLogsCraftIcon className="h-5 w-5" />
-              <span>Nhật ký kiểm toán gần đây</span>
+              <span>{t("adminUi.recentAuditLogsTitle")}</span>
             </CardTitle>
-            <CardDescription>
-              20 thao tác kiểm duyệt và bảo mật mới nhất trên hệ thống.
-            </CardDescription>
+            <CardDescription>{t("adminUi.recentAuditLogsDesc")}</CardDescription>
           </div>
           <Badge variant="outline" className="text-xs tabular-nums">
             <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>{recentLogs.length} bản ghi</span>
+            <span>{t("adminUi.recordsCount", { count: recentLogs.length })}</span>
           </Badge>
         </CardHeader>
         <CardContent>
           {recentLogs.length === 0 ? (
             <p className="py-8 text-center text-sm text-[var(--text-muted)]">
-              Chưa có bản ghi nhật ký kiểm toán nào trong hệ thống.
+              {t("adminUi.emptyAuditLogs")}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-[var(--border-default)]">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)]">
-                    <th className="px-3.5 py-2.5">Thời gian</th>
-                    <th className="px-3.5 py-2.5">Hành động</th>
-                    <th className="px-3.5 py-2.5">Đối tượng</th>
-                    <th className="px-3.5 py-2.5">Người thực hiện</th>
-                    <th className="px-3.5 py-2.5">Ghi chú / Lý do</th>
+                    <th className="px-3.5 py-2.5">{t("adminUi.colTime")}</th>
+                    <th className="px-3.5 py-2.5">{t("adminUi.colAction")}</th>
+                    <th className="px-3.5 py-2.5">{t("adminUi.colTarget")}</th>
+                    <th className="px-3.5 py-2.5">{t("adminUi.colActor")}</th>
+                    <th className="px-3.5 py-2.5">{t("adminUi.colNoteReason")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-default)] bg-[var(--bg-surface)]">
@@ -334,7 +341,7 @@ export default async function AdminDashboardPage() {
                         </td>
                         <td className="px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
                           <div className="font-medium text-[var(--text-primary)]">
-                            {log.actorName ?? "Hệ thống"}
+                            {log.actorName ?? t("adminUi.systemActor")}
                           </div>
                           {log.actorEmail ? (
                             <div className="font-mono text-[11px] text-[var(--text-muted)]">

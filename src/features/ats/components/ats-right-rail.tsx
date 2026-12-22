@@ -75,7 +75,8 @@ import {
   DEFAULT_OFFER_EXPIRY_DAYS,
 } from "@/lib/constants";
 import { formatVnDateTime, formatVnMonthDay, VN_TIME_ZONE } from "@/lib/datetime";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useI18n, useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { buildGoogleCalendarUrl } from "@/lib/ics";
 import { cn } from "@/lib/utils";
 
@@ -174,20 +175,20 @@ function formatDateTimeVn(value: Date | string | null): string {
   return formatVnDateTime(value, "");
 }
 
-function formatTimeRangeVn(start: Date | string, end: Date | string): string {
+function formatTimeRangeVn(start: Date | string, end: Date | string, intlLocale: string): string {
   const s = start instanceof Date ? start : new Date(start);
   const e = end instanceof Date ? end : new Date(end);
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) {
     return "";
   }
   const datePart = formatVnMonthDay(s, "");
-  const startTime = new Intl.DateTimeFormat("vi-VN", {
+  const startTime = new Intl.DateTimeFormat(intlLocale, {
     timeZone: VN_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   }).format(s);
-  const endTime = new Intl.DateTimeFormat("vi-VN", {
+  const endTime = new Intl.DateTimeFormat(intlLocale, {
     timeZone: VN_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
@@ -243,6 +244,7 @@ function TimelineTab({
   events: readonly WorkspaceApplicationTimelineEvent[];
   onMutated: () => void | Promise<void>;
 }) {
+  const t = useT();
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -400,6 +402,7 @@ function ScorecardTab({
   initialSummary: ApplicationScorecardsSummary | null;
   onMutated: () => void | Promise<void>;
 }) {
+  const t = useT();
   const [roundOverrides, setRoundOverrides] = React.useState<
     Record<string, RoundScorecardsView>
   >({});
@@ -710,6 +713,7 @@ function InterviewsTab({
   openAvailabilitySlots: readonly AvailabilitySlotItem[];
   onMutated: () => void | Promise<void>;
 }) {
+  const { t, intlLocale } = useI18n();
   const [showForm, setShowForm] = React.useState(false);
   const [title, setTitle] = React.useState("");
   const [locationType, setLocationType] = React.useState<InterviewLocationType>("online");
@@ -757,7 +761,7 @@ function InterviewsTab({
     const chosen = openAvailabilitySlots.filter((s) => pickedSlotIds.includes(s.id));
     const first = chosen[0];
     const label = first
-      ? `${formatTimeRangeVn(first.startAt, first.endAt)} (${chosen.length} slot)`
+      ? `${formatTimeRangeVn(first.startAt, first.endAt, intlLocale)} (${chosen.length} slot)`
       : `${pickedSlotIds.length} slot`;
     setComposedOptions((prev) => [
       ...prev,
@@ -873,7 +877,7 @@ function InterviewsTab({
           onClick={() => setShowForm((prev) => !prev)}
         >
           <CalendarPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>{showForm ? "Đóng form tạo lịch PV" : t("scheduling.createRoundTitle")}</span>
+          <span>{showForm ? t("workspaceUi.closeScheduleForm") : t("scheduling.createRoundTitle")}</span>
         </Button>
       ) : null}
 
@@ -998,7 +1002,7 @@ function InterviewsTab({
                         onChange={() => toggleSlotPick(slot.id)}
                       />
                       <span className="tabular-nums">
-                        {formatTimeRangeVn(slot.startAt, slot.endAt)}
+                        {formatTimeRangeVn(slot.startAt, slot.endAt, intlLocale)}
                       </span>
                     </span>
                     <span className="truncate text-[var(--text-muted)]">
@@ -1097,7 +1101,7 @@ function InterviewsTab({
 
                 {round.scheduledStartAt && round.scheduledEndAt ? (
                   <p className="text-[11px] font-medium text-[var(--status-success-text)] tabular-nums">
-                    Lịch chốt: {formatTimeRangeVn(round.scheduledStartAt, round.scheduledEndAt)}
+                    Lịch chốt: {formatTimeRangeVn(round.scheduledStartAt, round.scheduledEndAt, intlLocale)}
                   </p>
                 ) : null}
 
@@ -1200,6 +1204,7 @@ function ChatTab({
   applicationId: string;
   initialThread: ApplicationMessagesThreadResult | null;
 }) {
+  const t = useT();
   const [liveMessages, setLiveMessages] = React.useState<ApplicationMessageDto[] | null>(null);
   const [liveReadOnly, setLiveReadOnly] = React.useState<boolean | null>(null);
   const [liveReadOnlyReason, setLiveReadOnlyReason] = React.useState<
@@ -1443,6 +1448,7 @@ function OfferTab({
   offers: readonly OfferDto[];
   onMutated: () => void | Promise<void>;
 }) {
+  const t = useT();
   const [salaryAmount, setSalaryAmount] = React.useState("");
   const [salaryCurrency, setSalaryCurrency] = React.useState<SalaryCurrency>("VND");
   const [salaryType, setSalaryType] = React.useState<SalaryType>("gross");
@@ -1737,6 +1743,7 @@ export function AtsRightRail({
   openAvailabilitySlots,
   onApplicationMutated,
 }: AtsRightRailProps) {
+  const t = useT();
   const canWriteHr = memberRole !== "hiring_manager";
 
   return (

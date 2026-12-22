@@ -43,7 +43,8 @@ import type {
   WorkspaceJobListItem,
   WorkspaceQuotaUsage,
 } from "@/features/workspace/jobs/service";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
@@ -146,6 +147,7 @@ export function WorkspaceJobsTable({
   quota,
   canWrite,
 }: WorkspaceJobsTableProps) {
+  const t = useT();
   const router = useRouter();
   const [statusOverrides, setStatusOverrides] = React.useState<
     Record<
@@ -494,11 +496,13 @@ export function WorkspaceJobsTable({
           <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[720px]">
             <thead className="hidden md:table-header-group">
               <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-muted)]">
-                <th scope="col" className="px-4 py-3">Vị trí tuyển dụng</th>
-                <th scope="col" className="px-4 py-3">Trạng thái</th>
-                <th scope="col" className="px-4 py-3">Mức lương</th>
-                <th scope="col" className="px-4 py-3">Hồ sơ / Tuyển</th>
-                {canWrite ? <th scope="col" className="px-4 py-3 text-right">Thao tác</th> : null}
+                <th scope="col" className="px-4 py-3">{t("workspaceUi.colJobTitle")}</th>
+                <th scope="col" className="px-4 py-3">{t("workspaceUi.colStatus")}</th>
+                <th scope="col" className="px-4 py-3">{t("workspaceUi.colSalary")}</th>
+                <th scope="col" className="px-4 py-3">{t("workspaceUi.colApplicantsHired")}</th>
+                {canWrite ? (
+                  <th scope="col" className="px-4 py-3 text-right">{t("workspaceUi.colActions")}</th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="flex flex-col gap-3 md:table-row-group md:divide-y md:divide-[var(--border-default)]">

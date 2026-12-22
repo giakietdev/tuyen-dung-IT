@@ -24,31 +24,34 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useI18n } from "@/components/i18n/locale-provider";
 import type { CompareJobItemDto } from "@/app/api/v1/jobs/compare/route";
 import { useJobCompare } from "@/features/jobs/components/job-compare-context";
 import { formatCityLabel } from "@/lib/locations";
-import { t, type MessageKey } from "@/lib/i18n";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const VI_DECIMAL = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
-
-function formatMillions(vnd: number): string {
-  return `${VI_DECIMAL.format(vnd / 1_000_000)} triệu`;
-}
-
-function formatNetRange(net: CompareJobItemDto["net2026Estimate"]): string {
+function formatNetRange(
+  net: CompareJobItemDto["net2026Estimate"],
+  intlLocale: "vi-VN" | "en-US",
+  t: Translator,
+): string {
   if (!net || (net.minNetVnd === null && net.maxNetVnd === null)) {
     return t("compare.noData");
   }
+  const formatter = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 });
+  const formatMillions = (vnd: number) =>
+    t("publicUi.millionsVnd", { amount: formatter.format(vnd / 1_000_000) });
+
   if (net.minNetVnd !== null && net.maxNetVnd !== null) {
     return net.minNetVnd === net.maxNetVnd
       ? formatMillions(net.minNetVnd)
       : `${formatMillions(net.minNetVnd)} – ${formatMillions(net.maxNetVnd)}`;
   }
   if (net.minNetVnd !== null) {
-    return `Từ ${formatMillions(net.minNetVnd)}`;
+    return t("publicUi.fromAmount", { amount: formatMillions(net.minNetVnd) });
   }
-  return `Đến ${formatMillions(net.maxNetVnd!)}`;
+  return t("publicUi.upToAmount", { amount: formatMillions(net.maxNetVnd!) });
 }
 
 function findBestId(
@@ -72,6 +75,7 @@ function findBestId(
 }
 
 export function JobCompareDrawer() {
+  const { locale, intlLocale, t } = useI18n();
   const { items, isDrawerOpen, closeDrawer, removeJob, clearAll } = useJobCompare();
   const [fetchState, setFetchState] = React.useState<{
     forIds: string;
@@ -93,7 +97,7 @@ export function JobCompareDrawer() {
     })
       .then(async (res) => {
         if (!res.ok) {
-          throw new Error("Không thể tải dữ liệu so sánh lúc này.");
+          throw new Error(t("publicUi.compareLoadError"));
         }
         const json = (await res.json()) as { success?: boolean; items?: CompareJobItemDto[] };
         if (!controller.signal.aborted) {
@@ -109,12 +113,12 @@ export function JobCompareDrawer() {
         setFetchState({
           forIds: idsParam,
           items: [],
-          error: err instanceof Error ? err.message : "Đã có lỗi xảy ra khi tải dữ liệu.",
+          error: err instanceof Error ? err.message : t("publicUi.compareGenericError"),
         });
       });
 
     return () => controller.abort();
-  }, [isDrawerOpen, idsParam]);
+  }, [isDrawerOpen, idsParam, t]);
 
   const loading = isDrawerOpen && Boolean(idsParam) && fetchState.forIds !== idsParam;
   const data = React.useMemo(
@@ -197,7 +201,7 @@ export function JobCompareDrawer() {
                 <thead>
                   <tr className="border-b border-[var(--border-default)] align-top">
                     <th className="w-40 py-3 pr-3 text-left text-xs font-medium text-[var(--text-muted)]">
-                      Tiêu chí
+                      {t("publicUi.compareCriteriaHeader")}
                     </th>
                     {data.map((job) => (
                       <th key={job.id} className="min-w-[180px] px-3 py-3 text-left font-normal">
@@ -266,7 +270,7 @@ export function JobCompareDrawer() {
                         </div>
                         {job.salaryDisplay.typeLabel ? (
                           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                            {job.salaryDisplay.typeLabel} / tháng
+                            {t("publicUi.perMonth", { type: job.salaryDisplay.typeLabel })}
                           </p>
                         ) : null}
                       </td>
@@ -283,7 +287,7 @@ export function JobCompareDrawer() {
                         key={job.id}
                         className="px-3 py-3 align-top text-sm font-medium tabular-nums text-[var(--text-primary)]"
                       >
-                        {formatNetRange(job.net2026Estimate)}
+                        {formatNetRange(job.net2026Estimate, intlLocale, t)}
                       </td>
                     ))}
                   </tr>
@@ -299,7 +303,7 @@ export function JobCompareDrawer() {
                           {t(`jobs.workingForms.${job.workingForm}` as MessageKey)}
                         </span>
                         <span className="mx-1 text-[var(--text-muted)]">·</span>
-                        <span>{formatCityLabel(job.citySlug)}</span>
+                        <span>{formatCityLabel(job.citySlug, locale)}</span>
                       </td>
                     ))}
                   </tr>

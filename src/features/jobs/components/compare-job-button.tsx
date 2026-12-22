@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import { Check, Scale } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import {
   useJobCompare,
   type CompareJobPreview,
 } from "@/features/jobs/components/job-compare-context";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CompareJobButtonProps {
@@ -20,6 +20,7 @@ export function CompareJobButton({
   variant = "compact",
   className,
 }: CompareJobButtonProps) {
+  const t = useT();
   const { isSelected, toggleJob } = useJobCompare();
   const selected = isSelected(job.id);
 

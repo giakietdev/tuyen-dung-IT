@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, FileCheck2 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type {
@@ -10,7 +11,6 @@ import type {
   CvDocumentModel,
 } from "@/features/candidate/cvs/builder-types";
 import type { CvTemplateId } from "@/lib/constants";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CvLivePreviewProps {
@@ -164,6 +164,7 @@ function PaperHeader({ model }: { model: CvDocumentModel }) {
 }
 
 export function CvLivePreview({ model, atsReport }: CvLivePreviewProps) {
+  const t = useT();
   const [checksOpen, setChecksOpen] = React.useState(true);
   const styles = getTemplateStyles(model.templateId);
   const { pdfInput } = model;

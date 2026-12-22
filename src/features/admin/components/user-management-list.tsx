@@ -45,7 +45,7 @@ import type {
 } from "@/features/admin/users-service";
 import type { PlatformRole } from "@/db/schema";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 export interface UserManagementListProps {
@@ -61,14 +61,6 @@ export interface UserManagementListProps {
   page?: number;
   pageSize?: number;
 }
-
-const USER_TABLE_HEADERS: ReadonlyArray<AdminQueueTableHeader> = [
-  { key: "user", label: t("adminUsers.columns.user") },
-  { key: "role", label: t("adminUsers.columns.role") },
-  { key: "security", label: t("adminUsers.columns.security") },
-  { key: "status", label: t("adminUsers.columns.status") },
-  { key: "actions", label: t("adminUsers.columns.actions"), align: "right" },
-];
 
 function buildUsersHref(params: {
   status: UserStatusFilter;
@@ -117,7 +109,18 @@ export function UserManagementList({
   page = 1,
   pageSize = 25,
 }: UserManagementListProps) {
+  const t = useT();
   const router = useRouter();
+  const userTableHeaders = React.useMemo<ReadonlyArray<AdminQueueTableHeader>>(
+    () => [
+      { key: "user", label: t("adminUsers.columns.user") },
+      { key: "role", label: t("adminUsers.columns.role") },
+      { key: "security", label: t("adminUsers.columns.security") },
+      { key: "status", label: t("adminUsers.columns.status") },
+      { key: "actions", label: t("adminUsers.columns.actions"), align: "right" },
+    ],
+    [t],
+  );
   const [searchInput, setSearchInput] = React.useState(query);
   const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
   const [feedbackByUser, setFeedbackByUser] = React.useState<Record<string, UserRowFeedback>>({});
@@ -386,11 +389,11 @@ export function UserManagementList({
         <>
           <AdminQueueTableRegion
             ariaLabel="Danh sách người dùng hệ thống"
-            headers={USER_TABLE_HEADERS}
+            headers={userTableHeaders}
           >
             {users.map((user) => {
-              const roleBadge = getPlatformRoleBadge(user.platformRole);
-              const statusBadge = getUserStatusBadge(user.bannedAt);
+              const roleBadge = getPlatformRoleBadge(user.platformRole, t);
+              const statusBadge = getUserStatusBadge(user.bannedAt, t);
               const isSelf = user.id === currentActorId;
               const isTargeted = Boolean(targetId && user.id === targetId);
               const isSelected = selectedUserId === user.id;
@@ -508,8 +511,8 @@ export function UserManagementList({
 
           <div className="flex flex-col gap-2.5 md:hidden">
             {users.map((user) => {
-              const roleBadge = getPlatformRoleBadge(user.platformRole);
-              const statusBadge = getUserStatusBadge(user.bannedAt);
+              const roleBadge = getPlatformRoleBadge(user.platformRole, t);
+              const statusBadge = getUserStatusBadge(user.bannedAt, t);
               const isSelf = user.id === currentActorId;
               const isTargeted = Boolean(targetId && user.id === targetId);
               const isSelected = selectedUserId === user.id;

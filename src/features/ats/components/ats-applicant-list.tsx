@@ -24,7 +24,8 @@ import type {
 } from "@/features/ats/applicants/schemas";
 import { MAX_BULK_ATS_APPLICATIONS } from "@/lib/constants";
 import { formatVnDate } from "@/lib/datetime";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AtsApplicantListProps {
@@ -122,6 +123,7 @@ export function AtsApplicantList({
   onClearBulkSelection,
   maxBulkSelection = MAX_BULK_ATS_APPLICATIONS,
 }: AtsApplicantListProps) {
+  const t = useT();
   const totalStageCount = React.useMemo(
     () => stagesWithCounts.reduce((sum, stage) => sum + stage.applicantCount, 0),
     [stagesWithCounts]

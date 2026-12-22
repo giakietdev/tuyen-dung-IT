@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 const INTERACTIVE_ROW_SELECTOR =
@@ -148,6 +148,7 @@ export function AdminQueueTargetBanner({
   clearHref,
   className,
 }: AdminQueueTargetBannerProps) {
+  const t = useT();
   return (
     <div
       role="status"
@@ -297,6 +298,7 @@ export function AdminDrawerNavControls({
   onPrev,
   onNext,
 }: AdminDrawerNavControlsProps) {
+  const t = useT();
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex >= 0 && currentIndex < total - 1;
 
@@ -381,6 +383,7 @@ export function AdminQueuePagination({
   prevHref,
   nextHref,
 }: AdminQueuePaginationProps) {
+  const t = useT();
   if (totalPages <= 1) {
     return null;
   }

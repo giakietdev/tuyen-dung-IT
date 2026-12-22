@@ -4,9 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, BookmarkCheck, Loader2 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toggleSavedJobAction } from "@/features/candidate/engagement/actions";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface SaveJobButtonProps {
@@ -26,6 +26,7 @@ export function SaveJobButton({
   variant = "default",
   className,
 }: SaveJobButtonProps) {
+  const t = useT();
   const router = useRouter();
   const [saved, setSaved] = React.useState(initialSaved);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);

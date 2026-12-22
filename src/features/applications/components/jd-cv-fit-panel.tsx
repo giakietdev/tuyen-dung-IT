@@ -13,6 +13,7 @@ import {
   Wrench,
   RefreshCw,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import {
 } from "@/features/ai/jd-cv-fit-actions";
 import type { JdCvFitResult } from "@/features/ai/jd-cv-fit";
 import type { ApplyContextCvItem } from "@/features/applications/queries";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const PROFILE_SOURCE_VALUE = "__it_profile__";
@@ -39,7 +40,10 @@ export interface JdCvFitPanelProps {
   className?: string;
 }
 
-function getScoreToneClasses(score: number): {
+function getScoreToneClasses(
+  score: number,
+  t: Translator,
+): {
   container: string;
   text: string;
   label: string;
@@ -48,20 +52,20 @@ function getScoreToneClasses(score: number): {
     return {
       container: "border-[var(--status-success)]/30 bg-[var(--status-success-soft)]",
       text: "text-[var(--status-success-text)]",
-      label: "Phù hợp cao",
+      label: t("candidateUi.applications.fitHigh"),
     };
   }
   if (score >= 50) {
     return {
       container: "border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)]",
       text: "text-[var(--status-warning-text)]",
-      label: "Phù hợp khá",
+      label: t("candidateUi.applications.fitMedium"),
     };
   }
   return {
     container: "border-[var(--status-danger)]/30 bg-[var(--status-danger-soft)]",
     text: "text-[var(--status-danger-text)]",
-    label: "Cần bổ sung",
+    label: t("candidateUi.applications.fitLow"),
   };
 }
 
@@ -74,6 +78,7 @@ export function JdCvFitPanel({
   onAnalyze,
   className,
 }: JdCvFitPanelProps) {
+  const t = useT();
   const selectId = React.useId();
   const consentId = React.useId();
 
@@ -139,7 +144,7 @@ export function JdCvFitPanel({
           </CardTitle>
           <Badge variant="success" className="text-[11px]">
             <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-            Đã ẩn danh PII
+            {t("candidateUi.applications.piiRedactedBadge")}
           </Badge>
         </div>
         <p className="text-xs leading-relaxed text-[var(--text-muted)]">
@@ -181,7 +186,10 @@ export function JdCvFitPanel({
                   setResult(null);
                   setErrorMessage(null);
                 }}
-                aria-label={`${t("apply.selectCvLabel")} cho ${jobTitle}`}
+                aria-label={t("candidateUi.applications.selectCvForJobAria", {
+                  label: t("apply.selectCvLabel"),
+                  jobTitle,
+                })}
                 className="flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
               >
                 {cvs.map((cv) => (
@@ -249,7 +257,7 @@ export function JdCvFitPanel({
             <div className="flex flex-col gap-3.5 border-t border-[var(--border-default)] pt-3.5">
               {/* Score Header */}
               {(() => {
-                const tone = getScoreToneClasses(result.overallScore);
+                const tone = getScoreToneClasses(result.overallScore, t);
                 return (
                   <div
                     className={cn(

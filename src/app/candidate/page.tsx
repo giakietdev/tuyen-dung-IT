@@ -45,16 +45,19 @@ import {
   FREE_MONTHLY_PUBLISH_CAP,
   MAX_CV_COUNT_PER_CANDIDATE,
 } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("nav.candidate"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("nav.candidate"),
+  };
+}
 
 export default async function CandidateHomePage() {
-  const session = await requireSession();
+  const [{ t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const isAdmin =
     session.user.platformRole === "admin" || session.user.platformRole === "superadmin";
 
@@ -81,13 +84,18 @@ export default async function CandidateHomePage() {
   const kpiCards = [
     {
       href: "/candidate/profile",
-      label: "Độ hoàn thiện hồ sơ",
+      label: t("candidateUi.pages.home.kpiProfileLabel"),
       value: `${completeness.score}%`,
       hint: completeness.highTierUnlocked
-        ? `${APPLY_LIMIT_HIGH_24H} đơn/24h đã mở`
-        : `Đạt 60% để mở ${APPLY_LIMIT_HIGH_24H} đơn/24h (hiện ${APPLY_LIMIT_LOW_24H})`,
+        ? t("candidateUi.pages.home.kpiProfileHintUnlocked", { limit: APPLY_LIMIT_HIGH_24H })
+        : t("candidateUi.pages.home.kpiProfileHintLocked", {
+            high: APPLY_LIMIT_HIGH_24H,
+            low: APPLY_LIMIT_LOW_24H,
+          }),
       badgeVariant: completeness.highTierUnlocked ? ("success" as const) : ("warning" as const),
-      badgeText: completeness.highTierUnlocked ? "Hạn mức cao" : "Cần bổ sung",
+      badgeText: completeness.highTierUnlocked
+        ? t("candidateUi.pages.home.kpiProfileBadgeUnlocked")
+        : t("candidateUi.pages.home.kpiProfileBadgeLocked"),
       sticker: KpiProfileSticker,
       iconWellClass: "border-[#a7f3d0] bg-[var(--accent-primary-soft)]",
       hoverBorderClass: "hover:border-[#6ee7b7]",
@@ -98,45 +106,50 @@ export default async function CandidateHomePage() {
       value: `${cvs.length}/${MAX_CV_COUNT_PER_CANDIDATE}`,
       hint:
         cvs.length > 0
-          ? "Sẵn sàng ứng tuyển 1 chạm"
-          : "Chưa có CV PDF trong kho",
+          ? t("candidateUi.pages.home.kpiCvHintReady")
+          : t("candidateUi.pages.home.kpiCvHintEmpty"),
       badgeVariant: cvs.length > 0 ? ("sky" as const) : ("warning" as const),
-      badgeText: cvs.length >= MAX_CV_COUNT_PER_CANDIDATE ? "Đã đầy kho" : "PDF riêng tư",
+      badgeText:
+        cvs.length >= MAX_CV_COUNT_PER_CANDIDATE
+          ? t("candidateUi.pages.home.kpiCvBadgeFull")
+          : t("candidateUi.pages.home.kpiCvBadgePrivate"),
       sticker: KpiCvVaultSticker,
       iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
       hoverBorderClass: "hover:border-[#7dd3fc]",
     },
     {
       href: "/candidate/applications",
-      label: "Đơn đang xử lý",
+      label: t("candidateUi.pages.home.kpiAppsLabel"),
       value: String(activeApplicationsCount),
-      hint: `Tổng ${applications.length} đơn đã nộp`,
+      hint: t("candidateUi.pages.home.kpiAppsHint", { count: applications.length }),
       badgeVariant: activeApplicationsCount > 0 ? ("coral" as const) : ("secondary" as const),
-      badgeText: "Minh bạch",
+      badgeText: t("candidateUi.pages.home.kpiAppsBadge"),
       sticker: KpiApplicationsSticker,
       iconWellClass: "border-[#fed7aa] bg-[var(--accent-coral-soft)]",
       hoverBorderClass: "hover:border-[#fdba74]",
     },
     {
       href: "/candidate/invites",
-      label: "Lời mời chờ phản hồi",
+      label: t("candidateUi.pages.home.kpiInvitesLabel"),
       value: String(pendingInvitesCount),
       hint: profileView.profile.openToWork
-        ? "Đang bật Sẵn sàng nhận việc"
-        : "Đang tắt Talent Pool",
+        ? t("candidateUi.pages.home.kpiInvitesHintOpen")
+        : t("candidateUi.pages.home.kpiInvitesHintClosed"),
       badgeVariant: pendingInvitesCount > 0 ? ("sky" as const) : ("secondary" as const),
-      badgeText: profileView.profile.openToWork ? "Đang mở cơ hội mới" : "Đang ẩn",
+      badgeText: profileView.profile.openToWork
+        ? t("candidateUi.pages.home.kpiInvitesBadgeOpen")
+        : t("candidateUi.pages.home.kpiInvitesBadgeClosed"),
       sticker: KpiInvitesSticker,
       iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
       hoverBorderClass: "hover:border-[#7dd3fc]",
     },
     {
       href: "/candidate/saved",
-      label: "Việc làm đã lưu",
+      label: t("candidateUi.pages.home.kpiSavedLabel"),
       value: String(savedJobsCount),
-      hint: "Theo dõi tin & nhận Job Alerts",
+      hint: t("candidateUi.pages.home.kpiSavedHint"),
       badgeVariant: "secondary" as const,
-      badgeText: "Đã lưu",
+      badgeText: t("candidateUi.pages.home.kpiSavedBadge"),
       sticker: KpiSavedSticker,
       iconWellClass: "border-[#fde68a] bg-[#fffbeb]",
       hoverBorderClass: "hover:border-[#fcd34d]",
@@ -155,18 +168,17 @@ export default async function CandidateHomePage() {
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <Badge variant="sky" className="gap-1.5">
                 <NavProfileCraftIcon className="h-3.5 w-3.5" />
-                <span>Không gian Ứng viên IT</span>
+                <span>{t("candidateUi.pages.home.badgePortal")}</span>
               </Badge>
               {profileView.profile.openToWork ? (
-                <Badge variant="success">Sẵn sàng nhận việc</Badge>
+                <Badge variant="success">{t("candidateUi.pages.home.badgeOpenToWork")}</Badge>
               ) : null}
             </div>
             <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
               {t("common.welcome", { name: session.user.name })}
             </h1>
             <p className="mt-1 max-w-[66ch] text-sm text-[var(--text-secondary)]">
-              Quản lý hồ sơ IT thông minh, Kho CV riêng tư, quyền riêng tư doanh nghiệp và tiến
-              trình ứng tuyển minh bạch.
+              {t("candidateUi.pages.home.subtitle")}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -174,14 +186,14 @@ export default async function CandidateHomePage() {
               href="/search"
               className={buttonVariants({ variant: "default", size: "default" })}
             >
-              <span>Khám phá việc làm IT</span>
+              <span>{t("candidateUi.pages.home.exploreJobsCta")}</span>
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
         </div>
       </section>
 
-      <section aria-label="Chỉ số hồ sơ ứng viên" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <section aria-label={t("candidateUi.pages.home.kpiAria")} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {kpiCards.map((card) => {
           const Sticker = card.sticker;
           return (
@@ -214,48 +226,48 @@ export default async function CandidateHomePage() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-crisp)]">
         <span className="mr-1 text-sm font-semibold text-[var(--text-primary)]">
-          Thao tác nhanh:
+          {t("candidateUi.pages.home.quickActionsLabel")}
         </span>
         <Link
           href="/candidate/profile"
           className={buttonVariants({ variant: "default", size: "default" })}
         >
           <NavProfileCraftIcon className="h-4 w-4" />
-          <span>Chỉnh sửa Hồ sơ IT</span>
+          <span>{t("candidateUi.pages.home.quickEditProfile")}</span>
         </Link>
         <Link
           href="/candidate/cvs"
           className={buttonVariants({ variant: "outline", size: "default" })}
         >
           <NavCvVaultCraftIcon className="h-4 w-4" />
-          <span>Quản lý Kho CV</span>
+          <span>{t("candidateUi.pages.home.quickManageCv")}</span>
         </Link>
         <Link
           href="/candidate/following"
           className={buttonVariants({ variant: "outline", size: "default" })}
         >
           <Building2 className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-          <span>Công ty đang theo dõi</span>
+          <span>{t("candidateUi.pages.home.quickFollowing")}</span>
         </Link>
         <Link
           href="/candidate/alerts"
           className={buttonVariants({ variant: "outline", size: "default" })}
         >
           <Bell className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-          <span>Thông báo việc làm</span>
+          <span>{t("candidateUi.pages.home.quickAlerts")}</span>
         </Link>
         <Link
           href="/candidate/settings/privacy"
           className={buttonVariants({ variant: "outline", size: "default" })}
         >
           <NavPrivacyCraftIcon className="h-4 w-4" />
-          <span>Quyền riêng tư & Chặn công ty</span>
+          <span>{t("candidateUi.pages.home.quickPrivacy")}</span>
         </Link>
         <Link
           href="/search"
           className={buttonVariants({ variant: "ghost", size: "default" })}
         >
-          <span>Tìm việc làm IT</span>
+          <span>{t("candidateUi.pages.home.quickFindJobs")}</span>
           <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </Link>
       </div>
@@ -273,10 +285,12 @@ export default async function CandidateHomePage() {
             <CardTitle className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2">
                 <NavSecurityCraftIcon className="h-5 w-5" />
-                <span>Trạng thái tài khoản</span>
+                <span>{t("candidateUi.pages.home.accountStatusTitle")}</span>
               </span>
               <Badge variant={session.user.twoFactorEnabled ? "success" : "warning"}>
-                {session.user.twoFactorEnabled ? "2FA đã bật" : "Chưa bật 2FA"}
+                {session.user.twoFactorEnabled
+                  ? t("candidateUi.pages.home.twoFaOn")
+                  : t("candidateUi.pages.home.twoFaOff")}
               </Badge>
             </CardTitle>
             <CardDescription>{session.user.email}</CardDescription>
@@ -297,16 +311,16 @@ export default async function CandidateHomePage() {
                     aria-hidden="true"
                   />
                 )}
-                <span>Xác thực email</span>
+                <span>{t("candidateUi.pages.home.emailVerificationLabel")}</span>
               </span>
               {session.user.emailVerified ? (
-                <Badge variant="success">Đã xác thực</Badge>
+                <Badge variant="success">{t("candidateUi.pages.home.emailVerifiedBadge")}</Badge>
               ) : (
                 <Link
                   href={`/auth/verify-email?email=${encodeURIComponent(session.user.email)}`}
                   className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
                 >
-                  Xác thực ngay
+                  {t("candidateUi.pages.home.verifyNowLink")}
                 </Link>
               )}
             </div>
@@ -317,7 +331,7 @@ export default async function CandidateHomePage() {
                 className={buttonVariants({ variant: "default", size: "default" })}
               >
                 <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Cài đặt bảo mật 2FA</span>
+                <span>{t("candidateUi.pages.home.securitySettingsCta")}</span>
               </Link>
               {isAdmin ? (
                 <Link
@@ -336,29 +350,27 @@ export default async function CandidateHomePage() {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <NavOrgModerationCraftIcon className="h-5 w-5" />
-              <span>Dành cho nhà tuyển dụng (Workspace HR)</span>
+              <span>{t("candidateUi.pages.home.employerCardTitle")}</span>
             </CardTitle>
-            <CardDescription>
-              Đăng tin IT miễn phí, quản lý ứng viên Mini-ATS và hẹn lịch phỏng vấn trên cùng tài khoản.
-            </CardDescription>
+            <CardDescription>{t("candidateUi.pages.home.employerCardDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-0">
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Miễn phí{" "}
+              {t("candidateUi.pages.home.employerQuotaPrefix")}{" "}
               <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                 {FREE_ACTIVE_JOB_LIMIT}
               </span>{" "}
-              tin mở đồng thời &amp;{" "}
+              {t("candidateUi.pages.home.employerQuotaMiddle")}{" "}
               <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                 {FREE_MONTHLY_PUBLISH_CAP}
               </span>{" "}
-              lượt đăng / 30 ngày.
+              {t("candidateUi.pages.home.employerQuotaSuffix")}
             </p>
             <Link
               href="/workspace"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              <span>Mở Workspace HR</span>
+              <span>{t("candidateUi.pages.home.openWorkspaceCta")}</span>
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </CardContent>

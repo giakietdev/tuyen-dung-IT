@@ -38,8 +38,9 @@ import {
   WORKSPACE_ROLE_LABEL_KEYS,
 } from "@/features/workspace/role-meta";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
 
 export type WorkspaceMemberRole = "owner" | "company_admin" | "recruiter" | "hiring_manager";
 
@@ -79,6 +80,7 @@ export function WorkspaceShell({
   initialWelcomeOpen = false,
   initialUnreadNotificationsCount = 0,
 }: WorkspaceShellProps) {
+  const t = useT();
   const pathname = usePathname();
   const activePath = currentPath ?? pathname ?? "";
   const isFullBleedAts =
@@ -189,7 +191,7 @@ export function WorkspaceShell({
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <div className="mx-auto flex min-h-dvh w-full max-w-[1600px] border-x border-[var(--border-default)] bg-[var(--bg-canvas)]">
         <aside
-          aria-label="Điều hướng Workspace"
+          aria-label={t("workspaceUi.navAriaLabel")}
           data-collapsed={collapsed ? "true" : "false"}
           className={cn(
             "hidden shrink-0 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] md:flex",
@@ -225,7 +227,9 @@ export function WorkspaceShell({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+              aria-label={
+                collapsed ? t("workspaceUi.expandSidebar") : t("workspaceUi.collapseSidebar")
+              }
               onClick={() => setCollapseOverride({ forAts: isFullBleedAts, value: !collapsed })}
               className="h-8 w-8"
             >
@@ -322,7 +326,8 @@ export function WorkspaceShell({
                 </DropdownMenu>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <LanguageSwitcher size="sm" />
                 <NotificationBell initialUnreadCount={initialUnreadNotificationsCount} />
                 <Badge
                   variant={WORKSPACE_ROLE_BADGE_VARIANTS[memberRole]}
@@ -336,7 +341,7 @@ export function WorkspaceShell({
 
             <div className="relative border-t border-[var(--border-default)] md:hidden">
               <nav
-                aria-label="Điều hướng Workspace di động"
+                aria-label={t("workspaceUi.mobileNavAriaLabel")}
                 className="vn-no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 py-1.5 pr-8"
               >
                 {navItems.map(({ href, labelKey, icon: Icon, tone, matches }) => {
@@ -373,7 +378,7 @@ export function WorkspaceShell({
       <LoginWelcomeSplash
         userName={userName}
         role="workspace"
-        roleLabel={`Workspace HR · ${org.name}`}
+        roleLabel={t("workspaceUi.welcomeRoleLabel", { orgName: org.name })}
         initialOpen={initialWelcomeOpen}
       />
     </div>

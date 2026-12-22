@@ -45,11 +45,15 @@ import {
   FREE_MONTHLY_PUBLISH_CAP,
 } from "@/lib/constants";
 import { getVnStartOfDay } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
-export const metadata: Metadata = {
-  title: t("workspace.overview"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("workspace.overview"),
+  };
+}
 
 interface WorkspaceOverviewPageProps {
   params: Promise<{ orgSlug: string }>;
@@ -58,12 +62,13 @@ interface WorkspaceOverviewPageProps {
 function renderVerificationBadge(
   status: OrgVerificationStatus,
   verifiedEmailDomains: readonly string[],
+  t: Translator,
 ) {
   if (status === "verified" && verifiedEmailDomains.length > 0) {
     return (
       <Badge variant="sky" className="gap-1">
         <VerifiedSealIcon className="h-3.5 w-3.5" />
-        <span>Verified Domain</span>
+        <span>{t("workspaceUi.verifiedDomainBadge")}</span>
       </Badge>
     );
   }
@@ -71,7 +76,7 @@ function renderVerificationBadge(
     return (
       <Badge variant="success" className="gap-1">
         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span>Doanh nghiệp đã xác minh</span>
+        <span>{t("workspaceUi.verifiedOrgBadge")}</span>
       </Badge>
     );
   }
@@ -79,7 +84,7 @@ function renderVerificationBadge(
     return (
       <Badge variant="warning" className="gap-1">
         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span>Chờ xác minh doanh nghiệp</span>
+        <span>{t("workspaceUi.pendingOrgBadge")}</span>
       </Badge>
     );
   }
@@ -87,14 +92,19 @@ function renderVerificationBadge(
     return (
       <Badge variant="danger" className="gap-1">
         <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span>{status === "suspended" ? "Tạm khóa" : "Xác minh bị từ chối"}</span>
+        <span>
+          {status === "suspended"
+            ? t("workspaceUi.suspendedBadge")
+            : t("workspaceUi.rejectedOrgBadge")}
+        </span>
       </Badge>
     );
   }
-  return <Badge variant="outline">Chưa xác minh doanh nghiệp</Badge>;
+  return <Badge variant="outline">{t("workspaceUi.unverifiedOrgBadge")}</Badge>;
 }
 
 export default async function WorkspaceOverviewPage({ params }: WorkspaceOverviewPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug } = await params;
   let ctx;
   try {
@@ -170,10 +180,13 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
   const quotaMeters = [
     {
       href: `${basePath}/jobs`,
-      label: "Tin tuyển dụng đang mở",
+      label: t("workspaceUi.quotaActiveJobsLabel"),
       used: activeJobsCount,
       limit: activeJobLimit,
-      unitText: `${activeJobsCount}/${activeJobLimit} tin đang mở`,
+      unitText: t("workspaceUi.quotaActiveJobsUnit", {
+        used: activeJobsCount,
+        limit: activeJobLimit,
+      }),
       sticker: KpiActiveJobsSticker,
       iconWellClass: "border-[#a7f3d0] bg-[var(--accent-primary-soft)]",
       barColor: "bg-[var(--accent-primary)]",
@@ -181,10 +194,13 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
     },
     {
       href: `${basePath}/jobs`,
-      label: "Lượt đăng mới trong 30 ngày",
+      label: t("workspaceUi.quotaMonthlyPublishLabel"),
       used: monthlyPublishedCount,
       limit: monthlyPublishCap,
-      unitText: `${monthlyPublishedCount}/${monthlyPublishCap} lượt đăng / 30 ngày`,
+      unitText: t("workspaceUi.quotaMonthlyPublishUnit", {
+        used: monthlyPublishedCount,
+        limit: monthlyPublishCap,
+      }),
       sticker: KpiPublishVelocitySticker,
       iconWellClass: "border-[#fed7aa] bg-[var(--accent-coral-soft)]",
       barColor: "bg-[var(--accent-coral)]",
@@ -194,10 +210,13 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
       ? [
           {
             href: `${basePath}/talent`,
-            label: "Lời mời Talent Pool hôm nay",
+            label: t("workspaceUi.quotaDailyInvitesLabel"),
             used: dailyInvitesCount,
             limit: dailyInviteCap,
-            unitText: `${dailyInvitesCount}/${dailyInviteCap} lời mời Talent Pool / ngày`,
+            unitText: t("workspaceUi.quotaDailyInvitesUnit", {
+              used: dailyInvitesCount,
+              limit: dailyInviteCap,
+            }),
             sticker: KpiTalentRadarSticker,
             iconWellClass: "border-[#bae6fd] bg-[var(--accent-sky-soft)]",
             barColor: "bg-[var(--accent-sky)]",
@@ -227,9 +246,9 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <Badge variant="success" className="gap-1.5">
                   <NavOverviewCraftIcon className="h-3.5 w-3.5" />
-                  <span>Tổng quan Workspace</span>
+                  <span>{t("workspaceUi.overviewBadge")}</span>
                 </Badge>
-                {renderVerificationBadge(ctx.organization.verificationStatus, verifiedDomains)}
+                {renderVerificationBadge(ctx.organization.verificationStatus, verifiedDomains, t)}
                 <Badge variant={WORKSPACE_ROLE_BADGE_VARIANTS[ctx.member.role]}>
                   {t(WORKSPACE_ROLE_LABEL_KEYS[ctx.member.role])}
                 </Badge>
@@ -238,11 +257,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
                 {ctx.organization.name}
               </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                Hạn mức Phase 1 Free Beta và tình trạng vận hành tuyển dụng của{" "}
-                <span className="font-semibold text-[var(--text-primary)]">
-                  {ctx.organization.name}
-                </span>
-                .
+                {t("workspaceUi.overviewSubtitle", { orgName: ctx.organization.name })}
               </p>
             </div>
           </div>
@@ -250,19 +265,20 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {isHiringManager ? (
               <>
+                {/* Hiring Manager CTAs: "Cập nhật lịch trống PV" & "Mở danh sách ứng viên (ATS)" (localized via workspaceUi.*) */}
                 <Link
                   href={`${basePath}/availability`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   <CalendarClock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Cập nhật lịch trống PV</span>
+                  <span>{t("workspaceUi.updateAvailabilityAction")}</span>
                 </Link>
                 <Link
                   href={`${basePath}/applicants`}
                   className={buttonVariants({ variant: "default", size: "sm" })}
                 >
                   <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Mở danh sách ứng viên (ATS)</span>
+                  <span>{t("workspaceUi.openAtsAction")}</span>
                 </Link>
               </>
             ) : (
@@ -273,7 +289,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
                     <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Quản lý thành viên</span>
+                    <span>{t("workspaceUi.manageTeamAction")}</span>
                   </Link>
                 ) : null}
                 <Link
@@ -281,7 +297,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
                   className={buttonVariants({ variant: "default", size: "sm" })}
                 >
                   <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Đăng tin mới</span>
+                  <span>{t("workspaceUi.postNewJobAction")}</span>
                 </Link>
               </>
             )}
@@ -356,12 +372,9 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <VerifiedSealIcon className="h-5 w-5" />
-            <span>Xác minh tên miền doanh nghiệp (Verified Domain)</span>
+            <span>{t("workspaceUi.verifiedDomainCardTitle")}</span>
           </CardTitle>
-          <CardDescription>
-            Công ty đã xác minh tên miền email sẽ hiển thị huy hiệu Verified Domain và được xuất
-            bản tin tuyển dụng ngay lập tức.
-          </CardDescription>
+          <CardDescription>{t("workspaceUi.verifiedDomainCardDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2 text-sm">
           {orgDetails && orgDetails.verifiedEmailDomains.length > 0 ? (
@@ -372,7 +385,7 @@ export default async function WorkspaceOverviewPage({ params }: WorkspaceOvervie
             ))
           ) : (
             <span className="text-[var(--text-muted)]">
-              Chưa có tên miền email doanh nghiệp nào được xác minh.
+              {t("workspaceUi.noVerifiedDomainYet")}
             </span>
           )}
         </CardContent>

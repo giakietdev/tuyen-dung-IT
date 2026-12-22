@@ -8,17 +8,20 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: `${t("adminOps.navAuditLogs")} | ${t("nav.admin")}`,
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: `${t("adminOps.navAuditLogs")} | ${t("nav.admin")}`,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 export default async function AdminAuditLogsPage({
   searchParams,
@@ -32,6 +35,7 @@ export default async function AdminAuditLogsPage({
     page?: string;
   }>;
 }>) {
+  const { t } = await getServerI18n();
   try {
     await requirePlatformAdmin({ allowRedirect: true });
   } catch (error) {

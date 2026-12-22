@@ -7,17 +7,20 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireSession } from "@/features/auth/guards";
 import { listSavedJobs } from "@/features/candidate/engagement/queries";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("engagement.savedTitle"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("engagement.savedTitle"),
+  };
+}
 
 export default async function CandidateSavedJobsPage() {
-  const session = await requireSession();
+  const [{ t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const savedItems = await listSavedJobs(session.user.id);
 
   return (
@@ -53,11 +56,11 @@ export default async function CandidateSavedJobsPage() {
             {t("engagement.savedTitle")}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Danh sách các vị trí IT bạn đã đánh dấu để so khớp CV hoặc ứng tuyển sau.
+            {t("candidateUi.pages.saved.subtitle")}
           </p>
         </div>
         <Badge variant="outline" className="tabular-nums">
-          {savedItems.length} tin đã lưu
+          {t("candidateUi.pages.saved.countBadge", { count: savedItems.length })}
         </Badge>
       </header>
 
@@ -73,7 +76,7 @@ export default async function CandidateSavedJobsPage() {
               className={cn(buttonVariants({ variant: "default", size: "default" }), "mt-2 min-h-[40px]")}
             >
               <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Tìm việc làm IT</span>
+              <span>{t("candidateUi.pages.saved.findJobsCta")}</span>
             </Link>
           </CardContent>
         </Card>

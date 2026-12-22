@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -44,7 +45,7 @@ import type {
   CandidateSkillItem,
   CandidateWorkExperienceItem,
 } from "@/features/candidate/profile/schemas";
-import { t, type MessageKey } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type CvAutofillSectionKey =
@@ -342,6 +343,7 @@ export function CvAutofillDialog({
   onConsentGranted,
   onApplyDraft,
 }: CvAutofillDialogProps) {
+  const t = useT();
   const defaultCvId = React.useMemo(
     () => availableCvs.find((cv) => cv.isDefault)?.id ?? availableCvs[0]?.id ?? "",
     [availableCvs]
@@ -403,7 +405,7 @@ export function CvAutofillDialog({
       setSelectedSections(getDefaultSelectedSections(response.data.draft));
       setMergeMode("merge_empty");
     } catch {
-      setErrorMessage("Không thể kết nối máy chủ để phân tích CV. Vui lòng thử lại.");
+      setErrorMessage(t("candidateUi.profile.autofillServerError"));
     } finally {
       setIsAnalyzing(false);
     }
@@ -438,8 +440,7 @@ export function CvAutofillDialog({
           {availableCvs.length === 0 ? (
             <div className="flex flex-col items-start gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-4">
               <p className="text-sm text-[var(--text-secondary)]">
-                Bạn chưa có tệp CV PDF nào trong Kho CV. Hãy tải lên ít nhất 1 CV PDF có lớp văn
-                bản để sử dụng tính năng tự điền Hồ sơ IT.
+                {t("candidateUi.profile.autofillNoCvNotice")}
               </p>
               <Link
                 href="/candidate/cvs"
@@ -473,8 +474,8 @@ export function CvAutofillDialog({
                   {availableCvs.map((cv) => (
                     <option key={cv.id} value={cv.id}>
                       {cv.label}
-                      {cv.isDefault ? " (Mặc định)" : ""}
-                      {!cv.hasExtractedText ? " — Chưa có lớp văn bản" : ""}
+                      {cv.isDefault ? t("candidateUi.profile.cvDefaultSuffix") : ""}
+                      {!cv.hasExtractedText ? t("candidateUi.profile.cvNoTextSuffix") : ""}
                     </option>
                   ))}
                 </select>
@@ -657,7 +658,9 @@ export function CvAutofillDialog({
                             ) : null}
                             {result.draft.yearsOfExperience !== null ? (
                               <Badge variant="outline" className="tabular-nums">
-                                {result.draft.yearsOfExperience} năm kinh nghiệm
+                                {t("candidateUi.profile.yearsExperienceBadge", {
+                                  years: result.draft.yearsOfExperience,
+                                })}
                               </Badge>
                             ) : null}
                           </div>
@@ -701,12 +704,16 @@ export function CvAutofillDialog({
                           {result.draft.skills.slice(0, 20).map((skill, idx) => (
                             <Badge key={`${skill.slug ?? skill.name ?? idx}`} variant="outline">
                               {skill.name ?? skill.slug}
-                              {typeof skill.years === "number" ? ` · ${skill.years}n` : ""}
+                              {typeof skill.years === "number"
+                                ? t("candidateUi.profile.yearsShortSuffix", { years: skill.years })
+                                : ""}
                             </Badge>
                           ))}
                           {result.draft.skills.length > 20 ? (
                             <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                              +{result.draft.skills.length - 20} kỹ năng khác
+                              {t("candidateUi.profile.moreSkillsCount", {
+                                count: result.draft.skills.length - 20,
+                              })}
                             </span>
                           ) : null}
                         </div>
@@ -777,13 +784,13 @@ export function CvAutofillDialog({
                           ))}
                           {result.draft.certificates.map((cert, idx) => (
                             <p key={`cert-${idx}`}>
-                              Chứng chỉ: {cert.name}
+                              {t("candidateUi.profile.certPrefix")} {cert.name}
                               {cert.issuer ? ` (${cert.issuer})` : ""}
                             </p>
                           ))}
                           {result.draft.languages.map((lang, idx) => (
                             <p key={`lang-${idx}`}>
-                              Ngoại ngữ: {lang.language}
+                              {t("candidateUi.profile.langPrefix")} {lang.language}
                               {lang.proficiency ? ` — ${lang.proficiency}` : ""}
                             </p>
                           ))}
@@ -835,6 +842,7 @@ function SectionPreviewCard({
   onToggle,
   children,
 }: SectionPreviewCardProps) {
+  const t = useT();
   const inputId = `cv-autofill-section-${sectionKey}`;
   return (
     <div
@@ -867,7 +875,7 @@ function SectionPreviewCard({
         </span>
         {!available ? (
           <span className="text-xs font-normal text-[var(--text-muted)]">
-            Không có dữ liệu trong CV
+            {t("candidateUi.profile.noDataInCv")}
           </span>
         ) : null}
       </label>

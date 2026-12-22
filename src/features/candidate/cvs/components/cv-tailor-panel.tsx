@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import { AlertCircle, ArrowUpDown, Plus, Tag, Target } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DeterministicSkillMatchResult } from "@/features/ai/skill-matcher";
 import type { TailorJobContext } from "@/features/candidate/cvs/builder-types";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CvTailorPanelProps {
@@ -50,6 +50,7 @@ export function CvTailorPanel({
   onAddMissingSkill,
   onApplySuggestedLabel,
 }: CvTailorPanelProps) {
+  const t = useT();
   const selectId = React.useId();
 
   const savedJobs = React.useMemo(

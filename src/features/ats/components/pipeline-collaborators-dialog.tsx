@@ -42,7 +42,7 @@ import type {
   JobCollaboratorItem,
   JobPipelineStageItem,
 } from "@/features/ats/pipeline/service";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 
 export interface PipelineCollaboratorsDialogProps {
   open: boolean;
@@ -93,6 +93,7 @@ export function PipelineCollaboratorsDialog({
   assignableMembers,
   onUpdated,
 }: PipelineCollaboratorsDialogProps) {
+  const t = useT();
   const [stages, setStages] = React.useState<JobPipelineStageItem[]>([...initialStages]);
   const [collaborators, setCollaborators] = React.useState<JobCollaboratorItem[]>([
     ...initialCollaborators,

@@ -18,15 +18,18 @@ import type { ApplicationLifecycleState } from "@/db/schema";
 import { listCandidateApplications } from "@/features/applications/queries";
 import { requireSession } from "@/features/auth/guards";
 import { formatVnDate, formatVnMonthDay, VN_TIME_ZONE } from "@/lib/datetime";
+import { getServerI18n } from "@/lib/i18n-server";
 import { formatCityLabel } from "@/lib/locations";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("applications.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("applications.title"),
+  };
+}
 
 const VN_TIME_HM_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
   timeZone: VN_TIME_ZONE,
@@ -62,7 +65,7 @@ function getLifecycleVariant(
 }
 
 export default async function CandidateApplicationsPage() {
-  const session = await requireSession();
+  const [{ locale, t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const applications = await listCandidateApplications(session.user.id);
 
   return (
@@ -77,7 +80,7 @@ export default async function CandidateApplicationsPage() {
           </p>
         </div>
         <Badge variant="outline" className="w-fit tabular-nums">
-          {applications.length} đơn ứng tuyển
+          {t("candidateUi.pages.applications.countBadge", { count: applications.length })}
         </Badge>
       </header>
 
@@ -96,7 +99,7 @@ export default async function CandidateApplicationsPage() {
               className={cn(buttonVariants({ variant: "default", size: "default" }), "mt-2 min-h-[40px]")}
             >
               <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Khám phá việc làm IT</span>
+              <span>{t("candidateUi.pages.applications.exploreJobsCta")}</span>
             </Link>
           </CardContent>
         </Card>
@@ -171,13 +174,17 @@ export default async function CandidateApplicationsPage() {
                       <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                         <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>
-                          {formatCityLabel(app.jobCitySlug)} ·{" "}
+                          {formatCityLabel(app.jobCitySlug, locale)} ·{" "}
                           {t(`jobs.workingForms.${app.jobWorkingForm}`)}
                         </span>
                       </span>
                       <span className="inline-flex items-center gap-1 tabular-nums text-[var(--text-muted)]">
                         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Nộp {formatVnDate(app.createdAt)}</span>
+                        <span>
+                          {t("candidateUi.pages.applications.submittedAt", {
+                            date: formatVnDate(app.createdAt),
+                          })}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -191,7 +198,7 @@ export default async function CandidateApplicationsPage() {
                     href={`/candidate/applications/${app.id}`}
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[40px]")}
                   >
-                    <span>Xem tiến trình</span>
+                    <span>{t("candidateUi.pages.applications.viewTimeline")}</span>
                     <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 </div>

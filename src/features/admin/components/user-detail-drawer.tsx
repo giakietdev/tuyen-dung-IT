@@ -46,7 +46,8 @@ import type {
 } from "@/features/admin/users-service";
 import { PLATFORM_ROLES, type OrgRole, type PlatformRole } from "@/db/schema";
 import { formatVnDateTime } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface UserRowFeedback {
@@ -131,28 +132,36 @@ const BAN_PRESET_ITEMS = [
   },
 ] as const;
 
-export function getPlatformRoleBadge(role: PlatformRole): {
+export function getPlatformRoleBadge(
+  role: PlatformRole,
+  translator?: Translator,
+): {
   variant: "outline" | "sky" | "coral";
   label: string;
 } {
+  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
   switch (role) {
     case "superadmin":
-      return { variant: "coral", label: t("adminUsers.roles.superadmin") };
+      return { variant: "coral", label: tr("adminUsers.roles.superadmin") };
     case "admin":
-      return { variant: "sky", label: t("adminUsers.roles.admin") };
+      return { variant: "sky", label: tr("adminUsers.roles.admin") };
     default:
-      return { variant: "outline", label: t("adminUsers.roles.user") };
+      return { variant: "outline", label: tr("adminUsers.roles.user") };
   }
 }
 
-export function getUserStatusBadge(bannedAt: Date | null): {
+export function getUserStatusBadge(
+  bannedAt: Date | null,
+  translator?: Translator,
+): {
   variant: "success" | "danger";
   label: string;
 } {
+  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
   if (bannedAt !== null) {
-    return { variant: "danger", label: t("adminUsers.statuses.banned") };
+    return { variant: "danger", label: tr("adminUsers.statuses.banned") };
   }
-  return { variant: "success", label: t("adminUsers.statuses.active") };
+  return { variant: "success", label: tr("adminUsers.statuses.active") };
 }
 
 export function UserDetailDrawer({
@@ -171,6 +180,7 @@ export function UserDetailDrawer({
   onJumpToNextAvailable,
   onExecuteAction,
 }: UserDetailDrawerProps) {
+  const t = useT();
   const [banDraft, setBanDraft] = React.useState<BanDraft | null>(null);
   const [unbanDraft, setUnbanDraft] = React.useState<UnbanDraft | null>(null);
   const [roleDraft, setRoleDraft] = React.useState<RoleDraft | null>(null);
@@ -347,11 +357,11 @@ export function UserDetailDrawer({
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <SheetTitle className="break-words">{user.name}</SheetTitle>
-                    <Badge variant={getPlatformRoleBadge(user.platformRole).variant}>
-                      {getPlatformRoleBadge(user.platformRole).label}
+                    <Badge variant={getPlatformRoleBadge(user.platformRole, t).variant}>
+                      {getPlatformRoleBadge(user.platformRole, t).label}
                     </Badge>
-                    <Badge variant={getUserStatusBadge(user.bannedAt).variant}>
-                      {getUserStatusBadge(user.bannedAt).label}
+                    <Badge variant={getUserStatusBadge(user.bannedAt, t).variant}>
+                      {getUserStatusBadge(user.bannedAt, t).label}
                     </Badge>
                     {isSelf ? (
                       <Badge variant="secondary">{t("adminUsers.badges.selfAccount")}</Badge>

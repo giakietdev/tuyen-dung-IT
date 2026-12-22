@@ -14,92 +14,94 @@ import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { APP_DOMAIN, APP_URL_DEFAULT } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("staticPages.docsTitle"),
-  description: t("staticPages.docsSubtitle"),
-  alternates: {
-    canonical: `${APP_URL_DEFAULT}/docs`,
-  },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getServerI18n();
+  return {
     title: t("staticPages.docsTitle"),
     description: t("staticPages.docsSubtitle"),
-    url: `${APP_URL_DEFAULT}/docs`,
-    siteName: "VN.ITJobs",
-    type: "website",
-    locale: "vi_VN",
-  },
-};
+    alternates: {
+      canonical: `${APP_URL_DEFAULT}/docs`,
+    },
+    openGraph: {
+      title: t("staticPages.docsTitle"),
+      description: t("staticPages.docsSubtitle"),
+      url: `${APP_URL_DEFAULT}/docs`,
+      siteName: "VN.ITJobs",
+      type: "website",
+      locale: locale === "en" ? "en_US" : "vi_VN",
+    },
+  };
+}
 
-const DISCOVERY_ENDPOINTS = [
+const DISCOVERY_ENDPOINTS: ReadonlyArray<{
+  path: string;
+  title: string;
+  standard: string;
+  descriptionKey: MessageKey;
+  icon: typeof Bot;
+}> = [
   {
     path: "/llms.txt",
     title: "llms.txt",
     standard: "LLM Site Guide",
-    description:
-      "Bản đồ ngắn gọn cho AI Agents mô tả cấu trúc tuyến đường, chính sách dữ liệu và API công khai của VN.ITJobs.",
+    descriptionKey: "staticUi.docsEpLlmsDesc",
     icon: Bot,
   },
   {
     path: "/openapi.json",
     title: "OpenAPI 3.1 Specification",
     standard: "OpenAPI 3.1",
-    description:
-      "Đặc tả máy đọc cho toàn bộ các endpoint công khai (tìm kiếm việc làm IT, tính lương Gross↔Net 2026, danh bạ công ty).",
+    descriptionKey: "staticUi.docsEpOpenApiDesc",
     icon: FileCode2,
   },
   {
     path: "/.well-known/api-catalog",
     title: "RFC 9727 API Catalog",
     standard: "RFC 9727 (linkset+json)",
-    description:
-      "Danh mục liên kết chuẩn RFC 9727 trỏ tới service-desc, service-doc và điểm cuối MCP.",
+    descriptionKey: "staticUi.docsEpApiCatalogDesc",
     icon: Globe,
   },
   {
     path: "/.well-known/ai-catalog.json",
     title: "AI Agent Readiness Catalog",
     standard: "ARD JSON",
-    description:
-      "Mô tả năng lực AI Agent Readiness, giới hạn tần suất (rate limit) và phạm vi dữ liệu phi-PII công khai.",
+    descriptionKey: "staticUi.docsEpAiCatalogDesc",
     icon: Code2,
   },
   {
     path: "/.well-known/agent-skills/index.json",
     title: "Agent Skills Manifest",
     standard: "Agent Skills v1",
-    description:
-      "Chỉ mục các kỹ năng đóng gói dành cho trợ lý AI (tra cứu việc làm IT Việt Nam, quy đổi lương 2026).",
+    descriptionKey: "staticUi.docsEpAgentSkillsDesc",
     icon: Terminal,
   },
   {
     path: "/.well-known/search",
     title: "Agent Search Discovery",
     standard: "Well-Known Search",
-    description:
-      "Mô tả giao diện tìm kiếm việc làm IT công khai hỗ trợ tham số lọc theo kỹ năng, thành phố và mức lương.",
+    descriptionKey: "staticUi.docsEpSearchDesc",
     icon: Search,
   },
   {
     path: "/.well-known/mcp/server-card.json",
     title: "MCP Server Card",
     standard: "Model Context Protocol",
-    description:
-      "Thẻ thông tin máy chủ MCP (Streamable HTTP) liệt kê danh sách tools công khai không cần xác thực.",
+    descriptionKey: "staticUi.docsEpMcpCardDesc",
     icon: Server,
   },
   {
     path: "/mcp",
     title: "MCP Streamable HTTP Endpoint",
     standard: "JSON-RPC 2.0 / MCP",
-    description:
-      "Điểm cuối MCP trực tiếp cho phép gọi tool search_jobs, get_job_detail và calculate_salary_2026.",
+    descriptionKey: "staticUi.docsEpMcpEndpointDesc",
     icon: Server,
   },
-] as const;
+];
 
 const CURL_API_CATALOG = `curl -sS https://${APP_DOMAIN}/.well-known/api-catalog`;
 
@@ -130,7 +132,8 @@ const CURL_MCP_SALARY = `curl -sS -X POST https://${APP_DOMAIN}/mcp \\
     }
   }'`;
 
-export default function DocsPage() {
+export default async function DocsPage() {
+  const { t } = await getServerI18n();
   return (
     <PublicShellServer>
       <div className="mx-auto max-w-[960px] space-y-10 py-4">
@@ -138,7 +141,7 @@ export default function DocsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="sky">
               <Code2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Public API &amp; MCP Integration</span>
+              <span>{t("staticUi.docsBadge")}</span>
             </Badge>
             <Badge variant="outline">
               <span className="font-mono text-xs">{APP_DOMAIN}</span>
@@ -158,16 +161,15 @@ export default function DocsPage() {
         <section className="space-y-4">
           <div className="max-w-[68ch] space-y-1">
             <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-              Điểm cuối khám phá (Live Discovery Endpoints)
+              {t("staticUi.docsEndpointsTitle")}
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              Toàn bộ các tài nguyên công khai dưới đây chỉ trả về dữ liệu việc làm và công cụ tính
-              toán phi-PII, tuân thủ nghiêm ngặt quy định bảo vệ dữ liệu cá nhân.
+              {t("staticUi.docsEndpointsDesc")}
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {DISCOVERY_ENDPOINTS.map(({ path, title, standard, description, icon: Icon }, idx) => (
+            {DISCOVERY_ENDPOINTS.map(({ path, title, standard, descriptionKey, icon: Icon }, idx) => (
               <Card key={path} className="flex flex-col justify-between shadow-[var(--shadow-crisp)]">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between gap-2">
@@ -185,7 +187,7 @@ export default function DocsPage() {
                     </Badge>
                   </div>
                   <CardTitle className="mt-2 text-base">{title}</CardTitle>
-                  <CardDescription>{description}</CardDescription>
+                  <CardDescription>{t(descriptionKey)}</CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <a
@@ -205,10 +207,10 @@ export default function DocsPage() {
         <section className="space-y-5">
           <div className="max-w-[68ch] space-y-1">
             <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-              Ví dụ tích hợp nhanh bằng cURL
+              {t("staticUi.docsCurlTitle")}
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              Tất cả yêu cầu công khai sử dụng tên miền chính thức{" "}
+              {t("staticUi.docsCurlDescPrefix")}{" "}
               <code className="font-mono text-xs text-[var(--text-primary)]">
                 https://{APP_DOMAIN}
               </code>
@@ -219,7 +221,7 @@ export default function DocsPage() {
           <div className="space-y-4">
             <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">1. Khám phá API Catalog (RFC 9727)</CardTitle>
+                <CardTitle className="text-sm">{t("staticUi.docsCurl1Title")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <pre className="overflow-x-auto rounded-lg border border-[var(--stage-border)] bg-[var(--stage-bg)] p-4 font-mono text-xs leading-relaxed text-[var(--stage-text)]">
@@ -230,7 +232,7 @@ export default function DocsPage() {
 
             <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">2. Liệt kê MCP Tools công khai</CardTitle>
+                <CardTitle className="text-sm">{t("staticUi.docsCurl2Title")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <pre className="overflow-x-auto rounded-lg border border-[var(--stage-border)] bg-[var(--stage-bg)] p-4 font-mono text-xs leading-relaxed text-[var(--stage-text)]">
@@ -241,9 +243,7 @@ export default function DocsPage() {
 
             <Card className="shadow-[var(--shadow-crisp)]">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
-                  3. Gọi tool tính lương Gross → Net 2026 qua MCP
-                </CardTitle>
+                <CardTitle className="text-sm">{t("staticUi.docsCurl3Title")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <pre className="overflow-x-auto rounded-lg border border-[var(--stage-border)] bg-[var(--stage-bg)] p-4 font-mono text-xs leading-relaxed text-[var(--stage-text)]">
@@ -256,13 +256,13 @@ export default function DocsPage() {
 
         <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 text-sm text-[var(--text-secondary)]">
           <p className="max-w-[68ch] leading-relaxed">
-            Cần tích hợp nâng cao hoặc báo lỗi tài liệu API? Vui lòng gửi phản hồi tại{" "}
+            {t("staticUi.docsFooterBefore")}{" "}
             <Link href="/contact" className="font-medium text-[var(--accent-primary)] hover:underline">
-              trang Liên hệ &amp; Góp ý
+              {t("staticUi.docsFooterContactLink")}
             </Link>{" "}
-            hoặc trải nghiệm trực tiếp{" "}
+            {t("staticUi.docsFooterMid")}{" "}
             <Link href="/salary" className="font-medium text-[var(--accent-primary)] hover:underline">
-              công cụ tính lương 2026
+              {t("staticUi.docsFooterSalaryLink")}
             </Link>
             .
           </p>

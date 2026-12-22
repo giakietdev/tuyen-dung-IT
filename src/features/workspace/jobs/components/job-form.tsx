@@ -68,7 +68,8 @@ import type { ScreeningQuestionInput } from "@/features/workspace/jobs/schemas";
 import type { WorkspaceJobDetail } from "@/features/workspace/jobs/service";
 import { formatSalaryInput, parseSalaryInput } from "@/features/workspace/salary-input";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { getLocationBySlug, VN_LOCATIONS } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
@@ -126,8 +127,6 @@ const SELECT_CLASS =
 const TEXTAREA_CLASS =
   "flex w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:opacity-60";
 
-const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
-
 /**
  * Popular Vietnamese IT hiring skills surfaced first in the 44-skill picker
  * so recruiters do not have to scroll past niche items for core stacks.
@@ -180,10 +179,6 @@ const POPULAR_SKILL_RANK = new Map<string, number>(
     "cpp",
   ].map((slug, index) => [slug, index]),
 );
-
-function formatVnd(amount: number): string {
-  return `${VND_FORMATTER.format(Math.round(amount))} ₫`;
-}
 
 function formatDateInputValue(date: Date | string | null | undefined): string {
   if (!date) {
@@ -271,6 +266,12 @@ export function JobForm({
   initialJob = null,
   usdToVndRate = DEFAULT_USD_TO_VND_RATE,
 }: JobFormProps) {
+  const { t, intlLocale } = useI18n();
+  const vndFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
+  const formatVnd = React.useCallback(
+    (amount: number) => `${vndFormatter.format(Math.round(amount))} ₫`,
+    [vndFormatter]
+  );
   const router = useRouter();
   const roleEditLocked = mode === "edit" && Boolean(initialJob?.roleEditLocked);
   const canPublishFromForm =
@@ -1002,7 +1003,7 @@ export function JobForm({
               (salaryPreview.normalizedGross.minVndGrossEquiv !== null ||
                 salaryPreview.normalizedGross.maxVndGrossEquiv !== null) ? (
                 <p className="mt-2.5 text-xs text-[var(--text-secondary)] tabular-nums">
-                  Chuẩn lọc tìm kiếm (VND Gross, tỷ giá {VND_FORMATTER.format(usdToVndRate)}):{" "}
+                  Chuẩn lọc tìm kiếm (VND Gross, tỷ giá {vndFormatter.format(usdToVndRate)}):{" "}
                   {salaryPreview.normalizedGross.minVndGrossEquiv !== null
                     ? formatVnd(salaryPreview.normalizedGross.minVndGrossEquiv)
                     : "—"}

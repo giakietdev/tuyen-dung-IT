@@ -49,7 +49,8 @@ import {
   REJECTION_REASON_LABELS,
   type RejectionReasonCode,
 } from "@/lib/constants";
-import { t, type MessageKey } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AtsCvPaneProps {
@@ -119,6 +120,7 @@ export function AtsCvPane({
   rejectOpen: controlledRejectOpen,
   onRejectOpenChange,
 }: AtsCvPaneProps) {
+  const t = useT();
   const [stageOverride, setStageOverride] = React.useState<string | null>(null);
   const [stageBusy, setStageBusy] = React.useState(false);
   const [pdfLoadedUrl, setPdfLoadedUrl] = React.useState<string | null>(null);

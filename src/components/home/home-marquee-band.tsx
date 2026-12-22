@@ -14,11 +14,12 @@ import {
   VerifiedSealIcon,
   type CraftIconProps,
 } from "@/components/icons/craft-icons";
+import { useT } from "@/components/i18n/locale-provider";
 import { TechLogo } from "@/components/icons/tech-logos";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { getSkillCategoryTone } from "@/lib/brand-color";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
 
 export interface MarqueeSkillLink {
   label: string;
@@ -26,16 +27,16 @@ export interface MarqueeSkillLink {
   category?: string;
 }
 
-const TRUST_SIGNALS: ReadonlyArray<{ label: string; icon: ComponentType<CraftIconProps> }> = [
-  { label: "Công khai lương Gross/Net 2026", icon: DuotoneSalaryMark },
-  { label: "Xác minh tên miền DNS", icon: DuotoneDnsMark },
-  { label: "Đo SLA phản hồi 90 ngày", icon: DuotoneSlaMark },
-  { label: "3-Pane Mini-ATS", icon: DuotoneKanbanMark },
-  { label: "Blind Scorecard", icon: DuotoneBlindMark },
-  { label: "Chat 1-1 Realtime", icon: DuotoneChatMark },
-  { label: "1-Click Apply", icon: PlayfulTouchIcon },
-  { label: "AI JD–CV Fit", icon: CopilotCompassMark },
-  { label: "Doanh nghiệp đã xác thực", icon: VerifiedSealIcon },
+const TRUST_SIGNALS: ReadonlyArray<{ labelKey: MessageKey; icon: ComponentType<CraftIconProps> }> = [
+  { labelKey: "homeUi.marqueeSalary", icon: DuotoneSalaryMark },
+  { labelKey: "homeUi.marqueeDns", icon: DuotoneDnsMark },
+  { labelKey: "homeUi.marqueeSla", icon: DuotoneSlaMark },
+  { labelKey: "homeUi.marqueeAts", icon: DuotoneKanbanMark },
+  { labelKey: "homeUi.marqueeBlind", icon: DuotoneBlindMark },
+  { labelKey: "homeUi.marqueeChat", icon: DuotoneChatMark },
+  { labelKey: "homeUi.marqueeApply", icon: PlayfulTouchIcon },
+  { labelKey: "homeUi.marqueeFit", icon: CopilotCompassMark },
+  { labelKey: "homeUi.marqueeVerified", icon: VerifiedSealIcon },
 ];
 
 /**
@@ -45,6 +46,7 @@ const TRUST_SIGNALS: ReadonlyArray<{ label: string; icon: ComponentType<CraftIco
  * prefers-reduced-motion: reduce.
  */
 export function HomeMarqueeBand({ skills }: { skills: MarqueeSkillLink[] }) {
+  const t = useT();
   const skillItems = skills.map((skill) => {
     const tone = getSkillCategoryTone(skill.category ?? skill.label, skill.label);
     return (
@@ -62,13 +64,13 @@ export function HomeMarqueeBand({ skills }: { skills: MarqueeSkillLink[] }) {
     );
   });
 
-  const trustItems = TRUST_SIGNALS.map(({ label, icon: Icon }) => (
+  const trustItems = TRUST_SIGNALS.map(({ labelKey, icon: Icon }) => (
     <span
-      key={label}
+      key={labelKey}
       className="inline-flex h-9 items-center gap-2 px-2 text-sm font-medium whitespace-nowrap text-[var(--text-secondary)]"
     >
       <Icon className="h-4 w-4" />
-      {label}
+      {t(labelKey)}
     </span>
   ));
 

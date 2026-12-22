@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AlertCircle, CheckCircle2, GitFork, Loader2, Search, Star } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { GitHubLogoIcon } from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,6 @@ import type {
   CandidateProjectItem,
   CandidateSkillItem,
 } from "@/features/candidate/profile/schemas";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const MAX_PROFILE_SKILLS = 40;
@@ -140,6 +140,7 @@ export function GithubSyncDialog({
   currentBio = "",
   onApplySelection,
 }: GithubSyncDialogProps) {
+  const t = useT();
   const inputId = React.useId();
   const [usernameInput, setUsernameInput] = React.useState<string | null>(null);
   const [isScanning, setIsScanning] = React.useState(false);
@@ -321,10 +322,12 @@ export function GithubSyncDialog({
                     @{draft.username}
                   </span>
                   <span className="tabular-nums">
-                    {draft.scannedRepoCount} kho mã nguồn gốc
+                    {t("candidateUi.profile.githubScannedRepos", {
+                      count: draft.scannedRepoCount,
+                    })}
                   </span>
                   {draft.fromCache ? (
-                    <Badge variant="outline">Bộ nhớ đệm 15 phút</Badge>
+                    <Badge variant="outline">{t("candidateUi.profile.githubCacheBadge")}</Badge>
                   ) : null}
                 </div>
 

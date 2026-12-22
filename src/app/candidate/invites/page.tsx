@@ -4,15 +4,19 @@ import { requireSession, UnauthorizedError } from "@/features/auth/guards";
 import { listCandidateCvs } from "@/features/candidate/cvs/service";
 import { CandidateInvitesList } from "@/features/talent-pool/components/candidate-invites-list";
 import { listCandidateTalentInvites } from "@/features/talent-pool/queries";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("invites.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("invites.title"),
+  };
+}
 
 export default async function CandidateInvitesPage() {
+  const { t } = await getServerI18n();
   let session;
   try {
     session = await requireSession();

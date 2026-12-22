@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { MapPin, Clock, Briefcase, ArrowUpRight } from "lucide-react";
 import { CompanyLogo } from "@/components/companies/company-logo";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { TechLogo } from "@/components/icons/tech-logos";
 import { Badge } from "@/components/ui/badge";
@@ -9,9 +12,8 @@ import { CompareJobButton } from "@/features/jobs/components/compare-job-button"
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import type { PublicJobCardItem } from "@/features/jobs/queries";
 import { getSkillCategoryTone } from "@/lib/brand-color";
-import { isPortfolioDemoOrg, PORTFOLIO_DEMO_BADGE_LABEL } from "@/lib/demo-showcase";
+import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface JobCardProps {
@@ -41,13 +43,17 @@ export function JobCard({
   showCompareButton = false,
   returnPath = "/search",
 }: JobCardProps) {
-  const salary = formatSalaryDisplay({
-    salaryCurrency: job.salaryCurrency,
-    salaryType: job.salaryType,
-    salaryMin: job.salaryMin,
-    salaryMax: job.salaryMax,
-    isNegotiable: job.isNegotiable,
-  });
+  const { locale, t } = useI18n();
+  const salary = formatSalaryDisplay(
+    {
+      salaryCurrency: job.salaryCurrency,
+      salaryType: job.salaryType,
+      salaryMin: job.salaryMin,
+      salaryMax: job.salaryMax,
+      isNegotiable: job.isNegotiable,
+    },
+    locale,
+  );
 
   const mustHaveSkills = job.skills.filter((skill) => skill.requirementType === "must_have");
   const skillPool = mustHaveSkills.length > 0 ? mustHaveSkills : job.skills;
@@ -62,7 +68,7 @@ export function JobCard({
     trust?.medianResponseHours90d !== null &&
     trust?.medianResponseHours90d !== undefined;
 
-  const cityLabel = formatCityLabel(job.citySlug);
+  const cityLabel = formatCityLabel(job.citySlug, locale);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
 
@@ -118,7 +124,7 @@ export function JobCard({
             ) : null}
             {isDemoListing ? (
               <Badge variant="outline" className="text-[var(--text-muted)]">
-                {PORTFOLIO_DEMO_BADGE_LABEL}
+                {getPortfolioDemoBadgeLabel(locale)}
               </Badge>
             ) : null}
           </div>
@@ -160,14 +166,16 @@ export function JobCard({
                   aria-hidden="true"
                 />
                 <span>
-                  Phản hồi {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
-                  {formatNumberTrimmed(trust!.medianResponseHours90d!)}h
+                  {t("publicUi.slaResponseFormat", {
+                    rate: formatNumberTrimmed(trust!.responseRate90d!),
+                    hours: formatNumberTrimmed(trust!.medianResponseHours90d!),
+                  })}
                 </span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
                 <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>Đang thu thập SLA</span>
+                <span>{t("publicUi.slaCollecting")}</span>
               </span>
             )}
           </div>
@@ -219,9 +227,13 @@ export function JobCard({
             {salary.primaryText}
           </p>
           {salary.typeLabel ? (
-            <p className="text-xs text-[var(--text-muted)]">{salary.typeLabel} / tháng</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("publicUi.perMonth", { type: salary.typeLabel })}
+            </p>
           ) : (
-            <p className="text-xs text-[var(--text-muted)]">Trao đổi khi phỏng vấn</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("publicUi.salaryDiscussInInterview")}
+            </p>
           )}
         </div>
         {isGrid && !showSaveButton && !showCompareButton ? (
@@ -229,7 +241,7 @@ export function JobCard({
             href={`/jobs/${job.slug}`}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors duration-150 group-hover:border-[#a7f3d0] group-hover:bg-[#ecfdf5] group-hover:text-[#065f46]"
           >
-            <span>Chi tiết</span>
+            <span>{t("publicUi.detailsCta")}</span>
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
           </Link>
         ) : null}

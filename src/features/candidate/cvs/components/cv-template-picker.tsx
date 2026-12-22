@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { Check, LayoutTemplate } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CV_TEMPLATE_CATALOG } from "@/features/candidate/cvs/builder-model";
 import type { CvTemplateId } from "@/lib/constants";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CvTemplatePickerProps {
@@ -88,6 +88,7 @@ function TemplateWireframe({ templateId }: { templateId: CvTemplateId }) {
 }
 
 export function CvTemplatePicker({ value, onChange }: CvTemplatePickerProps) {
+  const t = useT();
   function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowDown" && event.key !== "ArrowLeft" && event.key !== "ArrowUp") {
       return;

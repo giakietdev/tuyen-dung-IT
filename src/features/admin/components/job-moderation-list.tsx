@@ -44,7 +44,8 @@ import type { AdminJobListItem, AdminJobScamSummary } from "@/features/admin/que
 import type { JobStatusFilter } from "@/features/admin/schemas";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { formatVnDate } from "@/lib/datetime";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
+import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
@@ -59,38 +60,22 @@ export interface JobModerationListProps {
   pageSize?: number;
 }
 
-const JOB_FILTER_TABS: ReadonlyArray<{
-  value: NonNullable<JobStatusFilter>;
-  label: string;
-}> = [
-  { value: "pending_moderation", label: "Chờ duyệt" },
-  { value: "published", label: "Đang hiển thị" },
-  { value: "paused", label: "Đang tạm dừng" },
-  { value: "rejected_moderation", label: "Bị từ chối" },
-  { value: "all", label: "Tất cả" },
-];
-
-const JOB_TABLE_HEADERS: ReadonlyArray<AdminQueueTableHeader> = [
-  { key: "job", label: "Tin tuyển dụng" },
-  { key: "compensation", label: "Lương & Chỉ tiêu" },
-  { key: "status", label: "Trạng thái" },
-  { key: "safety", label: "An toàn & Chất lượng" },
-  { key: "actions", label: "Thao tác", align: "right" },
-];
-
-function getCompactScamBadgeInfo(assessment: AdminJobScamSummary | null): {
+function getCompactScamBadgeInfo(
+  assessment: AdminJobScamSummary | null,
+  t: Translator
+): {
   variant: "danger" | "warning" | "success" | "outline";
   label: string;
 } {
   switch (assessment?.riskLevel) {
     case "high":
-      return { variant: "danger", label: "Rủi ro cao" };
+      return { variant: "danger", label: t("adminUi.riskHigh") };
     case "medium":
-      return { variant: "warning", label: "Trung bình" };
+      return { variant: "warning", label: t("adminUi.riskMedium") };
     case "low":
-      return { variant: "success", label: "An toàn" };
+      return { variant: "success", label: t("adminUi.riskSafe") };
     default:
-      return { variant: "outline", label: "Chưa quét" };
+      return { variant: "outline", label: t("adminUi.riskUnscanned") };
   }
 }
 
@@ -132,7 +117,30 @@ export function JobModerationList({
   page = 1,
   pageSize = 20,
 }: JobModerationListProps) {
+  const t = useT();
   const router = useRouter();
+  const jobFilterTabs = React.useMemo<
+    ReadonlyArray<{ value: NonNullable<JobStatusFilter>; label: string }>
+  >(
+    () => [
+      { value: "pending_moderation", label: t("adminUi.statusPending") },
+      { value: "published", label: t("adminUi.statusPublished") },
+      { value: "paused", label: t("adminUi.statusPaused") },
+      { value: "rejected_moderation", label: t("adminUi.statusRejectedModeration") },
+      { value: "all", label: t("adminUi.statusAll") },
+    ],
+    [t]
+  );
+  const jobTableHeaders = React.useMemo<ReadonlyArray<AdminQueueTableHeader>>(
+    () => [
+      { key: "job", label: t("adminUi.jobColTitle") },
+      { key: "compensation", label: t("adminUi.jobColCompensation") },
+      { key: "status", label: t("adminUi.jobColStatus") },
+      { key: "safety", label: t("adminUi.jobColSafety") },
+      { key: "actions", label: t("adminUi.colActions"), align: "right" },
+    ],
+    [t]
+  );
   const [searchInput, setSearchInput] = React.useState(query);
   const [busyJobId, setBusyJobId] = React.useState<string | null>(null);
   const [rescanningJobId, setRescanningJobId] = React.useState<string | null>(null);
@@ -394,7 +402,7 @@ export function JobModerationList({
     job: AdminJobListItem,
     effectiveScamAssessment: AdminJobScamSummary | null,
   ) {
-    const compactScam = getCompactScamBadgeInfo(effectiveScamAssessment);
+    const compactScam = getCompactScamBadgeInfo(effectiveScamAssessment, t);
     return (
       <div className="flex flex-col gap-1.5">
         <div
@@ -435,7 +443,7 @@ export function JobModerationList({
             aria-label="Lọc trạng thái tin tuyển dụng"
             className="flex flex-wrap items-center gap-2"
           >
-            {JOB_FILTER_TABS.map((tab) => {
+            {jobFilterTabs.map((tab) => {
               const isActive = activeStatus === tab.value;
               return (
                 <Link
@@ -522,7 +530,7 @@ export function JobModerationList({
         <>
           <AdminQueueTableRegion
             ariaLabel="Danh sách tin tuyển dụng cần kiểm duyệt"
-            headers={JOB_TABLE_HEADERS}
+            headers={jobTableHeaders}
           >
             {jobs.map((job) => {
               const salary = formatSalaryDisplay({
@@ -533,7 +541,7 @@ export function JobModerationList({
                 isNegotiable: job.isNegotiable,
               });
               const effectiveScamAssessment = scamOverrideByJobId[job.id] ?? job.scamAssessment;
-              const statusBadge = getJobVisibilityBadge(job);
+              const statusBadge = getJobVisibilityBadge(job, t);
               const isBusy = busyJobId === job.id;
               const feedback = feedbackByJob[job.id];
               const isTargeted = Boolean(targetId && job.id === targetId);
@@ -637,7 +645,7 @@ export function JobModerationList({
                 isNegotiable: job.isNegotiable,
               });
               const effectiveScamAssessment = scamOverrideByJobId[job.id] ?? job.scamAssessment;
-              const statusBadge = getJobVisibilityBadge(job);
+              const statusBadge = getJobVisibilityBadge(job, t);
               const isBusy = busyJobId === job.id;
               const feedback = feedbackByJob[job.id];
               const isTargeted = Boolean(targetId && job.id === targetId);

@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -41,7 +42,6 @@ import {
 } from "@/features/candidate/cvs/actions";
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import { MAX_CV_COUNT_PER_CANDIDATE, MAX_CV_SIZE_BYTES } from "@/lib/constants";
-import { t } from "@/lib/i18n";
 import { formatVnDate } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
@@ -78,6 +78,7 @@ function sortCvs(items: CandidateCvItem[]): CandidateCvItem[] {
 }
 
 export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
+  const t = useT();
   const [cvs, setCvs] = React.useState<CandidateCvItem[]>(() => sortCvs(initialCvs));
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [label, setLabel] = React.useState("");
@@ -107,7 +108,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       setSelectedFile(null);
       setFeedback({
         type: "error",
-        message: "Chỉ chấp nhận tệp định dạng PDF (.pdf).",
+        message: t("candidateUi.cvVault.pdfOnlyError"),
       });
       return;
     }
@@ -149,7 +150,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       return;
     }
     if (!selectedFile) {
-      setFeedback({ type: "error", message: "Vui lòng chọn tệp PDF CV để tải lên." });
+      setFeedback({ type: "error", message: t("candidateUi.cvVault.selectPdfRequired") });
       return;
     }
     if (selectedFile.size > MAX_CV_SIZE_BYTES) {
@@ -182,8 +183,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
         setFeedback({
           type: "error",
           message:
-            payload?.error ??
-            "Không thể tải CV lên. Tệp PDF có thể không hợp lệ hoặc vi phạm kiểm tra bảo mật.",
+            payload?.error ?? t("candidateUi.cvVault.uploadFailed"),
         });
         return;
       }
@@ -206,13 +206,16 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       setFeedback({
         type: "success",
         message: payload.ocrSkippedRequiresConsent
-          ? `Đã tải lên "${uploadedCv.label}". ${t("cvVault.ocrSkippedNotice")}`
-          : `Đã tải lên "${uploadedCv.label}" thành công sau khi qua bước quét bảo mật PDF.`,
+          ? t("candidateUi.cvVault.uploadedOcrSkipped", {
+              label: uploadedCv.label,
+              notice: t("cvVault.ocrSkippedNotice"),
+            })
+          : t("candidateUi.cvVault.uploadedSuccess", { label: uploadedCv.label }),
       });
     } catch {
       setFeedback({
         type: "error",
-        message: "Lỗi kết nối khi tải CV lên. Vui lòng thử lại.",
+        message: t("candidateUi.cvVault.uploadNetworkError"),
       });
     } finally {
       setIsUploading(false);
@@ -238,7 +241,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       );
       setFeedback({
         type: "success",
-        message: `Đã đặt "${res.cv.label}" làm CV mặc định.`,
+        message: t("candidateUi.cvVault.setDefaultSuccess", { label: res.cv.label }),
       });
     } finally {
       setBusyCvId(null);
@@ -248,7 +251,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
   async function handleSaveRename(cvId: string) {
     const trimmed = renameDraft.trim();
     if (!trimmed) {
-      setFeedback({ type: "error", message: "Tên CV không được để trống." });
+      setFeedback({ type: "error", message: t("candidateUi.cvVault.emptyNameError") });
       return;
     }
     setBusyCvId(cvId);
@@ -266,7 +269,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       setRenameDraft("");
       setFeedback({
         type: "success",
-        message: `Đã đổi tên CV thành "${res.cv.label}".`,
+        message: t("candidateUi.cvVault.renameSuccess", { label: res.cv.label }),
       });
     } finally {
       setBusyCvId(null);
@@ -302,7 +305,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       setDeleteTarget(null);
       setFeedback({
         type: "success",
-        message: `Đã xóa CV "${target.label}".`,
+        message: t("candidateUi.cvVault.deleteSuccess", { label: target.label }),
       });
     } finally {
       setBusyCvId(null);
@@ -337,8 +340,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                 </span>
               </div>
               <p className="text-xs text-[var(--text-muted)]">
-                Mọi tệp PDF được lưu trong Private Bucket riêng tư và chỉ truy cập bằng Signed URL
-                có thời hạn.
+                {t("candidateUi.cvVault.privateBucketHint")}
               </p>
             </div>
           </div>
@@ -346,7 +348,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
             <div
               role="progressbar"
-              aria-label="Hạn mức Kho CV"
+              aria-label={t("candidateUi.cvVault.quotaProgressAria")}
               aria-valuenow={cvs.length}
               aria-valuemin={0}
               aria-valuemax={MAX_CV_COUNT_PER_CANDIDATE}
@@ -368,8 +370,10 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
             </div>
             <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
               {isQuotaReached
-                ? "Đã đạt hạn mức tối đa"
-                : `Còn trống ${MAX_CV_COUNT_PER_CANDIDATE - cvs.length} vị trí`}
+                ? t("candidateUi.cvVault.quotaFullLabel")
+                : t("candidateUi.cvVault.quotaRemainingLabel", {
+                    count: MAX_CV_COUNT_PER_CANDIDATE - cvs.length,
+                  })}
             </span>
           </div>
         </CardContent>
@@ -449,7 +453,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                   isQuotaReached ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:underline"
                 )}
               >
-                Chọn tệp PDF từ máy hoặc kéo thả vào đây
+                {t("candidateUi.cvVault.dropzoneLabel")}
               </label>
               <input
                 ref={fileInputRef}
@@ -462,7 +466,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
               />
               {selectedFile ? (
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Đã chọn:{" "}
+                  {t("candidateUi.cvVault.selectedPrefix")}{" "}
                   <span className="font-mono">{selectedFile.name}</span> (
                   <span className="tabular-nums">
                     {formatFileSize(selectedFile.size)}
@@ -471,7 +475,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                 </p>
               ) : (
                 <p className="text-xs text-[var(--text-muted)]">
-                  Định dạng PDF · Tối đa{" "}
+                  {t("candidateUi.cvVault.formatHintPrefix")}{" "}
                   <span className="tabular-nums">4 MB</span>
                 </p>
               )}
@@ -568,7 +572,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                 href="/candidate/profile"
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
-                <span>Tạo CV PDF từ Hồ sơ IT</span>
+                <span>{t("candidateUi.cvVault.generateFromProfileCta")}</span>
               </Link>
             </div>
           </CardContent>
@@ -591,7 +595,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                       {isEditing ? (
                         <div className="flex flex-wrap items-center gap-2">
                           <Input
-                            aria-label="Tên mới cho CV"
+                            aria-label={t("candidateUi.cvVault.newNameAria")}
                             value={renameDraft}
                             onChange={(e) => setRenameDraft(e.target.value)}
                             maxLength={120}
@@ -604,7 +608,7 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                             onClick={() => handleSaveRename(cv.id)}
                           >
                             <Check className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Lưu</span>
+                            <span>{t("candidateUi.cvVault.saveShort")}</span>
                           </Button>
                           <Button
                             type="button"
@@ -717,11 +721,11 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Xác nhận xóa CV khỏi Kho CV</DialogTitle>
+            <DialogTitle>{t("candidateUi.cvVault.deleteDialogTitle")}</DialogTitle>
             <DialogDescription>
-              Bạn có chắc muốn xóa CV{" "}
-              <strong className="text-[var(--text-primary)]">{deleteTarget?.label}</strong>? Các
-              đơn ứng tuyển đã nộp trước đó vẫn giữ bản sao CV bất biến.
+              {t("candidateUi.cvVault.deleteDialogDescPrefix")}{" "}
+              <strong className="text-[var(--text-primary)]">{deleteTarget?.label}</strong>?{" "}
+              {t("candidateUi.cvVault.deleteDialogDescSuffix")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

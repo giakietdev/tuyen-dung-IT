@@ -13,7 +13,7 @@ import {
   NavSkillsCraftIcon,
   NavUsersCraftIcon,
 } from "@/components/icons/craft-icons";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 export interface AdminNavLinksProps {
@@ -39,6 +39,7 @@ export function AdminNavLinks({
   pendingReviewsCount = 0,
   openReportsCount,
 }: AdminNavLinksProps) {
+  const t = useT();
   const pathname = usePathname() ?? "";
   const activeTabRef = React.useRef<HTMLAnchorElement | null>(null);
 
@@ -52,7 +53,7 @@ export function AdminNavLinks({
   const items = [
     {
       href: "/admin",
-      label: "Tổng quan",
+      label: t("adminUi.navOverview"),
       icon: NavAdminConsoleCraftIcon,
       tone: "sky" as const,
       exact: true,
@@ -60,7 +61,7 @@ export function AdminNavLinks({
     },
     {
       href: "/admin/organizations",
-      label: "Duyệt Công ty",
+      label: t("adminUi.navOrganizations"),
       icon: NavOrgModerationCraftIcon,
       tone: "sky" as const,
       exact: false,
@@ -68,7 +69,7 @@ export function AdminNavLinks({
     },
     {
       href: "/admin/jobs",
-      label: "Duyệt Tin tuyển dụng",
+      label: t("adminUi.navJobs"),
       icon: NavJobModerationCraftIcon,
       tone: "coral" as const,
       exact: false,
@@ -118,7 +119,7 @@ export function AdminNavLinks({
 
   return (
     <nav
-      aria-label="Điều hướng quản trị hệ thống"
+      aria-label={t("adminUi.navAriaLabel")}
       className="relative border-t border-[var(--border-default)] bg-[var(--bg-surface)]/90"
     >
       <div className="vn-no-scrollbar mx-auto flex w-full max-w-[1400px] items-center gap-1.5 overflow-x-auto px-4 py-2 pr-10 sm:px-6 sm:pr-6 lg:px-8">

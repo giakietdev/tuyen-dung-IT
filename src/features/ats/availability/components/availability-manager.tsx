@@ -45,7 +45,7 @@ import {
   type AvailabilitySlotItem,
   type CreateAvailabilitySlotInput,
 } from "@/features/ats/scheduling/schemas";
-import { t } from "@/lib/i18n";
+import { useI18n, useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 const VIETNAM_TZ = "Asia/Ho_Chi_Minh";
@@ -132,8 +132,8 @@ function addMinutesToTime(timeStr: string, deltaMinutes: number): string {
   return formatMinutesToTime(base + deltaMinutes);
 }
 
-function formatVietnamTime(dateInput: Date | string): string {
-  return new Intl.DateTimeFormat("vi-VN", {
+function formatVietnamTime(dateInput: Date | string, intlLocale: string): string {
+  return new Intl.DateTimeFormat(intlLocale, {
     timeZone: VIETNAM_TZ,
     hour: "2-digit",
     minute: "2-digit",
@@ -141,12 +141,12 @@ function formatVietnamTime(dateInput: Date | string): string {
   }).format(toDate(dateInput));
 }
 
-function formatVietnamDateHeading(dateKey: string): string {
+function formatVietnamDateHeading(dateKey: string, intlLocale: string): string {
   const date = new Date(`${dateKey}T00:00:00${VIETNAM_OFFSET}`);
   if (Number.isNaN(date.getTime())) {
     return dateKey;
   }
-  const formatted = new Intl.DateTimeFormat("vi-VN", {
+  const formatted = new Intl.DateTimeFormat(intlLocale, {
     timeZone: VIETNAM_TZ,
     weekday: "long",
     day: "2-digit",
@@ -210,6 +210,7 @@ function buildBatchSlotDrafts(
 }
 
 function SlotStatusBadge({ status }: { status: AvailabilitySlotStatus }) {
+  const t = useT();
   if (status === "open") {
     return (
       <Badge variant="success">
@@ -243,6 +244,7 @@ export function AvailabilityManager({
   memberRole,
   initialSlots,
 }: AvailabilityManagerProps) {
+  const { t, intlLocale } = useI18n();
   const router = useRouter();
   const canViewTeam = (ATS_HR_ROLES as readonly string[]).includes(memberRole);
   const isOrgAdmin = (ORG_ADMIN_ROLES as readonly string[]).includes(memberRole);
@@ -434,7 +436,7 @@ export function AvailabilityManager({
 
       setSlots((prev) => sortSlotsChronologically([...prev, createdItem]));
       setSuccessMessage(
-        `Đã mở khung giờ ${formatVietnamTime(createdItem.startAt)} – ${formatVietnamTime(createdItem.endAt)} (GMT+7).`
+        `Đã mở khung giờ ${formatVietnamTime(createdItem.startAt, intlLocale)} – ${formatVietnamTime(createdItem.endAt, intlLocale)} (GMT+7).`
       );
       router.refresh();
     } finally {
@@ -528,7 +530,7 @@ export function AvailabilityManager({
         )
       );
       setSuccessMessage(
-        `Đã hủy khung giờ ${formatVietnamTime(slot.startAt)} – ${formatVietnamTime(slot.endAt)}.`
+        `Đã hủy khung giờ ${formatVietnamTime(slot.startAt, intlLocale)} – ${formatVietnamTime(slot.endAt, intlLocale)}.`
       );
       router.refresh();
     } finally {
@@ -1079,7 +1081,7 @@ export function AvailabilityManager({
                         aria-hidden="true"
                       />
                       <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                        {formatVietnamDateHeading(dateKey)}
+                        {formatVietnamDateHeading(dateKey, intlLocale)}
                       </h2>
                     </div>
                     <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--text-secondary)]">
@@ -1109,7 +1111,7 @@ export function AvailabilityManager({
                                   strokeWidth={1.75}
                                   aria-hidden="true"
                                 />
-                                {formatVietnamTime(slot.startAt)} – {formatVietnamTime(slot.endAt)}
+                                {formatVietnamTime(slot.startAt, intlLocale)} – {formatVietnamTime(slot.endAt, intlLocale)}
                               </span>
                               <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
                                 {duration}p

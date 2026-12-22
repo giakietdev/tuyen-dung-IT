@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { NavAdminConsoleCraftIcon } from "@/components/icons/craft-icons";
 import { AdminNavLinks } from "./admin-nav-links";
 import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
@@ -23,25 +24,29 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: {
-    default: t("nav.admin"),
-    template: `%s | ${t("common.brand")}`,
-  },
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: {
+      default: t("nav.admin"),
+      template: `%s | ${t("common.brand")}`,
+    },
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const { t } = await getServerI18n();
   let session;
   try {
     session = await requirePlatformAdmin({ allowRedirect: true });
@@ -57,15 +62,15 @@ export default async function AdminLayout({
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền Quản trị hệ thống
+              {t("adminUi.forbiddenTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Khu vực này chỉ dành cho Platform Admin đã bật xác thực hai lớp (2FA).
+              {t("adminUi.forbiddenDesc")}
             </p>
           </div>
           <Link href="/candidate" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại tài khoản</span>
+            <span>{t("adminUi.backToAccount")}</span>
           </Link>
         </main>
       );
@@ -79,7 +84,9 @@ export default async function AdminLayout({
   const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
 
   const roleDisplayLabel =
-    session.user.platformRole === "superadmin" ? "Quản trị cấp cao" : "Quản trị viên";
+    session.user.platformRole === "superadmin"
+      ? t("adminUi.roleSuperAdmin")
+      : t("adminUi.roleAdmin");
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -105,14 +112,15 @@ export default async function AdminLayout({
             </Link>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Badge variant="success" className="hidden gap-1 sm:inline-flex">
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Đã bật 2FA</span>
+              <span>{t("adminUi.twoFaEnabledBadge")}</span>
             </Badge>
             <Badge variant="sky" className="hidden font-medium sm:inline-flex">
               {roleDisplayLabel}
             </Badge>
+            <LanguageSwitcher size="sm" />
             <NotificationBell initialUnreadCount={unreadNotificationsCount} />
             <SignOutButton compact />
           </div>

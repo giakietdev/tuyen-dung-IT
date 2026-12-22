@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { X } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -166,6 +166,7 @@ export function DialogContent({
   ...props
 }: DialogContentProps) {
   const { open, setOpen, titleId } = useDialogContext();
+  const t = useT();
   const contentRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {

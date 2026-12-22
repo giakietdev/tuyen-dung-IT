@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/locale-provider";
 import { GitHubLogoIcon, GoogleLogoIcon } from "@/components/icons/craft-icons";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
@@ -14,7 +15,6 @@ import { Separator } from "@/components/ui/separator";
 import { translateAuthError } from "@/features/auth/error-messages";
 import { signUpSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 import { appendWelcomeQuery, markLoginWelcomePending } from "@/lib/welcome-splash";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,7 @@ export function SignUpForm({
   githubAuthEnabled = false,
   initialError,
 }: SignUpFormProps) {
+  const t = useT();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
 
@@ -99,18 +100,18 @@ export function SignUpForm({
 
       if (result.error) {
         setFormError(
-          translateAuthError(result.error, "Không thể tạo tài khoản. Vui lòng kiểm tra lại."),
+          translateAuthError(result.error, t("authUi.forms.signUpFailed")),
         );
         shake();
         return;
       }
 
       markLoginWelcomePending();
-      toast.success("Tạo tài khoản thành công.");
+      toast.success(t("authUi.forms.signUpSuccess"));
       router.push(safeNext);
       router.refresh();
     } catch {
-      setFormError("Không thể kết nối máy chủ xác thực. Vui lòng thử lại.");
+      setFormError(t("authUi.forms.authServerError"));
       shake();
     } finally {
       setIsSubmitting(false);
@@ -136,12 +137,12 @@ export function SignUpForm({
         setFormError(
           translateAuthError(
             result.error,
-            `Đăng ký bằng ${providerLabel} chưa khả dụng trong môi trường này.`,
+            t("authUi.forms.socialSignUpUnavailable", { provider: providerLabel }),
           ),
         );
       }
     } catch {
-      setFormError(`Không thể khởi tạo đăng ký ${providerLabel}. Vui lòng thử lại.`);
+      setFormError(t("authUi.forms.socialSignUpInitError", { provider: providerLabel }));
     } finally {
       setLoadingProvider(null);
     }
@@ -180,7 +181,7 @@ export function SignUpForm({
             type="text"
             autoComplete="name"
             required
-            placeholder="Nguyễn Văn Minh"
+            placeholder={t("authUi.forms.namePlaceholder")}
             value={name}
             onChange={(event) => {
               setName(event.target.value);
@@ -212,7 +213,7 @@ export function SignUpForm({
             autoComplete="username"
             spellCheck={false}
             required
-            placeholder="ban@congty.vn"
+            placeholder={t("authUi.forms.emailPlaceholder")}
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
@@ -255,7 +256,7 @@ export function SignUpForm({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Tối thiểu 8 ký tự</span>
+              <span>{t("authUi.forms.ruleMinLength")}</span>
             </li>
             <li
               className={cn(
@@ -271,7 +272,7 @@ export function SignUpForm({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Bao gồm ít nhất 1 chữ cái và 1 chữ số</span>
+              <span>{t("authUi.forms.ruleLetterAndNumber")}</span>
             </li>
           </ul>
           <div className="relative">
@@ -281,7 +282,7 @@ export function SignUpForm({
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               required
-              placeholder="Tạo mật khẩu mới"
+              placeholder={t("authUi.forms.newPasswordPlaceholder")}
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -297,7 +298,7 @@ export function SignUpForm({
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-label={showPassword ? t("authUi.forms.hidePassword") : t("authUi.forms.showPassword")}
               aria-pressed={showPassword}
               className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
@@ -334,7 +335,9 @@ export function SignUpForm({
         <>
           <div className="relative flex items-center gap-3">
             <Separator className="flex-1" />
-            <span className="text-xs font-medium text-[var(--text-muted)]">hoặc</span>
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              {t("authUi.forms.orDivider")}
+            </span>
             <Separator className="flex-1" />
           </div>
 
@@ -378,7 +381,7 @@ export function SignUpForm({
       ) : null}
 
       <p className="text-center text-sm text-[var(--text-secondary)]">
-        Đã có tài khoản?{" "}
+        {t("authUi.forms.hasAccountPrompt")}{" "}
         <Link
           href={signInHref}
           className="font-semibold text-[var(--accent-primary)] hover:underline"

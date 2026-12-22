@@ -6,28 +6,31 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactFeedbackForm } from "@/features/contact/components/contact-feedback-form";
 import { APP_DOMAIN, APP_URL_DEFAULT, CONTACT_EMAIL } from "@/lib/constants";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("staticPages.contactTitle"),
-  description: t("staticPages.contactSubtitle"),
-  alternates: {
-    canonical: `${APP_URL_DEFAULT}/contact`,
-  },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getServerI18n();
+  return {
     title: t("staticPages.contactTitle"),
     description: t("staticPages.contactSubtitle"),
-    url: `${APP_URL_DEFAULT}/contact`,
-    siteName: "VN.ITJobs",
-    type: "website",
-    locale: "vi_VN",
-  },
-};
+    alternates: {
+      canonical: `${APP_URL_DEFAULT}/contact`,
+    },
+    openGraph: {
+      title: t("staticPages.contactTitle"),
+      description: t("staticPages.contactSubtitle"),
+      url: `${APP_URL_DEFAULT}/contact`,
+      siteName: "VN.ITJobs",
+      type: "website",
+      locale: locale === "en" ? "en_US" : "vi_VN",
+    },
+  };
+}
 
 export default async function ContactPage() {
-  const user = await getOptionalSessionUser();
+  const [{ t }, user] = await Promise.all([getServerI18n(), getOptionalSessionUser()]);
 
   return (
     <PublicShellServer>
@@ -35,7 +38,7 @@ export default async function ContactPage() {
         <header className="space-y-3">
           <Badge variant="coral">
             <MessageSquareWarning className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>Hỗ trợ &amp; Báo cáo vi phạm</span>
+            <span>{t("staticUi.contactBadge")}</span>
           </Badge>
 
           <h1 className="font-display text-[30px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[38px]">
@@ -50,10 +53,9 @@ export default async function ContactPage() {
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="shadow-[var(--shadow-crisp)] lg:col-span-8">
             <CardHeader>
-              <CardTitle>Gửi phản hồi hoặc báo cáo trực tiếp</CardTitle>
+              <CardTitle>{t("staticUi.contactFormTitle")}</CardTitle>
               <CardDescription className="max-w-[68ch]">
-                Nội dung được lưu dưới dạng văn bản thuần vào hàng đợi kiểm duyệt của quản trị viên
-                VN.ITJobs và không chia sẻ cho bên thứ ba.
+                {t("staticUi.contactFormDesc")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -70,11 +72,11 @@ export default async function ContactPage() {
                 <div className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[var(--accent-sky)]">
                   <Mail className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </div>
-                <CardTitle className="text-base">Kênh liên hệ chính thức</CardTitle>
+                <CardTitle className="text-base">{t("staticUi.contactChannelsTitle")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm text-[var(--text-secondary)]">
                 <p>
-                  Email hỗ trợ:{" "}
+                  {t("staticUi.contactSupportEmail")}{" "}
                   <a
                     href={`mailto:${CONTACT_EMAIL}`}
                     className="font-mono font-medium text-[var(--accent-sky-text)] hover:underline"
@@ -83,8 +85,7 @@ export default async function ContactPage() {
                   </a>
                 </p>
                 <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                  Tên miền chính thức duy nhất: <span className="font-mono">{APP_DOMAIN}</span>.
-                  VN.ITJobs không bao giờ thu phí ứng tuyển từ lập trình viên.
+                  {t("staticUi.contactOfficialDomain", { domain: APP_DOMAIN })}
                 </p>
               </CardContent>
             </Card>
@@ -94,18 +95,19 @@ export default async function ContactPage() {
                 <div className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#fed7aa] bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]">
                   <ShieldAlert className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </div>
-                <CardTitle className="text-base">Ưu tiên xử lý tin lừa đảo</CardTitle>
+                <CardTitle className="text-base">{t("staticUi.contactScamCardTitle")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm text-[var(--text-secondary)]">
                 <p className="leading-relaxed">
-                  Nếu phát hiện tin tuyển dụng yêu cầu đặt cọc, thu phí hồ sơ hoặc mạo danh doanh nghiệp,
-                  vui lòng chọn mục <strong>Báo cáo tin tuyển dụng lừa đảo</strong> kèm link tin để Admin khóa khẩn cấp.
+                  {t("staticUi.contactScamCardBodyBefore")}{" "}
+                  <strong>{t("staticUi.contactScamCardHighlight")}</strong>{" "}
+                  {t("staticUi.contactScamCardBodyAfter")}
                 </p>
                 <Link
                   href="/privacy"
                   className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent-primary)] hover:underline"
                 >
-                  <span>Xem chính sách bảo mật PDPL</span>
+                  <span>{t("staticUi.contactPrivacyLink")}</span>
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
               </CardContent>

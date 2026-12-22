@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +28,7 @@ import type {
   CompanyReviewsPageData,
 } from "@/features/reviews/queries";
 import type { CommunityGateStatus, MyUnburnedReviewItem } from "@/features/reviews/types";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CompanyReviewsSectionProps {
@@ -75,11 +76,14 @@ function SubRatingBar({
   );
 }
 
-function formatViDateTime(iso: string | null | undefined): string | null {
+function formatLocalizedDateTime(
+  iso: string | null | undefined,
+  intlLocale: "vi-VN" | "en-US"
+): string | null {
   if (!iso) return null;
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat("vi-VN", {
+  return new Intl.DateTimeFormat(intlLocale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -89,7 +93,10 @@ function formatViDateTime(iso: string | null | undefined): string | null {
   }).format(parsed);
 }
 
-function resolveUnburnedStatusLabel(review: MyUnburnedReviewItem): {
+function resolveUnburnedStatusLabel(
+  review: MyUnburnedReviewItem,
+  t: Translator
+): {
   label: string;
   variant: "success" | "sky" | "warning" | "danger" | "secondary" | "outline";
 } {
@@ -136,6 +143,7 @@ export function CompanyReviewsSection({
   authorEmail,
 }: CompanyReviewsSectionProps) {
   const router = useRouter();
+  const { intlLocale, t } = useI18n();
   const [composerOpen, setComposerOpen] = React.useState(false);
   const [editingReview, setEditingReview] = React.useState<MyUnburnedReviewItem | null>(null);
 
@@ -175,7 +183,7 @@ export function CompanyReviewsSection({
   };
 
   const unburnedStatus = viewerUnburnedReview
-    ? resolveUnburnedStatusLabel(viewerUnburnedReview)
+    ? resolveUnburnedStatusLabel(viewerUnburnedReview, t)
     : null;
 
   return (
@@ -242,7 +250,7 @@ export function CompanyReviewsSection({
                     {summary.bayesianScore.toFixed(1)}
                   </span>
                   <span className="mt-1 text-[10px] font-semibold text-[var(--accent-coral-text)]">
-                    Tham khảo
+                    {t("publicUi.communityReferenceShort")}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -371,7 +379,7 @@ export function CompanyReviewsSection({
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-[var(--accent-sky-text)]">
-                Bài đánh giá của bạn tại {organizationName}
+                {t("publicUi.reviewYourReviewAt", { company: organizationName })}
               </span>
               <Badge variant={unburnedStatus.variant}>{unburnedStatus.label}</Badge>
             </div>
@@ -380,7 +388,9 @@ export function CompanyReviewsSection({
             </p>
             {viewerUnburnedReview.canEdit && viewerUnburnedReview.editableUntil ? (
               <p className="text-xs text-[var(--text-muted)]">
-                Có thể sửa hoặc rút trước: {formatViDateTime(viewerUnburnedReview.editableUntil)}
+                {t("publicUi.reviewEditableUntil", {
+                  time: formatLocalizedDateTime(viewerUnburnedReview.editableUntil, intlLocale) ?? "",
+                })}
               </p>
             ) : null}
           </div>
@@ -404,7 +414,7 @@ export function CompanyReviewsSection({
                 "bg-[var(--bg-surface)]"
               )}
             >
-              <span>Quản lý đánh giá</span>
+              <span>{t("publicUi.reviewManageBtn")}</span>
             </Link>
           </div>
         </div>
@@ -434,7 +444,9 @@ export function CompanyReviewsSection({
                 </p>
                 {viewerEligibility.cooldownEndsAt ? (
                   <p className="text-xs text-[var(--text-muted)]">
-                    Mở lại sau: {formatViDateTime(viewerEligibility.cooldownEndsAt)}
+                    {t("publicUi.reviewCooldownUntil", {
+                      time: formatLocalizedDateTime(viewerEligibility.cooldownEndsAt, intlLocale) ?? "",
+                    })}
                   </p>
                 ) : null}
               </div>
@@ -583,7 +595,7 @@ export function CompanyReviewsSection({
                 scroll={false}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-2")}
               >
-                Đặt lại bộ lọc đánh giá
+                {t("publicUi.reviewResetFilter")}
               </Link>
             ) : null}
           </CardContent>
@@ -593,7 +605,7 @@ export function CompanyReviewsSection({
       {/* Pagination */}
       {data.totalPages > 1 ? (
         <nav
-          aria-label="Phân trang đánh giá công ty"
+          aria-label={t("publicUi.paginationReviewsAria")}
           className="flex items-center justify-between border-t border-[var(--border-default)] pt-4"
         >
           {data.page > 1 ? (
@@ -603,14 +615,14 @@ export function CompanyReviewsSection({
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Trang trước</span>
+              <span>{t("common.previousPage")}</span>
             </Link>
           ) : (
             <span />
           )}
 
           <span className="text-xs tabular-nums text-[var(--text-muted)]">
-            Trang {data.page} / {data.totalPages}
+            {t("common.pageOf", { page: data.page, total: data.totalPages })}
           </span>
 
           {data.page < data.totalPages ? (
@@ -619,7 +631,7 @@ export function CompanyReviewsSection({
               scroll={false}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              <span>Trang sau</span>
+              <span>{t("common.nextPage")}</span>
               <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           ) : (

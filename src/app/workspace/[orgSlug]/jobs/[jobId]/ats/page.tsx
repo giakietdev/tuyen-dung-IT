@@ -7,14 +7,17 @@ import { listWorkspaceAtsJobs } from "@/features/ats/applicants/queries";
 import { AtsWorkspace } from "@/features/ats/components/ats-workspace";
 import { loadAtsWorkspaceData } from "@/features/ats/components/load-ats-workspace-data";
 import { ForbiddenError, requireJobAccess, UnauthorizedError } from "@/features/auth/guards";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
-export const metadata: Metadata = {
-  title: t("ats.title"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("ats.title"),
+  };
+}
 
 interface WorkspaceJobAtsPageProps {
   params: Promise<{ orgSlug: string; jobId: string }>;
@@ -25,6 +28,7 @@ export default async function WorkspaceJobAtsPage({
   params,
   searchParams,
 }: WorkspaceJobAtsPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug, jobId } = await params;
   const { appId } = await searchParams;
 
@@ -46,11 +50,10 @@ export default async function WorkspaceJobAtsPage({
           </div>
           <div>
             <h1 className="text-xl font-bold text-[var(--text-primary)]">
-              403 — Không có quyền truy cập ATS của tin này
+              {t("workspaceUi.forbiddenAtsJobTitle")}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Hiring Manager chỉ có thể truy cập 3-Pane Mini-ATS của các tin tuyển dụng được phân
-              công trong danh sách cộng tác viên.
+              {t("workspaceUi.forbiddenAtsJobDesc")}
             </p>
           </div>
           <Link
@@ -58,7 +61,7 @@ export default async function WorkspaceJobAtsPage({
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại danh sách tin</span>
+            <span>{t("workspaceUi.backToJobsList")}</span>
           </Link>
         </div>
       );

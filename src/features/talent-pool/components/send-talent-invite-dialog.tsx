@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Wand2,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -36,7 +37,7 @@ import type {
   DailyTalentInviteQuota,
   SendTalentInviteResult,
 } from "@/features/talent-pool/schemas";
-import { t, type MessageKey } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 
 const MAX_MESSAGE_LENGTH = 1000;
@@ -75,6 +76,7 @@ export function SendTalentInviteDialog({
   dailyQuota,
   onSuccess,
 }: SendTalentInviteDialogProps) {
+  const { locale, t } = useI18n();
   const router = useRouter();
   const [selectedJobId, setSelectedJobId] = React.useState<string>(() => activeJobs[0]?.id ?? "");
   const [messagePlain, setMessagePlain] = React.useState("");
@@ -153,7 +155,7 @@ export function SendTalentInviteDialog({
       setMessagePlain(response.data.messagePlain);
       setDraftSource(response.data.source);
     } catch {
-      setErrorMessage("Không thể soạn nháp lời mời AI lúc này. Vui lòng thử lại.");
+      setErrorMessage(t("candidateUi.talentPool.aiDraftError"));
     } finally {
       setDrafting(false);
     }
@@ -175,17 +177,17 @@ export function SendTalentInviteDialog({
     }
 
     if (!effectiveJobId) {
-      setErrorMessage("Vui lòng chọn tin tuyển dụng đang mở.");
+      setErrorMessage(t("candidateUi.talentPool.selectOpenJobError"));
       return;
     }
 
     if (trimmedLength < MIN_MESSAGE_LENGTH) {
-      setErrorMessage("Lời nhắn cần ít nhất 5 ký tự.");
+      setErrorMessage(t("candidateUi.talentPool.messageMinLengthError"));
       return;
     }
 
     if (messagePlain.length > MAX_MESSAGE_LENGTH) {
-      setErrorMessage("Lời nhắn tối đa 1.000 ký tự.");
+      setErrorMessage(t("candidateUi.talentPool.messageMaxLengthError"));
       return;
     }
 
@@ -215,7 +217,7 @@ export function SendTalentInviteDialog({
         <DialogHeader>
           <DialogTitle>{t("talentPool.sendInviteTitle")}</DialogTitle>
           <DialogDescription>
-            Gửi lời mời ẩn danh tới{" "}
+            {t("candidateUi.talentPool.sendInviteDescPrefix")}{" "}
             <span className="font-semibold text-[var(--text-primary)] tabular-nums">
               {candidate.anonymizedLabel}
             </span>
@@ -231,10 +233,13 @@ export function SendTalentInviteDialog({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Thông tin liên hệ chỉ hiển thị khi ứng viên chủ động đồng ý.</span>
+              <span>{t("candidateUi.talentPool.contactOptInHint")}</span>
             </span>
             <span className="font-medium text-[var(--text-primary)] tabular-nums">
-              Còn {dailyQuota.remaining}/{dailyQuota.cap} lượt hôm nay
+              {t("candidateUi.talentPool.quotaRemainingToday", {
+                remaining: dailyQuota.remaining,
+                cap: dailyQuota.cap,
+              })}
             </span>
           </div>
 
@@ -245,11 +250,11 @@ export function SendTalentInviteDialog({
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>
-                Workspace đã dùng hết{" "}
+                {t("candidateUi.talentPool.quotaExhaustedPrefix")}{" "}
                 <span className="font-semibold tabular-nums">
                   {dailyQuota.used}/{dailyQuota.cap}
                 </span>{" "}
-                lượt mời trong ngày (giờ Việt Nam). Hạn mức sẽ làm mới vào 00:00 ngày mai.
+                {t("candidateUi.talentPool.quotaExhaustedSuffix")}
               </span>
             </div>
           ) : null}
@@ -258,17 +263,14 @@ export function SendTalentInviteDialog({
             <div className="flex flex-col gap-3 rounded-lg border border-[var(--status-warning)]/25 bg-[var(--status-warning-soft)] p-4 text-sm text-[var(--status-warning-text)]">
               <div className="flex items-start gap-2">
                 <Briefcase className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>
-                  Workspace chưa có tin tuyển dụng nào đang mở nhận hồ sơ. Hãy xuất bản ít nhất 1
-                  tin tuyển dụng trước khi gửi lời mời Talent Pool.
-                </span>
+                <span>{t("candidateUi.talentPool.noActiveJobsNotice")}</span>
               </div>
               <div>
                 <Link
                   href={`/workspace/${orgSlug}/jobs/new`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  Đăng tin tuyển dụng mới
+                  {t("candidateUi.talentPool.postNewJobCta")}
                 </Link>
               </div>
             </div>
@@ -285,7 +287,8 @@ export function SendTalentInviteDialog({
                 >
                   {activeJobs.map((job) => (
                     <option key={job.id} value={job.id}>
-                      {job.title} · {t(`jobs.levels.${job.level}`)} · {formatCityLabel(job.citySlug)}
+                      {job.title} · {t(`jobs.levels.${job.level}`)} ·{" "}
+                      {formatCityLabel(job.citySlug, locale)}
                     </option>
                   ))}
                 </select>
@@ -310,7 +313,7 @@ export function SendTalentInviteDialog({
                   className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-2"
                 >
                   <select
-                    aria-label="Giọng văn lời mời AI"
+                    aria-label={t("candidateUi.talentPool.aiToneAria")}
                     value={inviteTone}
                     disabled={!canDraftAi}
                     onChange={(event) =>
@@ -394,9 +397,9 @@ export function SendTalentInviteDialog({
                   </p>
                 ) : null}
                 <p className="text-xs text-[var(--text-muted)]">
-                  Lời mời có hiệu lực trong{" "}
-                  <span className="font-medium tabular-nums">14</span> ngày. Ứng viên có
-                  quyền đồng ý kèm CV hoặc từ chối.
+                  {t("candidateUi.talentPool.inviteValidityPrefix")}{" "}
+                  <span className="font-medium tabular-nums">14</span>{" "}
+                  {t("candidateUi.talentPool.inviteValiditySuffix")}
                 </p>
               </div>
 

@@ -5,17 +5,21 @@ import { invitations, members, users } from "@/db/schema";
 import { ForbiddenError, requireOrgMember } from "@/features/auth/guards";
 import { InviteMemberDialog } from "@/features/workspace/components/invite-member-dialog";
 import { TeamMembersTable } from "@/features/workspace/components/team-members-table";
-import { t } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
-export const metadata: Metadata = {
-  title: t("workspace.team"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("workspace.team"),
+  };
+}
 
 interface WorkspaceTeamPageProps {
   params: Promise<{ orgSlug: string }>;
 }
 
 export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPageProps) {
+  const { t } = await getServerI18n();
   const { orgSlug } = await params;
   let ctx;
   try {
@@ -71,10 +75,10 @@ export default async function WorkspaceTeamPage({ params }: WorkspaceTeamPagePro
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-[-0.01em] text-[var(--text-primary)]">
-            Quản lý thành viên — {ctx.organization.name}
+            {t("workspaceUi.teamPageTitle", { orgName: ctx.organization.name })}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Phân quyền Company Admin, HR Recruiter và Hiring Manager độc lập theo workspace.
+            {t("workspaceUi.teamPageSubtitle")}
           </p>
         </div>
 

@@ -30,25 +30,30 @@ import {
   WORKSPACE_ROLE_BADGE_VARIANTS,
   WORKSPACE_ROLE_LABEL_KEYS,
 } from "@/features/workspace/role-meta";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n-server";
 
-export const metadata: Metadata = {
-  title: t("nav.workspace"),
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("nav.workspace"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 function renderVerificationBadge(
   status: OrgVerificationStatus,
   verifiedEmailDomains: readonly string[],
+  t: Translator,
 ) {
   if (status === "verified" && verifiedEmailDomains.length > 0) {
     return (
       <Badge variant="sky" className="gap-1">
         <VerifiedSealIcon className="h-3.5 w-3.5" />
-        <span>Verified Domain</span>
+        <span>{t("workspaceUi.verifiedDomainBadge")}</span>
       </Badge>
     );
   }
@@ -56,7 +61,7 @@ function renderVerificationBadge(
     return (
       <Badge variant="success" className="gap-1">
         <CheckCircle2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-        <span>Đã xác minh</span>
+        <span>{t("workspaceUi.verifiedBadge")}</span>
       </Badge>
     );
   }
@@ -64,7 +69,7 @@ function renderVerificationBadge(
     return (
       <Badge variant="warning" className="gap-1">
         <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-        <span>Chờ xác minh</span>
+        <span>{t("workspaceUi.pendingBadge")}</span>
       </Badge>
     );
   }
@@ -72,14 +77,17 @@ function renderVerificationBadge(
     return (
       <Badge variant="danger" className="gap-1">
         <ShieldAlert className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-        <span>{status === "suspended" ? "Tạm khóa" : "Bị từ chối"}</span>
+        <span>
+          {status === "suspended" ? t("workspaceUi.suspendedBadge") : t("workspaceUi.rejectedBadge")}
+        </span>
       </Badge>
     );
   }
-  return <Badge variant="outline">Chưa xác minh</Badge>;
+  return <Badge variant="outline">{t("workspaceUi.unverifiedBadge")}</Badge>;
 }
 
 export default async function WorkspaceIndexPage() {
+  const { t } = await getServerI18n();
   let session;
   try {
     session = await requireSession();
@@ -90,7 +98,9 @@ export default async function WorkspaceIndexPage() {
     if (error instanceof ForbiddenError) {
       return (
         <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-4 text-center">
-          <h1 className="text-xl font-bold text-[var(--text-primary)]">Không thể truy cập</h1>
+          <h1 className="text-xl font-bold text-[var(--text-primary)]">
+            {t("workspaceUi.cannotAccessTitle")}
+          </h1>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">{error.message}</p>
         </main>
       );
@@ -134,18 +144,17 @@ export default async function WorkspaceIndexPage() {
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <Badge variant="success" className="gap-1.5">
                   <NavOrgModerationCraftIcon className="h-3.5 w-3.5" />
-                  <span>Workspace HR · Phase 1 Free Beta</span>
+                  <span>{t("workspaceUi.heroBadge")}</span>
                 </Badge>
                 <Badge variant="sky" className="tabular-nums">
-                  {userWorkspaces.length} tổ chức đang tham gia
+                  {t("workspaceUi.joinedOrgsCount", { count: userWorkspaces.length })}
                 </Badge>
               </div>
               <h1 className="font-display text-2xl font-extrabold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[26px]">
-                Workspace Tuyển dụng IT
+                {t("workspaceUi.heroTitle")}
               </h1>
               <p className="mt-1 max-w-[66ch] text-sm text-[var(--text-secondary)]">
-                Chọn không gian làm việc của công ty bạn tham gia hoặc khởi tạo workspace mới. Mỗi
-                workspace được phân quyền độc lập theo từng tổ chức.
+                {t("workspaceUi.heroSubtitle")}
               </p>
             </div>
             <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#bae6fd] bg-white/90 shadow-[var(--shadow-crisp)] sm:inline-flex">
@@ -157,7 +166,7 @@ export default async function WorkspaceIndexPage() {
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="flex flex-col gap-4 lg:col-span-7">
             <h2 className="text-base font-semibold text-[var(--text-primary)] tabular-nums">
-              Công ty của bạn ({userWorkspaces.length})
+              {t("workspaceUi.yourCompaniesTitle", { count: userWorkspaces.length })}
             </h2>
 
             {userWorkspaces.length === 0 ? (
@@ -167,11 +176,10 @@ export default async function WorkspaceIndexPage() {
                     <KpiVerifiedOrgsSticker className="h-9 w-9" />
                   </span>
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
-                    Bạn chưa tham gia workspace công ty nào
+                    {t("workspaceUi.emptyOrgsTitle")}
                   </p>
                   <p className="max-w-sm text-xs text-[var(--text-muted)]">
-                    Tạo workspace mới bên cạnh hoặc mở liên kết lời mời từ Company Admin của công ty
-                    bạn.
+                    {t("workspaceUi.emptyOrgsDesc")}
                   </p>
                 </CardContent>
               </Card>
@@ -207,6 +215,7 @@ export default async function WorkspaceIndexPage() {
                               {renderVerificationBadge(
                                 org.verificationStatus,
                                 org.verifiedEmailDomains,
+                                t,
                               )}
                             </div>
                             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
@@ -270,8 +279,7 @@ export default async function WorkspaceIndexPage() {
               <CardHeader>
                 <CardTitle>{t("workspace.createOrganization")}</CardTitle>
                 <CardDescription>
-                  Khởi tạo workspace miễn phí trong Phase 1 Free Beta để đăng tin tuyển dụng IT và
-                  mời đồng nghiệp HR / Hiring Manager.
+                  {t("workspaceUi.createOrgCardDesc")}
                 </CardDescription>
               </CardHeader>
               <CardContent>

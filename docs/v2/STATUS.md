@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.12 IT CV Builder Studio, Live A4 Preview & Per-JD Tailor — DONE trên `v2`, sẵn sàng cutover lên `main`**) · **Production Live:** `main` (`8d72147`, **v2.11 LIVE**, deploy `dpl_5moBF5wCWDvWpb3FfSBcmntuNDSr`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.12 PASS 100% Full Release Gate trên `v2 @ 6479503` (`0` DB migrations · `0` npm deps mới · `0` LLM tokens · `81/81` files · `622/622` tests PASS · `build` PASS · Local Browser QA `6/6` PASS)**
+- **Nhánh đang phát triển:** `v2` (**v2.12 IT CV Builder Studio, Live A4 Preview & Per-JD Tailor — DONE & LIVE**) · **Production Live:** `main` (`8c984be`, **v2.12 LIVE**, deploy `dpl_2mwbAiiDyDJFtvZygEHPKHskwYeK`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.12 LIVE 100% trên `https://vnitjobs.me` (`main @ 8c984be` · `0` DB migrations · `0` npm deps mới · `0` LLM tokens · `81/81` files · `622/622` tests PASS · `build` PASS · Local Browser QA `8/8` PASS · Live Smoke `8/8` PASS · Vercel Runtime Logs `0` lỗi)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
 
 ## Tiến Độ Milestone 1
@@ -476,7 +476,7 @@ Triển khai qua `/swarm` 3 track song song hoàn toàn tách biệt + 1 commit 
 
 ---
 
-## v2.12 IT CV Builder Studio, Live A4 Preview & Per-JD Tailor (`v2` — Wave 2 Nhóm A, Option `A · A` · `0` DB Migrations · `0` LLM Tokens) — `DONE (Chờ duyệt Cutover)`
+## v2.12 IT CV Builder Studio, Live A4 Preview & Per-JD Tailor (`v2` → `main` — Wave 2 Nhóm A, Option `A · A` · `0` DB Migrations · `0` LLM Tokens) — `DONE (LIVE)`
 
 Triển khai qua `/swarm` 3 giai đoạn không xung đột + 2 vòng polish hậu verifier & Browser QA (`c0635c6..6479503`, **7 atomic commits** trên nhánh `v2`, `0` DB migrations, `0` thư viện npm mới, `0` Gemini LLM tokens):
 
@@ -486,9 +486,12 @@ Triển khai qua `/swarm` 3 giai đoạn không xung đột + 2 vòng polish h�
 - **Stage 1C Studio UI & Entry-Point Wiring (`722a520`):** `<CvTemplatePicker>`, `<CvTailorPanel>` (live `computeDeterministicSkillMatch` + 1-click reorder + thêm kỹ năng thiếu), `<CvLivePreview>` (khổ A4 1-1 + thanh đo ATS 5 tiêu chí & độ dài trang), `<CvBuilderStudio>` (Desktop split-pane + Mobile 2-tab, Option A đầy `5/5` vẫn tải PDF trực tiếp), gắn lối vào trên `/candidate/cvs`, `CvVaultManager`, `CandidateProfileForm`, `JobDetailSidebar`, và `ApplyJobDrawer` + `tests/unit/v212-cv-builder-ui.test.tsx`.
 - **Post-Verifier & QA Polish (`6985044`, `6479503`):** Bỏ 1 query `listCandidateCvs` thừa trên SSR (tái sử dụng `profileView.cvCount`), làm rõ nhãn nút `"Đặt lại bản gốc"`, và deduplicate dòng `highlights` trùng `summary` (fix-the-class ở cả `builder-model.ts` lẫn `profile/service.ts`).
 
-### Bằng Chứng Nghiệm Thu Full Gate & Local Browser QA v2.12 (`v2 @ 6479503`)
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.12 (`v2 @ c218c28` → `main @ 8c984be`)
 - `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings)
 - `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
 - `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**81/81 test files · 622/622 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, `v212-pdf-templates.test.ts` `6/6`, `v212-cv-builder-vault.test.ts` `5/5`, `v212-cv-builder-ui.test.tsx` `12/12`)
 - `pnpm build` (`next build`): **PASS** (`0` errors, xây dựng sạch `ƒ /candidate/cvs/builder` và `ƒ /api/candidate/cvs/export-pdf`)
-- Local Browser QA (`http://localhost:3000`, `dev.minh@example.com`, Desktop `1440×900` & Mobile `390×844`): **6/6 PASS** (`/candidate/cvs`, `/candidate/profile`, `/search` → `/jobs/[slug]` → `/candidate/cvs/builder?jobSlug=...`, đổi đủ 3 mẫu, reorder kỹ năng khớp JD `100%`, `POST /api/candidate/cvs/export-pdf` `HTTP 200 application/pdf` `private, no-store`, Lưu vào Kho CV `0/5 → 1/5` & Xóa sạch, Mobile 2-tab `0` horizontal overflow, `0` console error, `0` HTTP 5xx).
+- Local Browser QA hậu vá `6479503` (`http://localhost:3000`, `dev.minh@example.com`, Desktop `1440×900` & Mobile `390×844`): **8/8 PASS** (xác nhận hết trùng bullet kinh nghiệm làm việc, đổi đủ 3 mẫu `Classic Tech`/`Modern Emerald`/`Compact Senior`, Tailor JD động `100%` ↔ `47%` + reorder kỹ năng, `POST /api/candidate/cvs/export-pdf` `HTTP 200 application/pdf` `private, no-store`, Lưu vào Kho CV `0/5 → 1/5` `24 KB` & Xóa sạch về `0/5`, Mobile 2-tab `0` horizontal overflow, `0` console error, `0` HTTP 5xx).
+- **Production Cutover LIVE (`main @ 8c984be`, `dpl_2mwbAiiDyDJFtvZygEHPKHskwYeK`, `READY` trong ~`75s`, `sin1`, `0` DB migrations, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**8/8 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/salary` `200`, `/candidate/cvs/builder` `307` → `/auth/sign-in?next=%2Fcandidate%2Fcvs%2Fbuilder` + `X-Robots-Tag: noindex, nofollow`, `POST /api/candidate/cvs/export-pdf` unauth `401` (`private, no-store`) & cross-origin `403` (`INVALID_ORIGIN`), `POST /api/ai/copilot` greeting `200` (`blocked: false`).
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_2mwbAiiDyDJFtvZygEHPKHskwYeK`): **`0` bản ghi lỗi**.

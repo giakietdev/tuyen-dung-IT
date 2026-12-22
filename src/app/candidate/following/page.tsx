@@ -16,22 +16,25 @@ import { Card, CardContent } from "@/components/ui/card";
 import { requireSession } from "@/features/auth/guards";
 import { FollowCompanyButton } from "@/features/candidate/engagement/components/follow-company-button";
 import { listFollowedCompanies } from "@/features/candidate/engagement/queries";
+import { getServerI18n } from "@/lib/i18n-server";
 import { formatCityLabel } from "@/lib/locations";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: t("engagement.followingTitle"),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: t("engagement.followingTitle"),
+  };
+}
 
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 export default async function CandidateFollowingCompaniesPage() {
-  const session = await requireSession();
+  const [{ locale, t }, session] = await Promise.all([getServerI18n(), requireSession()]);
   const companies = await listFollowedCompanies(session.user.id);
 
   return (
@@ -67,11 +70,11 @@ export default async function CandidateFollowingCompaniesPage() {
             {t("engagement.followingTitle")}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Theo dõi các doanh nghiệp công nghệ đã xác thực để nắm bắt vị trí tuyển dụng mới.
+            {t("candidateUi.pages.following.subtitle")}
           </p>
         </div>
         <Badge variant="outline" className="tabular-nums">
-          {companies.length} công ty
+          {t("candidateUi.pages.following.countBadge", { count: companies.length })}
         </Badge>
       </header>
 
@@ -86,7 +89,7 @@ export default async function CandidateFollowingCompaniesPage() {
               href="/companies"
               className={cn(buttonVariants({ variant: "default", size: "default" }), "mt-2 min-h-[40px]")}
             >
-              <span>Khám phá danh bạ công ty IT</span>
+              <span>{t("candidateUi.pages.following.exploreCompaniesCta")}</span>
             </Link>
           </CardContent>
         </Card>
@@ -140,7 +143,7 @@ export default async function CandidateFollowingCompaniesPage() {
                         {org.citySlug ? (
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>{formatCityLabel(org.citySlug)}</span>
+                            <span>{formatCityLabel(org.citySlug, locale)}</span>
                           </span>
                         ) : null}
                         {org.companyModel ? (
@@ -161,8 +164,10 @@ export default async function CandidateFollowingCompaniesPage() {
                       {hasQualifiedSla ? (
                         <span className="inline-flex items-center gap-1 tabular-nums text-[var(--status-success-text)]">
                           <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                          Phản hồi {formatNumberTrimmed(trust!.responseRate90d!)}% · ~
-                          {formatNumberTrimmed(trust!.medianResponseHours90d!)}h
+                          {t("candidateUi.pages.following.responseSla", {
+                            rate: formatNumberTrimmed(trust!.responseRate90d!),
+                            hours: formatNumberTrimmed(trust!.medianResponseHours90d!),
+                          })}
                         </span>
                       ) : null}
                     </div>

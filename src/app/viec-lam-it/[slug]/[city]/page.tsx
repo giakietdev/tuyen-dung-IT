@@ -11,8 +11,8 @@ import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import { getSkillBySlug, searchPublicJobs } from "@/features/jobs/queries";
 import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
-import { getLocationBySlug } from "@/lib/locations";
-import { t } from "@/lib/i18n";
+import { getLocationBySlug, getLocationDisplayName } from "@/lib/locations";
+import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -52,12 +52,12 @@ export async function generateMetadata({
 }: {
   params: SkillCityParams;
 }): Promise<Metadata> {
-  const { slug, city } = await params;
+  const [{ locale, t }, { slug, city }] = await Promise.all([getServerI18n(), params]);
   const resolved = await resolveSkillAndCity(slug, city);
 
   if (!resolved) {
     return {
-      title: "Không tìm thấy trang",
+      title: t("publicUi.pageNotFoundMeta"),
       robots: { index: false, follow: false },
     };
   }
@@ -69,14 +69,15 @@ export async function generateMetadata({
     pageSize: 1,
   });
 
+  const cityName = getLocationDisplayName(resolved.location, locale);
   return {
     title: t("seo.skillCityPageTitle", {
       skill: resolved.skill.name,
-      city: resolved.location.name,
+      city: cityName,
     }),
     description: t("seo.skillCityPageDescription", {
       skill: resolved.skill.name,
-      city: resolved.location.name,
+      city: cityName,
       count: result.total,
     }),
     alternates: {
@@ -96,7 +97,11 @@ export default async function SkillCitySeoPage({
   params: SkillCityParams;
   searchParams: SkillCitySearchParams;
 }) {
-  const [{ slug, city }, rawSearch] = await Promise.all([params, searchParams]);
+  const [{ locale, t }, { slug, city }, rawSearch] = await Promise.all([
+    getServerI18n(),
+    params,
+    searchParams,
+  ]);
   const resolved = await resolveSkillAndCity(slug, city);
 
   if (!resolved) {
@@ -131,6 +136,7 @@ export default async function SkillCitySeoPage({
   );
 
   const basePath = `/viec-lam-it/${resolved.skill.canonicalSlug}/${resolved.location.slug}`;
+  const cityName = getLocationDisplayName(resolved.location, locale);
 
   return (
     <PublicShellServer>
@@ -147,17 +153,20 @@ export default async function SkillCitySeoPage({
             {resolved.skill.name}
           </Link>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          <span className="font-medium text-[var(--text-primary)]">{resolved.location.name}</span>
+          <span className="font-medium text-[var(--text-primary)]">{cityName}</span>
         </nav>
 
         <header className="mb-6">
           <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[36px]">
-            Việc làm {resolved.skill.name} tại {resolved.location.name}
+            {t("publicUi.skillJobsInCityHeading", {
+              skill: resolved.skill.name,
+              city: cityName,
+            })}
           </h1>
           <p className="mt-2 max-w-[68ch] text-[15px] text-[var(--text-secondary)]">
             {t("seo.skillCityPageDescription", {
               skill: resolved.skill.name,
-              city: resolved.location.name,
+              city: cityName,
               count: result.total,
             })}
           </p>
@@ -178,7 +187,7 @@ export default async function SkillCitySeoPage({
             href={`/search?skills=${resolved.skill.canonicalSlug}&city=${resolved.location.slug}`}
             className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
           >
-            Lọc nâng cao
+            {t("publicUi.advancedFilter")}
           </Link>
         </div>
 
@@ -207,13 +216,13 @@ export default async function SkillCitySeoPage({
                   href={`/viec-lam-it/${resolved.skill.canonicalSlug}`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  Tất cả việc làm {resolved.skill.name}
+                  {t("publicUi.allSkillJobs", { skill: resolved.skill.name })}
                 </Link>
                 <Link
                   href={`/viec-lam-it/tai-${resolved.location.slug}`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  Tất cả việc làm IT tại {resolved.location.name}
+                  {t("publicUi.allCityItJobs", { city: cityName })}
                 </Link>
               </div>
             </CardContent>
@@ -222,7 +231,7 @@ export default async function SkillCitySeoPage({
 
         {result.totalPages > 1 ? (
           <nav
-            aria-label="Phân trang"
+            aria-label={t("publicUi.paginationSimpleAria")}
             className="mt-8 flex items-center justify-between border-t border-[var(--border-default)] pt-5"
           >
             {result.page > 1 ? (
@@ -231,20 +240,20 @@ export default async function SkillCitySeoPage({
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Trang trước</span>
+                <span>{t("common.previousPage")}</span>
               </Link>
             ) : (
               <span />
             )}
             <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              Trang {result.page} / {result.totalPages}
+              {t("common.pageOf", { page: result.page, total: result.totalPages })}
             </span>
             {result.page < result.totalPages ? (
               <Link
                 href={`${basePath}?page=${result.page + 1}`}
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
-                <span>Trang sau</span>
+                <span>{t("common.nextPage")}</span>
                 <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             ) : (

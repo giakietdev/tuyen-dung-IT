@@ -15,6 +15,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,7 +34,7 @@ import {
 } from "@/features/reviews/actions";
 import { ReviewComposerDialog } from "@/features/reviews/components/review-composer-dialog";
 import type { MyUnburnedReviewItem } from "@/features/reviews/types";
-import { t } from "@/lib/i18n";
+import type { Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface MyReviewsManagerProps {
@@ -44,7 +45,10 @@ export interface MyReviewsManagerProps {
 
 type ConfirmActionKind = "withdraw" | "burn" | "retract";
 
-function resolveStatusBadge(review: MyUnburnedReviewItem): {
+function resolveStatusBadge(
+  review: MyUnburnedReviewItem,
+  t: Translator
+): {
   label: string;
   variant: "success" | "sky" | "warning" | "danger" | "secondary" | "outline";
 } {
@@ -69,11 +73,14 @@ function resolveStatusBadge(review: MyUnburnedReviewItem): {
   return { label: t("reviews.myReviews.statuses.retracted_by_author"), variant: "outline" };
 }
 
-function formatViDateTime(iso: string | null): string | null {
+function formatLocalizedDateTime(
+  iso: string | null,
+  intlLocale: "vi-VN" | "en-US"
+): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("vi-VN", {
+  return new Intl.DateTimeFormat(intlLocale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -89,6 +96,7 @@ export function MyReviewsManager({
   authorEmail,
 }: MyReviewsManagerProps) {
   const router = useRouter();
+  const { intlLocale, t } = useI18n();
   const [removedIds, setRemovedIds] = React.useState<ReadonlySet<string>>(() => new Set());
   const [retractedIds, setRetractedIds] = React.useState<ReadonlySet<string>>(() => new Set());
   const [editingReview, setEditingReview] = React.useState<MyUnburnedReviewItem | null>(null);
@@ -129,7 +137,7 @@ export function MyReviewsManager({
           return;
         }
         setRemovedIds((prev) => new Set(prev).add(review.id));
-        toast.success("Đã rút bài đánh giá trong cửa sổ 24 giờ.");
+        toast.success(t("publicUi.reviewWithdrawToast"));
         setConfirmTarget(null);
         router.refresh();
         return;
@@ -142,7 +150,7 @@ export function MyReviewsManager({
           return;
         }
         setRemovedIds((prev) => new Set(prev).add(review.id));
-        toast.success("Đã cắt liên kết Blind Vault vĩnh viễn khỏi tài khoản.");
+        toast.success(t("publicUi.reviewBurnToast"));
         setConfirmTarget(null);
         router.refresh();
         return;
@@ -154,7 +162,7 @@ export function MyReviewsManager({
         return;
       }
       setRetractedIds((prev) => new Set(prev).add(review.id));
-      toast.success("Đã gỡ bài đánh giá vĩnh viễn khỏi trang công ty.");
+      toast.success(t("publicUi.reviewRetractToast"));
       setConfirmTarget(null);
       router.refresh();
     });
@@ -185,7 +193,7 @@ export function MyReviewsManager({
   return (
     <div className="flex flex-col gap-4">
       {reviews.map((review) => {
-        const statusMeta = resolveStatusBadge(review);
+        const statusMeta = resolveStatusBadge(review, t);
         return (
           <article
             key={review.id}
@@ -231,7 +239,9 @@ export function MyReviewsManager({
                   {review.canEdit && review.editableUntil ? (
                     <span className="inline-flex items-center gap-1 text-[var(--accent-sky-text)]">
                       <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      Hạn sửa/rút: {formatViDateTime(review.editableUntil)}
+                      {t("publicUi.reviewEditDeadline", {
+                        time: formatLocalizedDateTime(review.editableUntil, intlLocale) ?? "",
+                      })}
                     </span>
                   ) : null}
                 </div>
@@ -262,7 +272,7 @@ export function MyReviewsManager({
               </div>
               {review.moderationNotePlain ? (
                 <p className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-                  Ghi chú kiểm duyệt: {review.moderationNotePlain}
+                  {t("publicUi.reviewModerationNote", { note: review.moderationNotePlain })}
                 </p>
               ) : null}
             </div>

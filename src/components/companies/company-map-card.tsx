@@ -27,9 +27,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/components/i18n/locale-provider";
 import { reportWrongCompanyLocationAction } from "@/features/companies/actions";
 import type { ResolvedMapLocation } from "@/lib/google-maps";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface CompanyMapCardProps {
@@ -51,6 +51,7 @@ export function CompanyMapCard({
   allowReport = true,
   className,
 }: CompanyMapCardProps) {
+  const t = useT();
   // Render iframe immediately on initial SSR/mount (with native loading="lazy"),
   // and debounce subsequent URL updates (e.g. live typing in Workspace Settings).
   const [activeEmbedUrl, setActiveEmbedUrl] = React.useState<string | null>(location.embedUrl);
@@ -98,11 +99,10 @@ export function CompanyMapCard({
         <CardContent className="pt-0">
           <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
             <p className="font-medium text-[var(--text-primary)]">
-              {location.displayAddress ?? "Làm việc từ xa (Remote)"}
+              {location.displayAddress ?? t("publicUi.remoteBadge")}
             </p>
             <p className="mt-1 text-[var(--text-muted)]">
-              Vị trí này hỗ trợ làm việc từ xa và không yêu cầu di chuyển tới văn phòng trụ sở của{" "}
-              {organizationName}.
+              {t("publicUi.mapRemoteDesc", { name: organizationName })}
             </p>
           </div>
         </CardContent>
@@ -121,10 +121,10 @@ export function CompanyMapCard({
     try {
       await navigator.clipboard.writeText(location.displayAddress);
       setCopied(true);
-      toast.success("Đã sao chép địa chỉ văn phòng.");
+      toast.success(t("publicUi.mapCopiedToast"));
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Trình duyệt không cho phép sao chép tự động.");
+      toast.error(t("publicUi.mapCopyErrorToast"));
     }
   };
 
@@ -148,7 +148,7 @@ export function CompanyMapCard({
     }
 
     if (description.trim().length < 10) {
-      setReportError("Vui lòng mô tả chi tiết vị trí sai (tối thiểu 10 ký tự).");
+      setReportError(t("publicUi.mapReportMinCharsError"));
       return;
     }
 
@@ -165,7 +165,7 @@ export function CompanyMapCard({
       }
 
       setReportSubmitted(true);
-      toast.success("Đã ghi nhận báo cáo vị trí sai. Cảm ơn bạn đã góp ý.");
+      toast.success(t("publicUi.mapReportSuccessToast"));
     });
   };
 
@@ -203,13 +203,13 @@ export function CompanyMapCard({
                 <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
                   <Map className="h-4 w-4" strokeWidth={1.75} />
                 </div>
-                <span>Đang tải bản đồ...</span>
+                <span>{t("publicUi.mapLoading")}</span>
               </div>
             ) : null}
             <iframe
               key={activeEmbedUrl}
               src={activeEmbedUrl}
-              title={`Bản đồ vị trí ${organizationName}`}
+              title={t("publicUi.mapIframeTitle", { name: organizationName })}
               width={600}
               height={224}
               loading="lazy"
@@ -269,9 +269,9 @@ export function CompanyMapCard({
 
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Báo vị trí bản đồ không chính xác</DialogTitle>
+                  <DialogTitle>{t("publicUi.mapReportTitle")}</DialogTitle>
                   <DialogDescription>
-                    Giúp VN.ITJobs cập nhật đúng địa chỉ văn phòng của{" "}
+                    {t("publicUi.mapReportDescPrefix")}{" "}
                     <span className="font-medium text-[var(--text-primary)]">
                       {organizationName}
                     </span>
@@ -287,12 +287,9 @@ export function CompanyMapCard({
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <span>Đã gửi báo cáo thành công</span>
+                      <span>{t("publicUi.reportSuccessTitle")}</span>
                     </div>
-                    <p>
-                      Quản trị viên sẽ kiểm tra và điều chỉnh lại thông tin địa chỉ của doanh nghiệp
-                      này.
-                    </p>
+                    <p>{t("publicUi.mapReportSuccessBody")}</p>
                     <DialogFooter className="mt-2">
                       <Button type="button" onClick={() => handleReportOpenChange(false)}>
                         {t("common.close")}
@@ -302,12 +299,14 @@ export function CompanyMapCard({
                 ) : (
                   <form onSubmit={handleReportSubmit} className="mt-4 flex flex-col gap-4" noValidate>
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="wrong-location-description">Mô tả vị trí đúng</Label>
+                      <Label htmlFor="wrong-location-description">
+                        {t("publicUi.mapReportLabel")}
+                      </Label>
                       <p
                         id="wrong-location-hint"
                         className="text-xs text-[var(--text-muted)]"
                       >
-                        Ghi rõ địa chỉ thực tế hoặc chi nhánh đúng (tối thiểu 10 ký tự).
+                        {t("publicUi.mapReportHint")}
                       </p>
                       <textarea
                         id="wrong-location-description"
@@ -323,21 +322,21 @@ export function CompanyMapCard({
                             ? "wrong-location-hint wrong-location-error"
                             : "wrong-location-hint"
                         }
-                        placeholder="Ví dụ: Văn phòng đã chuyển sang tòa nhà mới tại Quận 1, TP.HCM..."
+                        placeholder={t("publicUi.mapReportPlaceholder")}
                         className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20"
                       />
                     </div>
 
                     <div className="flex flex-col gap-1.5">
                       <Label htmlFor="wrong-location-email">
-                        Email liên hệ (bắt buộc nếu chưa đăng nhập)
+                        {t("publicUi.mapReportEmailLabel")}
                       </Label>
                       <Input
                         id="wrong-location-email"
                         type="email"
                         value={reporterEmail}
                         onChange={(event) => setReporterEmail(event.target.value)}
-                        placeholder="ban@example.com"
+                        placeholder={t("publicUi.emailPlaceholder")}
                       />
                     </div>
 
@@ -366,7 +365,7 @@ export function CompanyMapCard({
                         {t("common.cancel")}
                       </Button>
                       <Button type="submit" disabled={isPending}>
-                        {isPending ? t("common.loading") : "Gửi báo cáo"}
+                        {isPending ? t("common.loading") : t("publicUi.reportSubmitBtn")}
                       </Button>
                     </DialogFooter>
                   </form>

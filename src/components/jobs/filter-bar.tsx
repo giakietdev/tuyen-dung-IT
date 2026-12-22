@@ -13,9 +13,9 @@ import {
   type JobSearchFilters,
   type JobSearchSort,
 } from "@/features/jobs/schemas";
-import { VN_LOCATIONS, formatCityLabel } from "@/lib/locations";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { VN_LOCATIONS, formatCityLabel, getLocationDisplayName } from "@/lib/locations";
 import { getSkillCategoryTone } from "@/lib/brand-color";
-import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface FilterSkillOption {
@@ -31,21 +31,15 @@ export interface FilterBarProps {
   onFiltersChange?: (next: JobSearchFilters) => void;
 }
 
-const SALARY_MIN_PRESETS = [
-  { label: "Tất cả mức lương", value: "" },
-  { label: "Từ 15 triệu Gross", value: "15000000" },
-  { label: "Từ 25 triệu Gross", value: "25000000" },
-  { label: "Từ 40 triệu Gross", value: "40000000" },
-  { label: "Từ 60 triệu Gross", value: "60000000" },
-  { label: "Từ 80 triệu Gross", value: "80000000" },
-  { label: "Từ 100 triệu Gross", value: "100000000" },
+const SALARY_MIN_PRESET_VALUES = [
+  { millions: null, value: "" },
+  { millions: 15, value: "15000000" },
+  { millions: 25, value: "25000000" },
+  { millions: 40, value: "40000000" },
+  { millions: 60, value: "60000000" },
+  { millions: 80, value: "80000000" },
+  { millions: 100, value: "100000000" },
 ] as const;
-
-const SORT_LABELS: Record<JobSearchSort, string> = {
-  relevance: t("jobs.sortRelevance"),
-  newest: t("jobs.sortNewest"),
-  salary_desc: t("jobs.sortSalaryDesc"),
-};
 
 interface ActiveToken {
   key: string;
@@ -65,6 +59,13 @@ export function FilterBar({
   onFiltersChange,
 }: FilterBarProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
+
+  const sortLabels: Record<JobSearchSort, string> = {
+    relevance: t("jobs.sortRelevance"),
+    newest: t("jobs.sortNewest"),
+    salary_desc: t("jobs.sortSalaryDesc"),
+  };
 
   const skillNameBySlug = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -117,7 +118,7 @@ export function FilterBar({
   if (filters.q) {
     activeTokens.push({
       key: "q",
-      label: `Từ khóa: ${filters.q}`,
+      label: t("publicUi.filterTokenQuery", { value: filters.q }),
       onRemove: () => {
         applyFilters({ q: "" });
       },
@@ -128,7 +129,7 @@ export function FilterBar({
     const displayName = skillNameBySlug.get(skillSlug) ?? skillSlug;
     activeTokens.push({
       key: `skill:${skillSlug}`,
-      label: `Kỹ năng: ${displayName}`,
+      label: t("publicUi.filterTokenSkill", { value: displayName }),
       dotClass: getSkillCategoryTone(displayName).dotLight,
       onRemove: () =>
         applyFilters({
@@ -140,7 +141,7 @@ export function FilterBar({
   for (const level of filters.level) {
     activeTokens.push({
       key: `level:${level}`,
-      label: `Cấp bậc: ${t(`jobs.levels.${level}`)}`,
+      label: t("publicUi.filterTokenLevel", { value: t(`jobs.levels.${level}`) }),
       onRemove: () =>
         applyFilters({
           level: filters.level.filter((l) => l !== level),
@@ -151,7 +152,7 @@ export function FilterBar({
   for (const form of filters.workingForm) {
     activeTokens.push({
       key: `workingForm:${form}`,
-      label: `Hình thức: ${t(`jobs.workingForms.${form}`)}`,
+      label: t("publicUi.filterTokenWorkingForm", { value: t(`jobs.workingForms.${form}`) }),
       tone: form === "remote" ? "sky" : "default",
       onRemove: () =>
         applyFilters({
@@ -163,7 +164,7 @@ export function FilterBar({
   if (filters.city) {
     activeTokens.push({
       key: "city",
-      label: `Thành phố: ${formatCityLabel(filters.city)}`,
+      label: t("publicUi.filterTokenCity", { value: formatCityLabel(filters.city, locale) }),
       tone: "coral",
       onRemove: () => applyFilters({ city: null }),
     });
@@ -173,7 +174,7 @@ export function FilterBar({
     const millions = Math.round(filters.salaryMinVnd / 1_000_000);
     activeTokens.push({
       key: "salaryMinVnd",
-      label: `Lương tối thiểu: ${millions} triệu Gross`,
+      label: t("publicUi.filterTokenSalaryMin", { millions }),
       tone: "emerald",
       onRemove: () => applyFilters({ salaryMinVnd: null }),
     });
@@ -191,7 +192,7 @@ export function FilterBar({
   if (filters.companySlug) {
     activeTokens.push({
       key: "companySlug",
-      label: `Công ty: ${filters.companySlug}`,
+      label: t("publicUi.filterTokenCompany", { value: filters.companySlug }),
       onRemove: () => applyFilters({ companySlug: null }),
     });
   }
@@ -229,12 +230,12 @@ export function FilterBar({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="hidden items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] lg:inline-flex">
           <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          <span>Lọc:</span>
+          <span>{t("publicUi.filterPrefix")}</span>
         </span>
 
         {/* Skill picker */}
         <select
-          aria-label="Chọn kỹ năng"
+          aria-label={t("publicUi.filterSelectSkillAria")}
           value=""
           onChange={(event) => {
             const slug = event.target.value;
@@ -244,7 +245,7 @@ export function FilterBar({
           }}
           className={SELECT_CLASS}
         >
-          <option value="">+ Kỹ năng</option>
+          <option value="">{t("publicUi.filterAddSkill")}</option>
           {skillsOptions.map((skill) => (
             <option
               key={skill.canonicalSlug}
@@ -267,7 +268,7 @@ export function FilterBar({
           }}
           className={SELECT_CLASS}
         >
-          <option value="">Tất cả cấp bậc</option>
+          <option value="">{t("publicUi.filterAllLevels")}</option>
           {JOB_LEVELS.map((lvl) => (
             <option key={lvl} value={lvl}>
               {t(`jobs.levels.${lvl}`)}
@@ -285,7 +286,7 @@ export function FilterBar({
           }}
           className={SELECT_CLASS}
         >
-          <option value="">Mọi hình thức</option>
+          <option value="">{t("publicUi.filterAllWorkingForms")}</option>
           {WORKING_FORMS.map((wf) => (
             <option key={wf} value={wf}>
               {t(`jobs.workingForms.${wf}`)}
@@ -305,7 +306,7 @@ export function FilterBar({
           <option value="">{t("jobs.allCities")}</option>
           {VN_LOCATIONS.map((loc) => (
             <option key={loc.slug} value={loc.slug}>
-              {loc.name}
+              {getLocationDisplayName(loc, locale)}
             </option>
           ))}
         </select>
@@ -320,9 +321,11 @@ export function FilterBar({
           }}
           className={SELECT_CLASS}
         >
-          {SALARY_MIN_PRESETS.map((preset) => (
+          {SALARY_MIN_PRESET_VALUES.map((preset) => (
             <option key={preset.value || "all"} value={preset.value}>
-              {preset.label}
+              {preset.millions === null
+                ? t("publicUi.filterAllSalaries")
+                : t("publicUi.filterFromMillionsGross", { millions: preset.millions })}
             </option>
           ))}
         </select>
@@ -361,7 +364,7 @@ export function FilterBar({
         >
           {JOB_SEARCH_SORTS.map((sortKey) => (
             <option key={sortKey} value={sortKey}>
-              {SORT_LABELS[sortKey]}
+              {sortLabels[sortKey]}
             </option>
           ))}
         </select>
@@ -390,7 +393,7 @@ export function FilterBar({
               <span>{token.label}</span>
               <button
                 type="button"
-                aria-label={`Xóa bộ lọc ${token.label}`}
+                aria-label={t("publicUi.filterRemoveAria", { label: token.label })}
                 onClick={token.onRemove}
                 className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-current opacity-70 transition-[opacity,background-color] duration-150 hover:bg-black/5 hover:opacity-100"
               >
@@ -407,7 +410,7 @@ export function FilterBar({
             className="min-h-[40px] text-xs font-medium text-[var(--text-secondary)]"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>Đặt lại</span>
+            <span>{t("publicUi.filterResetShort")}</span>
           </Button>
         </div>
       ) : null}
