@@ -137,7 +137,7 @@ export default async function OrgWorkspaceLayout({ children, params }: OrgWorksp
           </div>
           <Link href="/workspace" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Quay lại danh sách Workspace</span>
+            <span>{t("workspaceUi.backToWorkspaceList")}</span>
           </Link>
         </main>
       );
