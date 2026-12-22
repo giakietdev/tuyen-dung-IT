@@ -4,7 +4,8 @@ import { ArrowRight, Scale } from "lucide-react";
 import { DuotoneSalaryMark, VerifiedSealIcon } from "@/components/icons/craft-icons";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { buttonVariants } from "@/components/ui/button";
-import { SalaryCalculatorClient } from "@/features/salary/components/salary-calculator-client";
+import { getSalaryBenchmark } from "@/features/salary/benchmark";
+import { SalaryBenchmarkSection } from "@/features/salary/components/salary-benchmark-section";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 
@@ -26,7 +27,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function SalaryCalculatorPage() {
+export default async function SalaryCalculatorPage() {
+  const initialBenchmark = await getSalaryBenchmark();
+
   return (
     <PublicShellServer heroTone="light" fullBleed>
       {/* Compact Bright Kinetic Daylight Hero Header */}
@@ -56,7 +59,7 @@ export default function SalaryCalculatorPage() {
 
       <div className="bg-[var(--bg-canvas)] py-8 sm:py-10">
         <div className="mx-auto max-w-[1120px] space-y-8 px-4 sm:px-6 lg:px-8">
-          <SalaryCalculatorClient />
+          <SalaryBenchmarkSection initialBenchmark={initialBenchmark} withCalculator />
 
           <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-crisp)]">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

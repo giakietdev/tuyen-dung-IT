@@ -63,6 +63,7 @@ import {
   type AiJdApplyPayload,
   type AppendScreeningQuestionsResult,
 } from "@/features/workspace/jobs/components/ai-jd-assistant-panel";
+import { SalaryBenchmarkHint } from "@/features/workspace/jobs/components/salary-benchmark-hint";
 import type { ScreeningQuestionInput } from "@/features/workspace/jobs/schemas";
 import type { WorkspaceJobDetail } from "@/features/workspace/jobs/service";
 import { formatSalaryInput, parseSalaryInput } from "@/features/workspace/salary-input";
@@ -349,6 +350,22 @@ export function JobForm({
     () => new Map(skillsCatalog.map((skill) => [skill.id, skill])),
     [skillsCatalog]
   );
+
+  const primaryMustHaveSkillSlug = React.useMemo(() => {
+    const firstId = mustHaveSkillIds[0];
+    return firstId ? (skillById.get(firstId)?.canonicalSlug ?? null) : null;
+  }, [mustHaveSkillIds, skillById]);
+
+  const currentSalaryVndGrossMidpoint = React.useMemo(() => {
+    if (isNegotiable || !salaryPreview) {
+      return null;
+    }
+    const { minVndGrossEquiv, maxVndGrossEquiv } = salaryPreview.normalizedGross;
+    if (minVndGrossEquiv !== null && maxVndGrossEquiv !== null) {
+      return Math.round((minVndGrossEquiv + maxVndGrossEquiv) / 2);
+    }
+    return minVndGrossEquiv ?? maxVndGrossEquiv;
+  }, [isNegotiable, salaryPreview]);
 
   const sortedSkillsCatalog = React.useMemo(
     () =>
@@ -1001,6 +1018,14 @@ export function JobForm({
               </p>
             </div>
           ) : null}
+
+          <SalaryBenchmarkHint
+            level={level}
+            citySlug={citySlug}
+            primarySkillSlug={primaryMustHaveSkillSlug}
+            currentSalaryVndGrossMidpoint={currentSalaryVndGrossMidpoint}
+            isNegotiable={isNegotiable}
+          />
         </CardContent>
       </Card>
 

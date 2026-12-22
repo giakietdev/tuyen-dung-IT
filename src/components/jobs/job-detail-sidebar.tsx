@@ -24,6 +24,7 @@ import { ApplyJobDrawer } from "@/features/applications/components/apply-job-dra
 import { JdCvFitPanel } from "@/features/applications/components/jd-cv-fit-panel";
 import type { JobApplyContext } from "@/features/applications/queries";
 import { SaveJobButton } from "@/features/candidate/engagement/components/save-job-button";
+import { CompareJobButton } from "@/features/jobs/components/compare-job-button";
 import {
   formatSalaryDisplay,
   grossToNet2026,
@@ -297,6 +298,16 @@ export function JobDetailSidebar({
             isSignedIn={isSignedIn}
             returnPath={jobPath}
             className="w-full"
+          />
+
+          <CompareJobButton
+            job={{
+              id: job.id,
+              slug: job.slug,
+              title: job.title,
+              companyName: job.organization.name,
+            }}
+            variant="full"
           />
 
           <ReportJobDialog jobId={job.id} jobTitle={job.title} defaultEmail={userEmail} />
