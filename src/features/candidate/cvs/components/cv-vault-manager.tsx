@@ -557,12 +557,20 @@ export function CvVaultManager({ initialCvs }: CvVaultManagerProps) {
                 {t("cvVault.emptyDescription")}
               </p>
             </div>
-            <Link
-              href="/candidate/profile"
-              className={buttonVariants({ variant: "outline", size: "default" })}
-            >
-              <span>Tạo CV PDF từ Hồ sơ IT</span>
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href="/candidate/cvs/builder"
+                className={buttonVariants({ variant: "default", size: "default" })}
+              >
+                <span>{t("cvBuilder.createAtsCvAction")}</span>
+              </Link>
+              <Link
+                href="/candidate/profile"
+                className={buttonVariants({ variant: "outline", size: "default" })}
+              >
+                <span>Tạo CV PDF từ Hồ sơ IT</span>
+              </Link>
+            </div>
           </CardContent>
         </Card>
       ) : (

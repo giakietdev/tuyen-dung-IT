@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 
 export interface ApplyJobDrawerProps {
   jobId: string;
+  jobSlug?: string;
   jobTitle: string;
   organizationName: string;
   screeningQuestions: PublicJobScreeningQuestion[];
@@ -57,6 +58,7 @@ function formatFileSizeKb(bytes: number): string {
 
 export function ApplyJobDrawer({
   jobId,
+  jobSlug,
   jobTitle,
   organizationName,
   screeningQuestions,
@@ -338,13 +340,25 @@ export function ApplyJobDrawer({
                       <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
                       <span>{t("apply.noCvNotice")}</span>
                     </div>
-                    <Link
-                      href="/candidate/cvs"
-                      className={cn(buttonVariants({ variant: "default", size: "sm" }), "min-h-[40px] w-fit")}
-                    >
-                      <span>{t("apply.goToCvVault")}</span>
-                      <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href="/candidate/cvs"
+                        className={cn(buttonVariants({ variant: "default", size: "sm" }), "min-h-[40px] w-fit")}
+                      >
+                        <span>{t("apply.goToCvVault")}</span>
+                        <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                      {jobSlug ? (
+                        <Link
+                          href={`/candidate/cvs/builder?jobSlug=${encodeURIComponent(jobSlug)}`}
+                          data-testid="apply-drawer-tailor-cv-link"
+                          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-[40px] w-fit")}
+                        >
+                          <span>{t("cvBuilder.tailorInApplyAction")}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        </Link>
+                      ) : null}
+                    </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -387,6 +401,16 @@ export function ApplyJobDrawer({
                         </label>
                       );
                     })}
+                    {jobSlug ? (
+                      <Link
+                        href={`/candidate/cvs/builder?jobSlug=${encodeURIComponent(jobSlug)}`}
+                        data-testid="apply-drawer-tailor-cv-link"
+                        className="inline-flex w-fit items-center gap-1 pt-0.5 text-xs font-medium text-[var(--accent-primary)] hover:underline"
+                      >
+                        <span>{t("cvBuilder.tailorInApplyAction")}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                    ) : null}
                   </div>
                 )}
               </fieldset>
