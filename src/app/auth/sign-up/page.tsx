@@ -6,6 +6,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { SignUpForm } from "@/features/auth/components/sign-up-form";
+import { translateAuthError } from "@/features/auth/error-messages";
 import { getServerEnv } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
@@ -15,15 +16,20 @@ export const metadata: Metadata = {
 };
 
 interface SignUpPageProps {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }
 
 export default async function SignUpPage({ searchParams }: SignUpPageProps) {
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
+  const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
   const nextPath = sanitizeNextPath(rawNext, "/candidate");
+  const initialError = rawError
+    ? translateAuthError({ code: rawError, message: rawError })
+    : undefined;
   const env = getServerEnv();
   const googleAuthEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  const githubAuthEnabled = Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
 
   return (
     <Card>
@@ -36,7 +42,12 @@ export default async function SignUpPage({ searchParams }: SignUpPageProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <SignUpForm nextPath={nextPath} googleAuthEnabled={googleAuthEnabled} />
+        <SignUpForm
+          nextPath={nextPath}
+          googleAuthEnabled={googleAuthEnabled}
+          githubAuthEnabled={githubAuthEnabled}
+          initialError={initialError}
+        />
       </CardContent>
     </Card>
   );

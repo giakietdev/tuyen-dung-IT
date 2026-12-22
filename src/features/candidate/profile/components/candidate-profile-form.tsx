@@ -20,7 +20,11 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { CopilotCompassMark, FitGaugeDialIcon } from "@/components/icons/craft-icons";
+import {
+  CopilotCompassMark,
+  FitGaugeDialIcon,
+  GitHubLogoIcon,
+} from "@/components/icons/craft-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +37,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { JOB_LEVELS, WORKING_FORMS, type JobLevel, type WorkingForm } from "@/db/schema/jobs";
 import type { CvProfileDraft } from "@/features/ai/cv-profile-autofill-types";
+import { translateAuthError } from "@/features/auth/error-messages";
 import type { CandidateCvItem } from "@/features/candidate/cvs/service";
 import {
   generateProfileCvAction,
@@ -45,6 +50,11 @@ import {
   type SelectedAutofillSections,
 } from "@/features/candidate/profile/components/cv-autofill-dialog";
 import {
+  GithubSyncDialog,
+  mergeGithubSelectionIntoProfileState,
+  type GithubSyncSelectionPayload,
+} from "@/features/candidate/profile/components/github-sync-dialog";
+import {
   computeProfileCompleteness,
   type CandidateCertificateItem,
   type CandidateEducationItem,
@@ -54,6 +64,7 @@ import {
   type CandidateWorkExperienceItem,
 } from "@/features/candidate/profile/schemas";
 import type { CandidateProfileView } from "@/features/candidate/profile/service";
+import { authClient } from "@/lib/auth-client";
 import {
   APPLY_LIMIT_HIGH_24H,
   APPLY_LIMIT_LOW_24H,
@@ -75,6 +86,8 @@ export interface CandidateProfileFormProps {
   availableSkills: SkillOption[];
   availableCvs?: CandidateCvItem[];
   initialHasAiConsent?: boolean;
+  githubAuthEnabled?: boolean;
+  githubConnected?: boolean;
 }
 
 type FeedbackState =
@@ -174,6 +187,8 @@ export function CandidateProfileForm({
   availableSkills,
   availableCvs = [],
   initialHasAiConsent = false,
+  githubAuthEnabled = false,
+  githubConnected = false,
 }: CandidateProfileFormProps) {
   const skillNameBySlug = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -246,6 +261,9 @@ export function CandidateProfileForm({
   const [autofillOpen, setAutofillOpen] = React.useState(false);
   const [hasAiConsent, setHasAiConsent] = React.useState(initialHasAiConsent);
   const [autofillAppliedNotice, setAutofillAppliedNotice] = React.useState(false);
+  const [githubSyncOpen, setGithubSyncOpen] = React.useState(false);
+  const [githubAppliedNotice, setGithubAppliedNotice] = React.useState(false);
+  const [isLinkingGithub, setIsLinkingGithub] = React.useState(false);
 
   const formSnapshot = React.useMemo(
     () =>
@@ -428,6 +446,7 @@ export function CandidateProfileForm({
     setSavedOpenToWork(openToWork);
     setSavedSnapshot(formSnapshot);
     setAutofillAppliedNotice(false);
+    setGithubAppliedNotice(false);
     return { ok: true, consentLogged: res.data.consentLogged };
   }
 
@@ -470,6 +489,49 @@ export function CandidateProfileForm({
     setLanguages(merged.languages);
     setAutofillAppliedNotice(true);
     setFeedback(null);
+  }
+
+  function handleApplyGithubSelection(selection: GithubSyncSelectionPayload) {
+    const merged = mergeGithubSelectionIntoProfileState(
+      { bio, githubUrl, skills, projects },
+      selection
+    );
+    setBio(merged.bio);
+    setGithubUrl(merged.githubUrl);
+    setSkills(merged.skills);
+    setProjects(merged.projects);
+    setGithubAppliedNotice(true);
+    setFeedback(null);
+  }
+
+  async function handleLinkGithubAccount() {
+    if (!githubAuthEnabled || githubConnected || isLinkingGithub) {
+      return;
+    }
+    setIsLinkingGithub(true);
+    setFeedback(null);
+    try {
+      const result = await authClient.linkSocial({
+        provider: "github",
+        callbackURL: "/candidate/profile",
+      });
+      if (result.error) {
+        setFeedback({
+          type: "error",
+          message: translateAuthError(
+            result.error,
+            "Không thể liên kết tài khoản GitHub lúc này. Vui lòng thử lại."
+          ),
+        });
+      }
+    } catch {
+      setFeedback({
+        type: "error",
+        message: "Không thể kết nối máy chủ để liên kết GitHub. Vui lòng thử lại.",
+      });
+    } finally {
+      setIsLinkingGithub(false);
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -548,32 +610,69 @@ export function CandidateProfileForm({
   return (
     <>
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-      {/* AI CV Auto-Fill Entry Bar */}
+      {/* AI CV Auto-Fill & GitHub Sync Entry Bar */}
       <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-info-soft)] text-[var(--accent-info)]">
             <CopilotCompassMark className="h-4 w-4" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-[var(--text-primary)]">
-              {t("cvAutofill.dialogTitle")}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                {t("cvAutofill.dialogTitle")}
+              </p>
+              {githubConnected ? (
+                <Badge variant="success" data-testid="github-linked-badge">
+                  <GitHubLogoIcon className="h-3.5 w-3.5" />
+                  <span>{t("githubSync.linkedBadge")}</span>
+                </Badge>
+              ) : null}
+            </div>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Trích xuất kỹ năng, kinh nghiệm và học vấn từ CV PDF trong Kho CV vào biểu mẫu để bạn
-              rà soát trước khi lưu.
+              Trích xuất kỹ năng, kinh nghiệm từ CV PDF hoặc quét kho mã nguồn công khai trên
+              GitHub vào biểu mẫu để bạn rà soát trước khi lưu.
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setAutofillOpen(true)}
-          data-testid="open-cv-autofill-btn"
-          className="shrink-0"
-        >
-          <FileUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>{t("cvAutofill.button")}</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setAutofillOpen(true)}
+            data-testid="open-cv-autofill-btn"
+            className="shrink-0"
+          >
+            <FileUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("cvAutofill.button")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setGithubSyncOpen(true)}
+            data-testid="open-github-sync-btn"
+            className="shrink-0"
+          >
+            <GitHubLogoIcon className="h-4 w-4" />
+            <span>{t("githubSync.triggerButton")}</span>
+          </Button>
+          {githubAuthEnabled && !githubConnected ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => void handleLinkGithubAccount()}
+              disabled={isLinkingGithub}
+              data-testid="link-github-account-btn"
+              className="shrink-0"
+            >
+              {isLinkingGithub ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <GitHubLogoIcon className="h-4 w-4" />
+              )}
+              <span>{t("githubSync.linkAccountButton")}</span>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {/* Applied Draft Banner (Never auto-saves to DB) */}
@@ -589,6 +688,21 @@ export function CandidateProfileForm({
             aria-hidden="true"
           />
           <span>{t("cvAutofill.appliedBanner")}</span>
+        </div>
+      ) : null}
+
+      {githubAppliedNotice ? (
+        <div
+          role="status"
+          data-testid="github-sync-applied-banner"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] px-4 py-3 text-sm text-[var(--status-success-text)]"
+        >
+          <CheckCircle2
+            className="mt-0.5 h-4 w-4 shrink-0"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span>{t("githubSync.appliedBanner")}</span>
         </div>
       ) : null}
 
@@ -1618,6 +1732,14 @@ export function CandidateProfileForm({
       hasAiConsent={hasAiConsent}
       onConsentGranted={() => setHasAiConsent(true)}
       onApplyDraft={handleApplyAutofillDraft}
+    />
+
+    <GithubSyncDialog
+      open={githubSyncOpen}
+      onOpenChange={setGithubSyncOpen}
+      initialGithubUrl={githubUrl}
+      currentBio={bio}
+      onApplySelection={handleApplyGithubSelection}
     />
     </>
   );

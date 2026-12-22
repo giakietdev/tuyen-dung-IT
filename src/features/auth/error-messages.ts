@@ -24,9 +24,21 @@ const CODE_TO_VI: Readonly<Record<string, string>> = {
   PASSWORD_TOO_SHORT: "Mật khẩu quá ngắn (tối thiểu 8 ký tự).",
   PASSWORD_TOO_LONG: "Mật khẩu vượt quá độ dài cho phép (tối đa 128 ký tự).",
   PROVIDER_NOT_FOUND:
-    "Đăng nhập bằng Google hiện chưa được kích hoạt trên hệ thống.",
+    "Phương thức đăng nhập mạng xã hội này hiện chưa được kích hoạt trên hệ thống.",
   CREDENTIAL_ACCOUNT_NOT_FOUND:
-    "Tài khoản này chưa thiết lập mật khẩu. Vui lòng đăng nhập bằng Google hoặc đặt lại mật khẩu.",
+    "Tài khoản này chưa thiết lập mật khẩu. Vui lòng đăng nhập bằng Google/GitHub hoặc đặt lại mật khẩu.",
+  ACCOUNT_NOT_LINKED:
+    "Email này đã tồn tại trên VN.ITJobs nhưng chưa được liên kết với phương thức đăng nhập này. Vui lòng đăng nhập bằng email/mật khẩu và xác thực email trước khi liên kết.",
+  "EMAIL_DOESN'T_MATCH":
+    "Email trên tài khoản mạng xã hội không khớp với email tài khoản VN.ITJobs hiện tại. Vui lòng dùng tài khoản có cùng địa chỉ email.",
+  EMAIL_DOESN_T_MATCH:
+    "Email trên tài khoản mạng xã hội không khớp với email tài khoản VN.ITJobs hiện tại. Vui lòng dùng tài khoản có cùng địa chỉ email.",
+  EMAIL_DOES_NOT_MATCH:
+    "Email trên tài khoản mạng xã hội không khớp với email tài khoản VN.ITJobs hiện tại. Vui lòng dùng tài khoản có cùng địa chỉ email.",
+  OAUTH_EMAIL_NOT_VERIFIED:
+    "Email trên tài khoản mạng xã hội chưa được xác thực. Vui lòng xác thực email trên Google hoặc GitHub rồi thử lại.",
+  EMAIL_NOT_FOUND:
+    "Không thể lấy địa chỉ email từ tài khoản mạng xã hội. Vui lòng cấp quyền đọc email và thử lại.",
   INVALID_ORIGIN:
     "Phiên truy cập không khớp tên miền hợp lệ. Vui lòng tải lại trang hoặc truy cập đúng địa chỉ ứng dụng.",
   CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
@@ -79,8 +91,20 @@ const MESSAGE_PATTERNS: readonly (readonly [RegExp, string])[] = [
     "Yêu cầu bị từ chối bởi chính sách bảo mật. Vui lòng tải lại trang và thử lại.",
   ],
   [
+    /account[_ ]not[_ ]linked/i,
+    "Email này đã tồn tại trên VN.ITJobs nhưng chưa được liên kết với phương thức đăng nhập này. Vui lòng đăng nhập bằng email/mật khẩu và xác thực email trước khi liên kết.",
+  ],
+  [
+    /email[_ ](?:doesn'?t|does[_ ]not)[_ ]match/i,
+    "Email trên tài khoản mạng xã hội không khớp với email tài khoản VN.ITJobs hiện tại. Vui lòng dùng tài khoản có cùng địa chỉ email.",
+  ],
+  [
+    /oauth[_ ]email[_ ]not[_ ]verified/i,
+    "Email trên tài khoản mạng xã hội chưa được xác thực. Vui lòng xác thực email trên Google hoặc GitHub rồi thử lại.",
+  ],
+  [
     /provider not found|social.*not.*configured/i,
-    "Đăng nhập bằng Google hiện chưa được kích hoạt trên hệ thống.",
+    "Phương thức đăng nhập mạng xã hội này hiện chưa được kích hoạt trên hệ thống.",
   ],
   [
     /account.*suspended|account.*banned/i,

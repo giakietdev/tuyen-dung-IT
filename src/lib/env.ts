@@ -74,6 +74,8 @@ const serverEnvSchema = z.object({
   BETTER_AUTH_URL: withDefault("http://localhost:3000", z.url()),
   GOOGLE_CLIENT_ID: emptyToUndefined(z.string().min(1)),
   GOOGLE_CLIENT_SECRET: emptyToUndefined(z.string().min(1)),
+  GITHUB_CLIENT_ID: emptyToUndefined(z.string().min(1)),
+  GITHUB_CLIENT_SECRET: emptyToUndefined(z.string().min(1)),
   UPSTASH_REDIS_REST_URL: emptyToUndefined(z.url()),
   UPSTASH_REDIS_REST_TOKEN: emptyToUndefined(z.string().min(1)),
   RESEND_API_KEY: emptyToUndefined(z.string().min(1)),
