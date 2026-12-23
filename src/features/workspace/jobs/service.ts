@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   applications,
@@ -10,12 +10,14 @@ import {
   jobScreeningQuestions,
   jobSkills,
   organizations,
+  skills,
   type JobLevel,
   type JobSkillRequirementType,
   type JobStatus,
   type SalaryCurrency,
   type SalaryType,
   type ScreeningAnswerType,
+  type SkillCategory,
   type WorkingForm,
 } from "@/db/schema";
 import {
@@ -24,6 +26,11 @@ import {
   type ScamEvaluationResult,
 } from "@/features/ai/scam-moderation";
 import type { OrgAccessContext } from "@/features/auth/guards";
+import {
+  notifyApplicantsOfMaterialJobEdit,
+  notifyCompanyFollowersOfNewJob,
+  type MaterialJobEditField,
+} from "@/features/notifications/job-events";
 import { normalizeJobSalaryToVndGrossEquiv } from "@/features/salary/calculator-2026";
 import {
   createWorkspaceJobSchema,
@@ -33,12 +40,15 @@ import {
   type ParsedScreeningQuestionInput,
   type UpdateWorkspaceJobInput,
 } from "@/features/workspace/jobs/schemas";
-import { JOB_ROLE_EDIT_LOCK_HOURS } from "@/lib/constants";
+import { JOB_ROLE_EDIT_LOCK_HOURS, MAX_PAUSE_DEADLINE_EXTENSION_DAYS } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
 import { getLocationBySlug } from "@/lib/locations";
+import { logger } from "@/lib/logger";
 import { sanitizeRichHtml, slugifyVietnamese, stripHtmlToPlainText } from "@/lib/sanitize-html";
 
-const MONTHLY_QUOTA_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTHLY_QUOTA_WINDOW_MS = 30 * DAY_MS;
+const MAX_PAUSE_EXTENSION_MS = MAX_PAUSE_DEADLINE_EXTENSION_DAYS * DAY_MS;
 const ROLE_EDIT_LOCK_MS = JOB_ROLE_EDIT_LOCK_HOURS * 60 * 60 * 1000;
 
 export const JOB_WRITE_ROLES = ["owner", "company_admin", "recruiter"] as const;
@@ -150,6 +160,35 @@ export interface JobStatusTransitionResult {
   jobId: string;
   status: JobStatus;
   pausedByEmployer: boolean;
+  deadlineAt?: Date | null;
+  deadlineExtendedDays?: number;
+}
+
+export interface DuplicateActiveJobSummary {
+  id: string;
+  title: string;
+  slug: string;
+  status: "published" | "pending_moderation";
+  citySlug: string;
+  createdAt: Date;
+}
+
+export interface WorkspaceJobPreviewSkill {
+  id: string;
+  name: string;
+  category: SkillCategory;
+}
+
+export interface WorkspaceJobPreviewData {
+  job: WorkspaceJobDetail;
+  organization: {
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    hasVerifiedDomain: boolean;
+  };
+  mustHaveSkills: WorkspaceJobPreviewSkill[];
+  niceToHaveSkills: WorkspaceJobPreviewSkill[];
 }
 
 export interface JobServiceExecutionOptions {
@@ -267,6 +306,198 @@ function getPgErrorCode(error: unknown): string | undefined {
 
 function resolveRegionForCity(citySlug: string) {
   return getLocationBySlug(citySlug)?.region ?? 1;
+}
+
+/**
+ * Normalizes a Vietnamese job title for diacritic-insensitive, case-insensitive,
+ * whitespace-collapsed duplicate detection.
+ */
+export function normalizeJobTitleForDuplicateCheck(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function areScreeningQuestionsEqual(
+  existingRows: ReadonlyArray<{
+    questionText: string;
+    answerType: ScreeningAnswerType;
+    optionsJson: string[] | null;
+    isRequired: boolean;
+    isKnockout: boolean;
+    knockoutExpectedAnswer: string | null;
+  }>,
+  incomingQuestions: readonly ParsedScreeningQuestionInput[]
+): boolean {
+  if (existingRows.length !== incomingQuestions.length) {
+    return false;
+  }
+
+  for (let i = 0; i < existingRows.length; i += 1) {
+    const existing = existingRows[i]!;
+    const incoming = incomingQuestions[i]!;
+
+    if (existing.questionText.trim() !== incoming.questionText.trim()) {
+      return false;
+    }
+    if (existing.answerType !== incoming.answerType) {
+      return false;
+    }
+    if (existing.isRequired !== incoming.isRequired) {
+      return false;
+    }
+    if (existing.isKnockout !== incoming.isKnockout) {
+      return false;
+    }
+
+    const existingExpected = existing.isKnockout
+      ? (existing.knockoutExpectedAnswer?.trim() || null)
+      : null;
+    const incomingExpected = incoming.isKnockout
+      ? (incoming.knockoutExpectedAnswer?.trim() || null)
+      : null;
+    if (existingExpected !== incomingExpected) {
+      return false;
+    }
+
+    if (existing.answerType === "single_choice") {
+      const existingOpts = (existing.optionsJson ?? []).map((opt) => opt.trim());
+      const incomingOpts = (incoming.options ?? []).map((opt) => opt.trim());
+      if (existingOpts.length !== incomingOpts.length) {
+        return false;
+      }
+      for (let j = 0; j < existingOpts.length; j += 1) {
+        if (existingOpts[j] !== incomingOpts[j]) {
+          return false;
+        }
+      }
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Finds active jobs (`published` or `pending_moderation`, non-deleted, non-expired, unfilled)
+ * in the same organization with the same normalized Vietnamese title and `citySlug`.
+ */
+export async function findDuplicateActiveJobs(
+  orgId: string,
+  params: {
+    title: string;
+    citySlug: string;
+    excludeJobId?: string | null;
+    now?: Date;
+  }
+): Promise<DuplicateActiveJobSummary[]> {
+  const normalizedTarget = normalizeJobTitleForDuplicateCheck(params.title);
+  if (!normalizedTarget) {
+    return [];
+  }
+
+  const now = params.now ?? new Date();
+  const conditions = [
+    eq(jobs.organizationId, orgId),
+    inArray(jobs.status, ["published", "pending_moderation"]),
+    isNull(jobs.deletedAt),
+    lt(jobs.hiredCount, jobs.headcount),
+    or(isNull(jobs.deadlineAt), gt(jobs.deadlineAt, now)),
+    eq(jobs.citySlug, params.citySlug),
+  ];
+
+  if (params.excludeJobId) {
+    conditions.push(ne(jobs.id, params.excludeJobId));
+  }
+
+  const candidates = await db
+    .select({
+      id: jobs.id,
+      title: jobs.title,
+      slug: jobs.slug,
+      status: jobs.status,
+      citySlug: jobs.citySlug,
+      createdAt: jobs.createdAt,
+    })
+    .from(jobs)
+    .where(and(...conditions))
+    .orderBy(desc(jobs.createdAt));
+
+  return candidates
+    .filter((row) => normalizeJobTitleForDuplicateCheck(row.title) === normalizedTarget)
+    .map((row) => ({
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      status: row.status as "published" | "pending_moderation",
+      citySlug: row.citySlug,
+      createdAt: row.createdAt,
+    }));
+}
+
+/**
+ * Loads full candidate-perspective preview payload for a workspace job (draft or active).
+ */
+export async function getWorkspaceJobPreview(
+  ctx: OrgAccessContext,
+  jobId: string,
+  now: Date = new Date()
+): Promise<WorkspaceJobPreviewData> {
+  const detail = await getWorkspaceJobDetail(ctx, jobId, now);
+  if (!detail) {
+    throw new WorkspaceJobServiceError(
+      "Không tìm thấy tin tuyển dụng trong workspace này.",
+      404,
+      "JOB_NOT_FOUND"
+    );
+  }
+
+  const [org] = await db
+    .select({
+      name: organizations.name,
+      slug: organizations.slug,
+      logoUrl: organizations.logoUrl,
+      verifiedEmailDomains: organizations.verifiedEmailDomains,
+    })
+    .from(organizations)
+    .where(eq(organizations.id, ctx.organization.id))
+    .limit(1);
+
+  const allSkillIds = Array.from(
+    new Set([...detail.mustHaveSkillIds, ...detail.niceToHaveSkillIds])
+  );
+  const skillRows =
+    allSkillIds.length > 0
+      ? await db
+          .select({
+            id: skills.id,
+            name: skills.name,
+            category: skills.category,
+          })
+          .from(skills)
+          .where(inArray(skills.id, allSkillIds))
+      : [];
+
+  const skillById = new Map(skillRows.map((row) => [row.id, row]));
+
+  return {
+    job: detail,
+    organization: {
+      name: org?.name ?? ctx.organization.name,
+      slug: org?.slug ?? ctx.organization.slug,
+      logoUrl: org?.logoUrl ?? null,
+      hasVerifiedDomain: (org?.verifiedEmailDomains.length ?? 0) > 0,
+    },
+    mustHaveSkills: detail.mustHaveSkillIds
+      .map((id) => skillById.get(id))
+      .filter((item): item is WorkspaceJobPreviewSkill => Boolean(item)),
+    niceToHaveSkills: detail.niceToHaveSkillIds
+      .map((id) => skillById.get(id))
+      .filter((item): item is WorkspaceJobPreviewSkill => Boolean(item)),
+  };
 }
 
 export async function getWorkspaceQuotaUsage(
@@ -805,7 +1036,7 @@ export async function updateWorkspaceJob(
   }
 
   try {
-    return await db.transaction(async (tx) => {
+    const txResult = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
         .from(jobs)
@@ -834,13 +1065,14 @@ export async function updateWorkspaceJob(
         );
       }
 
-      if (existing.firstPublishedAt !== null) {
-        const [appCountRow] = await tx
-          .select({ total: count() })
-          .from(applications)
-          .where(eq(applications.jobId, existing.id));
+      const [appCountRow] = await tx
+        .select({ total: count() })
+        .from(applications)
+        .where(eq(applications.jobId, existing.id));
 
-        const applicationsCount = Number(appCountRow?.total ?? 0);
+      const applicationsCount = Number(appCountRow?.total ?? 0);
+
+      if (existing.firstPublishedAt !== null) {
         const locked = isJobRoleEditLocked({
           firstPublishedAt: existing.firstPublishedAt,
           applicationsCount,
@@ -977,14 +1209,39 @@ export async function updateWorkspaceJob(
 
       let screeningTexts: string[];
       if (rawInput.screeningQuestions !== undefined && data.screeningQuestions !== undefined) {
-        await tx
-          .delete(jobScreeningQuestions)
-          .where(eq(jobScreeningQuestions.jobId, existing.id));
-        const questionRows = buildScreeningRows(existing.id, data.screeningQuestions);
-        if (questionRows.length > 0) {
-          await tx.insert(jobScreeningQuestions).values(questionRows);
+        if (applicationsCount > 0) {
+          const existingQuestions = await tx
+            .select({
+              questionText: jobScreeningQuestions.questionText,
+              answerType: jobScreeningQuestions.answerType,
+              optionsJson: jobScreeningQuestions.optionsJson,
+              isRequired: jobScreeningQuestions.isRequired,
+              isKnockout: jobScreeningQuestions.isKnockout,
+              knockoutExpectedAnswer: jobScreeningQuestions.knockoutExpectedAnswer,
+            })
+            .from(jobScreeningQuestions)
+            .where(eq(jobScreeningQuestions.jobId, existing.id))
+            .orderBy(jobScreeningQuestions.sortOrder);
+
+          if (!areScreeningQuestionsEqual(existingQuestions, data.screeningQuestions)) {
+            throw new WorkspaceJobServiceError(
+              "Tin tuyển dụng đã có ứng viên nộp hồ sơ nên không thể chỉnh sửa bộ câu hỏi sàng lọc.",
+              409,
+              "SCREENING_QUESTIONS_LOCKED"
+            );
+          }
+
+          screeningTexts = existingQuestions.map((q) => q.questionText);
+        } else {
+          await tx
+            .delete(jobScreeningQuestions)
+            .where(eq(jobScreeningQuestions.jobId, existing.id));
+          const questionRows = buildScreeningRows(existing.id, data.screeningQuestions);
+          if (questionRows.length > 0) {
+            await tx.insert(jobScreeningQuestions).values(questionRows);
+          }
+          screeningTexts = data.screeningQuestions.map((q) => q.questionText);
         }
-        screeningTexts = data.screeningQuestions.map((q) => q.questionText);
       } else {
         const existingQuestions = await tx
           .select({ questionText: jobScreeningQuestions.questionText })
@@ -1112,16 +1369,58 @@ export async function updateWorkspaceJob(
         });
       }
 
+      const materialChangedFields: MaterialJobEditField[] = [];
+      if (existing.status === "published" && updated.status === "published") {
+        const salaryChanged =
+          nextSalaryCurrency !== existing.salaryCurrency ||
+          nextSalaryType !== existing.salaryType ||
+          nextSalaryMin !== existing.salaryMin ||
+          nextSalaryMax !== existing.salaryMax ||
+          nextIsNegotiable !== existing.isNegotiable;
+        if (salaryChanged) {
+          materialChangedFields.push("salary");
+        }
+        if (nextCitySlug !== existing.citySlug) {
+          materialChangedFields.push("location");
+        }
+        if (nextWorkingForm !== existing.workingForm) {
+          materialChangedFields.push("working_form");
+        }
+      }
+
       return {
-        id: updated.id,
-        slug: updated.slug,
-        title: updated.title,
-        status: updated.status,
-        salaryMinVndGrossEquiv: updated.salaryMinVndGrossEquiv,
-        salaryMaxVndGrossEquiv: updated.salaryMaxVndGrossEquiv,
-        contentHash: updated.contentHash ?? contentHash,
+        summary: {
+          id: updated.id,
+          slug: updated.slug,
+          title: updated.title,
+          status: updated.status,
+          salaryMinVndGrossEquiv: updated.salaryMinVndGrossEquiv,
+          salaryMaxVndGrossEquiv: updated.salaryMaxVndGrossEquiv,
+          contentHash: updated.contentHash ?? contentHash,
+        },
+        materialChangedFields,
       };
     });
+
+    if (txResult.materialChangedFields.length > 0) {
+      try {
+        await notifyApplicantsOfMaterialJobEdit({
+          jobId: txResult.summary.id,
+          jobSlug: txResult.summary.slug,
+          jobTitle: txResult.summary.title,
+          organizationName: ctx.organization.name,
+          changedFields: txResult.materialChangedFields,
+          now,
+        });
+      } catch (err) {
+        logger.error(
+          { err, jobId: txResult.summary.id },
+          "notifyApplicantsOfMaterialJobEdit failed"
+        );
+      }
+    }
+
+    return txResult.summary;
   } catch (error) {
     if (getPgErrorCode(error) === "23503") {
       throw new WorkspaceJobServiceError(
@@ -1224,11 +1523,12 @@ export async function publishWorkspaceJob(
     }
   );
 
-  return await db.transaction(async (tx) => {
+  const txResult = await db.transaction(async (tx) => {
     // Strict lock ordering: organizations FOR UPDATE -> jobs FOR UPDATE (zero deadlocks)
     const [org] = await tx
       .select({
         id: organizations.id,
+        name: organizations.name,
         verificationStatus: organizations.verificationStatus,
         bannedAt: organizations.bannedAt,
         deletedAt: organizations.deletedAt,
@@ -1375,6 +1675,8 @@ export async function publishWorkspaceJob(
             verifiedEmailDomains: org.verifiedEmailDomains,
           });
 
+    const wasFirstPublish = job.firstPublishedAt === null;
+
     await tx
       .update(jobs)
       .set({
@@ -1382,6 +1684,7 @@ export async function publishWorkspaceJob(
         publishedAt: nextPublishedAt,
         firstPublishedAt: nextFirstPublishedAt,
         pausedByEmployer: false,
+        pausedAt: null,
         moderationReason: nextModerationReason,
         updatedAt: now,
       })
@@ -1406,15 +1709,40 @@ export async function publishWorkspaceJob(
     });
 
     return {
-      jobId: job.id,
-      slug: job.slug,
-      status: nextStatus,
-      moderationReason: nextModerationReason,
-      firstPublishedAt: nextFirstPublishedAt,
-      publishedAt: nextPublishedAt,
-      scamEvaluation,
+      result: {
+        jobId: job.id,
+        slug: job.slug,
+        status: nextStatus,
+        moderationReason: nextModerationReason,
+        firstPublishedAt: nextFirstPublishedAt,
+        publishedAt: nextPublishedAt,
+        scamEvaluation,
+      },
+      wasFirstPublish,
+      jobTitle: job.title,
+      organizationName: org.name,
     };
   });
+
+  if (txResult.result.status === "published" && txResult.wasFirstPublish) {
+    try {
+      await notifyCompanyFollowersOfNewJob({
+        organizationId: ctx.organization.id,
+        organizationName: txResult.organizationName,
+        jobId: txResult.result.jobId,
+        jobSlug: txResult.result.slug,
+        jobTitle: txResult.jobTitle,
+        now,
+      });
+    } catch (err) {
+      logger.error(
+        { err, jobId: txResult.result.jobId },
+        "notifyCompanyFollowersOfNewJob failed"
+      );
+    }
+  }
+
+  return txResult.result;
 }
 
 export async function pauseWorkspaceJob(
@@ -1461,6 +1789,7 @@ export async function pauseWorkspaceJob(
       .set({
         status: "paused",
         pausedByEmployer: true,
+        pausedAt: now,
         updatedAt: now,
       })
       .where(eq(jobs.id, job.id));
@@ -1645,7 +1974,19 @@ export async function resumeWorkspaceJob(
       );
     }
 
-    if (job.deadlineAt !== null && job.deadlineAt <= now) {
+    const extensionMs =
+      job.pausedByEmployer && job.pausedAt && job.deadlineAt
+        ? Math.min(Math.max(0, now.getTime() - job.pausedAt.getTime()), MAX_PAUSE_EXTENSION_MS)
+        : 0;
+    const effectiveDeadlineAt = job.deadlineAt
+      ? new Date(job.deadlineAt.getTime() + extensionMs)
+      : null;
+    const pausedExtensionDays =
+      extensionMs > 0
+        ? Math.min(MAX_PAUSE_DEADLINE_EXTENSION_DAYS, Math.round(extensionMs / DAY_MS))
+        : 0;
+
+    if (effectiveDeadlineAt !== null && effectiveDeadlineAt <= now) {
       throw new WorkspaceJobServiceError(
         "Tin tuyển dụng đã quá hạn nộp hồ sơ. Vui lòng gia hạn trước khi mở lại.",
         409,
@@ -1699,6 +2040,8 @@ export async function resumeWorkspaceJob(
       .set({
         status: nextStatus,
         pausedByEmployer: false,
+        pausedAt: null,
+        deadlineAt: effectiveDeadlineAt,
         moderationReason: nextModerationReason,
         updatedAt: now,
       })
@@ -1717,6 +2060,9 @@ export async function resumeWorkspaceJob(
         scamRiskLevel: scamEvaluation.riskLevel,
         scamSource: scamEvaluation.source,
         matchedRules: scamEvaluation.matchedRules,
+        previousDeadlineAt: job.deadlineAt ? job.deadlineAt.toISOString() : null,
+        extendedDeadlineAt: effectiveDeadlineAt ? effectiveDeadlineAt.toISOString() : null,
+        pausedExtensionDays,
       },
     });
 
@@ -1724,6 +2070,8 @@ export async function resumeWorkspaceJob(
       jobId: job.id,
       status: nextStatus,
       pausedByEmployer: false,
+      deadlineAt: effectiveDeadlineAt,
+      deadlineExtendedDays: pausedExtensionDays,
     };
   });
 }
@@ -1776,6 +2124,7 @@ export async function closeWorkspaceJob(
       .set({
         status: "closed_manual",
         pausedByEmployer: false,
+        pausedAt: null,
         updatedAt: now,
       })
       .where(eq(jobs.id, job.id));
