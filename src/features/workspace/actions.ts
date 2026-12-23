@@ -89,7 +89,7 @@ export async function createOrganizationAction(
       };
     }
 
-    const { name, slug, websiteUrl } = parsed.data;
+    const { name, slug, websiteUrl, taxCode, address, citySlug } = parsed.data;
 
     const created = await db.transaction(async (tx) => {
       const [org] = await tx
@@ -98,6 +98,9 @@ export async function createOrganizationAction(
           name,
           slug,
           websiteUrl: websiteUrl ?? null,
+          taxCode: taxCode ?? null,
+          address: address ?? null,
+          citySlug: citySlug ?? null,
         })
         .returning({ id: organizations.id, name: organizations.name, slug: organizations.slug });
 
