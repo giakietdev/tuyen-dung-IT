@@ -100,6 +100,28 @@ describe("P2-06: Redis timeout, fail-open fallback, and bounded memory caps", ()
     expect(await storage.get(`mem:${totalInserts - 1}`)).toBe(`v:${totalInserts - 1}`);
   });
 
+  it("createBetterAuthSecondaryStorage normalizes Upstash auto-deserialized JSON back to string and supports sharedMemory", async () => {
+    const autoParsedList = [{ token: "sess-tok-1", expiresAt: 1999999999999 }];
+    const deserializingRedis = {
+      get: vi.fn(async () => autoParsedList),
+      set: vi.fn(async () => "OK"),
+      del: vi.fn(async () => 1),
+    } as unknown as Redis;
+
+    const storage = createBetterAuthSecondaryStorage({ getClient: () => deserializingRedis });
+    const raw = await storage.get("active-sessions-user-1");
+    expect(deserializingRedis.get).toHaveBeenCalledWith("active-sessions-user-1");
+    expect(typeof raw).toBe("string");
+    expect(JSON.parse(raw ?? "[]")).toEqual(autoParsedList);
+
+    // sharedMemory option shares fallback Map across instances (Next.js dev chunks)
+    const writer = createBetterAuthSecondaryStorage({ sharedMemory: true, getClient: () => null });
+    const reader = createBetterAuthSecondaryStorage({ sharedMemory: true, getClient: () => null });
+    await writer.set("shared:session:1", JSON.stringify({ ok: true }), 60);
+    expect(await reader.get("shared:session:1")).toBe(JSON.stringify({ ok: true }));
+    await writer.delete("shared:session:1");
+  });
+
   it("checkRateLimit fails open to in-memory sliding window when Upstash throws or times out", async () => {
     vi.useFakeTimers();
 

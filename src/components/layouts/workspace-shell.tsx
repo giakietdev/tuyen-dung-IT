@@ -9,6 +9,7 @@ import {
   PanelLeftOpen,
   Plus,
   Check,
+  ShieldCheck,
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
@@ -313,6 +314,16 @@ export function WorkspaceShell({
                       );
                     })}
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/candidate/settings/security">
+                        <ShieldCheck
+                          className="h-4 w-4 text-[var(--accent-primary)]"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>{t("securityHub.workspaceQuickLinkLabel")}</span>
+                      </Link>
+                    </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link
                         href="/workspace"

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { z } from "zod";
 import { AuthGuardError, requireOrgMember } from "@/features/auth/guards";
 import type {
   CreateWorkspaceJobInput,
@@ -10,18 +11,50 @@ import type {
 import {
   closeWorkspaceJob,
   createWorkspaceJob,
+  findDuplicateActiveJobs,
+  getWorkspaceJobPreview,
   JOB_WRITE_ROLES,
   pauseWorkspaceJob,
   publishWorkspaceJob,
   resumeWorkspaceJob,
   updateWorkspaceJob,
   WorkspaceJobServiceError,
+  type DuplicateActiveJobSummary,
   type JobStatusTransitionResult,
   type MutatedJobSummary,
   type PublishWorkspaceJobResult,
+  type WorkspaceJobPreviewData,
 } from "@/features/workspace/jobs/service";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
+import { isValidCitySlug } from "@/lib/locations";
 import { logger } from "@/lib/logger";
+
+const checkDuplicateJobInputSchema = z.object({
+  orgSlug: z.string().trim().min(1, "Thiếu mã workspace.").max(100),
+  title: z.string().trim().min(1, "Thiếu tiêu đề công việc.").max(160),
+  citySlug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine(isValidCitySlug, "Địa điểm thành phố không hợp lệ."),
+  excludeJobId: z.uuid("Mã tin tuyển dụng không hợp lệ.").nullable().optional(),
+});
+
+const getWorkspaceJobPreviewInputSchema = z.object({
+  orgSlug: z.string().trim().min(1, "Thiếu mã workspace.").max(100),
+  jobId: z.uuid("Mã tin tuyển dụng không hợp lệ."),
+});
+
+export type CheckDuplicateJobInput = z.input<typeof checkDuplicateJobInputSchema>;
+export type GetWorkspaceJobPreviewInput = z.input<typeof getWorkspaceJobPreviewInputSchema>;
+
+export type CheckDuplicateJobActionResult =
+  | { ok: true; duplicates: DuplicateActiveJobSummary[] }
+  | JobActionErrorResult;
+
+export type GetWorkspaceJobPreviewActionResult =
+  | { ok: true; preview: WorkspaceJobPreviewData }
+  | JobActionErrorResult;
 
 export type JobActionErrorResult = {
   ok: false;
@@ -211,5 +244,59 @@ export async function closeWorkspaceJobAction(
     return { ok: true, result };
   } catch (error) {
     return handleJobActionError(error, "closeWorkspaceJobAction");
+  }
+}
+
+export async function checkDuplicateJobAction(
+  input: CheckDuplicateJobInput
+): Promise<CheckDuplicateJobActionResult> {
+  const parsed = checkDuplicateJobInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Dữ liệu kiểm tra trùng lặp không hợp lệ.",
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+    };
+  }
+
+  try {
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(parsed.data.orgSlug, JOB_WRITE_ROLES, {
+      headers: reqHeaders,
+    });
+    const duplicates = await findDuplicateActiveJobs(ctx.organization.id, {
+      title: parsed.data.title,
+      citySlug: parsed.data.citySlug,
+      excludeJobId: parsed.data.excludeJobId ?? null,
+    });
+    return { ok: true, duplicates };
+  } catch (error) {
+    return handleJobActionError(error, "checkDuplicateJobAction");
+  }
+}
+
+export async function getWorkspaceJobPreviewAction(
+  input: GetWorkspaceJobPreviewInput
+): Promise<GetWorkspaceJobPreviewActionResult> {
+  const parsed = getWorkspaceJobPreviewInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Mã tin tuyển dụng không hợp lệ.",
+      code: "VALIDATION_ERROR",
+      statusCode: 400,
+    };
+  }
+
+  try {
+    const reqHeaders = await resolveRequestHeaders();
+    const ctx = await requireOrgMember(parsed.data.orgSlug, undefined, {
+      headers: reqHeaders,
+    });
+    const preview = await getWorkspaceJobPreview(ctx, parsed.data.jobId);
+    return { ok: true, preview };
+  } catch (error) {
+    return handleJobActionError(error, "getWorkspaceJobPreviewAction");
   }
 }

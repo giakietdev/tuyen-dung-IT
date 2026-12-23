@@ -35,6 +35,7 @@ export interface TwoFactorSetupCardProps {
   initialEnabled: boolean;
   userEmail: string;
   enforce2fa?: boolean;
+  hasCredentialPassword?: boolean;
 }
 
 interface PendingTwoFactorData {
@@ -122,6 +123,7 @@ export function TwoFactorSetupCard({
   initialEnabled,
   userEmail,
   enforce2fa = false,
+  hasCredentialPassword = true,
 }: TwoFactorSetupCardProps) {
   const t = useT();
   const router = useRouter();
@@ -330,7 +332,21 @@ export function TwoFactorSetupCard({
             </div>
           ) : null}
 
-          {!enabled && !pendingSetup ? (
+          {!enabled && !pendingSetup && !hasCredentialPassword ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3.5 text-sm text-[var(--status-warning-text)]"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{t("securityHub.twoFaRequiresPasswordNotice")}</span>
+            </div>
+          ) : null}
+
+          {!enabled && !pendingSetup && hasCredentialPassword ? (
             <form onSubmit={handleStartEnable} noValidate className="flex max-w-md flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={enablePasswordId}>

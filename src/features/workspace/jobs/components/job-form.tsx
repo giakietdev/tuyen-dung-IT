@@ -10,6 +10,7 @@ import {
   Calculator,
   Check,
   CheckCircle2,
+  Eye,
   Lock,
   Plus,
   Save,
@@ -27,6 +28,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -53,6 +62,7 @@ import {
   RichTextToolbarTextarea,
 } from "@/features/workspace/components/rich-text-toolbar-textarea";
 import {
+  checkDuplicateJobAction,
   createWorkspaceJobAction,
   publishWorkspaceJobAction,
   updateWorkspaceJobAction,
@@ -63,9 +73,16 @@ import {
   type AiJdApplyPayload,
   type AppendScreeningQuestionsResult,
 } from "@/features/workspace/jobs/components/ai-jd-assistant-panel";
+import {
+  JobCandidatePreviewDialog,
+  type JobCandidatePreviewModel,
+} from "@/features/workspace/jobs/components/job-candidate-preview-dialog";
 import { SalaryBenchmarkHint } from "@/features/workspace/jobs/components/salary-benchmark-hint";
 import type { ScreeningQuestionInput } from "@/features/workspace/jobs/schemas";
-import type { WorkspaceJobDetail } from "@/features/workspace/jobs/service";
+import type {
+  DuplicateActiveJobSummary,
+  WorkspaceJobDetail,
+} from "@/features/workspace/jobs/service";
 import { formatSalaryInput, parseSalaryInput } from "@/features/workspace/salary-input";
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
 import { useI18n } from "@/components/i18n/locale-provider";
@@ -86,6 +103,9 @@ export interface JobFormProps {
   skillsCatalog: readonly SkillOption[];
   initialJob?: WorkspaceJobDetail | null;
   usdToVndRate?: number;
+  orgName?: string;
+  orgLogoUrl?: string | null;
+  hasVerifiedDomain?: boolean;
 }
 
 interface ScreeningQuestionDraft {
@@ -265,6 +285,9 @@ export function JobForm({
   skillsCatalog,
   initialJob = null,
   usdToVndRate = DEFAULT_USD_TO_VND_RATE,
+  orgName,
+  orgLogoUrl = null,
+  hasVerifiedDomain = false,
 }: JobFormProps) {
   const { t, intlLocale } = useI18n();
   const vndFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
@@ -274,6 +297,8 @@ export function JobForm({
   );
   const router = useRouter();
   const roleEditLocked = mode === "edit" && Boolean(initialJob?.roleEditLocked);
+  const screeningLocked =
+    mode === "edit" && Boolean(initialJob && initialJob.applicationsCount > 0);
   const canPublishFromForm =
     mode === "create" ||
     initialJob?.status === "draft" ||
@@ -329,6 +354,10 @@ export function JobForm({
   const [submitIntent, setSubmitIntent] = React.useState<"save" | "publish" | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [duplicateMatches, setDuplicateMatches] = React.useState<DuplicateActiveJobSummary[]>([]);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = React.useState(false);
+  const [checkingDuplicate, setCheckingDuplicate] = React.useState(false);
 
   const parsedSalaryMin = parseSalaryInput(salaryMinText);
   const parsedSalaryMax = parseSalaryInput(salaryMaxText);
@@ -593,9 +622,99 @@ export function JobForm({
     };
   };
 
-  const handleSave = async (shouldPublish: boolean) => {
+  const livePreviewModel = React.useMemo<JobCandidatePreviewModel>(() => {
+    const benefits = benefitsText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const parsedHeadcount = Number.parseInt(headcount, 10);
+
+    return {
+      title: title.trim(),
+      level,
+      workingForm,
+      citySlug,
+      address: address.trim() || null,
+      headcount: Number.isFinite(parsedHeadcount) && parsedHeadcount >= 1 ? parsedHeadcount : 1,
+      salaryCurrency,
+      salaryType,
+      salaryMin: isNegotiable ? null : parsedSalaryMin,
+      salaryMax: isNegotiable ? null : parsedSalaryMax,
+      isNegotiable,
+      descriptionHtml: plainTextToSafeHtml(descriptionHtml),
+      benefits,
+      mustHaveSkillNames: mustHaveSkillIds
+        .map((id) => skillById.get(id)?.name)
+        .filter((name): name is string => Boolean(name)),
+      niceToHaveSkillNames: niceToHaveSkillIds
+        .map((id) => skillById.get(id)?.name)
+        .filter((name): name is string => Boolean(name)),
+      screeningQuestions: questions
+        .filter((q) => q.questionText.trim().length > 0)
+        .map((q) => ({
+          questionText: q.questionText.trim(),
+          answerType: q.answerType,
+          options: q.answerType === "single_choice" ? parseOptionsLines(q.optionsText) : null,
+          isRequired: q.isRequired,
+          isKnockout: q.isKnockout,
+        })),
+      organization: {
+        name: orgName || orgSlug,
+        slug: orgSlug,
+        logoUrl: orgLogoUrl,
+        hasVerifiedDomain,
+      },
+    };
+  }, [
+    title,
+    level,
+    workingForm,
+    citySlug,
+    address,
+    headcount,
+    salaryCurrency,
+    salaryType,
+    isNegotiable,
+    parsedSalaryMin,
+    parsedSalaryMax,
+    descriptionHtml,
+    benefitsText,
+    mustHaveSkillIds,
+    niceToHaveSkillIds,
+    skillById,
+    questions,
+    orgName,
+    orgSlug,
+    orgLogoUrl,
+    hasVerifiedDomain,
+  ]);
+
+  const handleSave = async (
+    shouldPublish: boolean,
+    saveOptions: { skipDuplicateCheck?: boolean } = {}
+  ) => {
     setErrorMessage(null);
     setSuccessMessage(null);
+
+    if (shouldPublish && !saveOptions.skipDuplicateCheck && title.trim().length > 0) {
+      setCheckingDuplicate(true);
+      try {
+        const dupRes = await checkDuplicateJobAction({
+          orgSlug,
+          title: title.trim(),
+          citySlug,
+          excludeJobId: initialJob?.id ?? null,
+        });
+        if (dupRes.ok && dupRes.duplicates.length > 0) {
+          setDuplicateMatches(dupRes.duplicates);
+          setDuplicateDialogOpen(true);
+          return;
+        }
+      } finally {
+        setCheckingDuplicate(false);
+      }
+    }
+
     setSubmitIntent(shouldPublish ? "publish" : "save");
 
     try {
@@ -633,7 +752,7 @@ export function JobForm({
         return;
       }
 
-      const updatePayload = roleEditLocked
+      const baseUpdatePayload = roleEditLocked
         ? {
             workingForm: payload.workingForm,
             citySlug: payload.citySlug,
@@ -649,11 +768,30 @@ export function JobForm({
             deadlineAt: payload.deadlineAt,
             mustHaveSkillIds: payload.mustHaveSkillIds,
             niceToHaveSkillIds: payload.niceToHaveSkillIds,
-            screeningQuestions: payload.screeningQuestions,
+            ...(screeningLocked ? {} : { screeningQuestions: payload.screeningQuestions }),
           }
-        : payload;
+        : screeningLocked
+          ? {
+              title: payload.title,
+              level: payload.level,
+              workingForm: payload.workingForm,
+              citySlug: payload.citySlug,
+              address: payload.address,
+              salaryCurrency: payload.salaryCurrency,
+              salaryType: payload.salaryType,
+              salaryMin: payload.salaryMin,
+              salaryMax: payload.salaryMax,
+              isNegotiable: payload.isNegotiable,
+              benefits: payload.benefits,
+              descriptionHtml: payload.descriptionHtml,
+              headcount: payload.headcount,
+              deadlineAt: payload.deadlineAt,
+              mustHaveSkillIds: payload.mustHaveSkillIds,
+              niceToHaveSkillIds: payload.niceToHaveSkillIds,
+            }
+          : payload;
 
-      const updated = await updateWorkspaceJobAction(orgSlug, initialJob.id, updatePayload);
+      const updated = await updateWorkspaceJobAction(orgSlug, initialJob.id, baseUpdatePayload);
       if (!updated.ok) {
         setErrorMessage(updated.error);
         return;
@@ -695,7 +833,7 @@ export function JobForm({
     parsedSalaryMax !== null &&
     parsedSalaryMax < parsedSalaryMin;
 
-  const isSubmitting = submitIntent !== null;
+  const isSubmitting = submitIntent !== null || checkingDuplicate;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
@@ -1207,7 +1345,7 @@ export function JobForm({
             .filter((line) => line.length > 0),
         }}
         onApplyGenerated={handleApplyAiJd}
-        onAppendScreeningQuestions={handleAppendScreeningQuestions}
+        onAppendScreeningQuestions={screeningLocked ? undefined : handleAppendScreeningQuestions}
         existingQuestionTexts={questions
           .map((q) => q.questionText.trim())
           .filter((text) => text.length > 0)}
@@ -1262,7 +1400,19 @@ export function JobForm({
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
-            <CardTitle>{t("jobs.screeningBuilderTitle")}</CardTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle>{t("jobs.screeningBuilderTitle")}</CardTitle>
+              {screeningLocked && initialJob ? (
+                <Badge variant="warning" className="gap-1">
+                  <Lock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {t("jobQuality.screeningLockedBadge", {
+                      count: initialJob.applicationsCount,
+                    })}
+                  </span>
+                </Badge>
+              ) : null}
+            </div>
             <CardDescription>
               Thiết lập câu hỏi sàng lọc nhanh khi ứng viên nộp CV. Bật Knockout để đánh dấu tiêu
               chí loại trực tiếp.
@@ -1273,13 +1423,30 @@ export function JobForm({
             variant="outline"
             size="sm"
             onClick={addScreeningQuestion}
-            disabled={questions.length >= 15}
+            disabled={screeningLocked || questions.length >= 15}
           >
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>{t("jobs.addQuestion")}</span>
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          {screeningLocked && initialJob ? (
+            <div
+              role="status"
+              data-testid="screening-locked-banner"
+              className="flex items-start gap-2.5 rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-soft)] p-3.5 text-sm text-[var(--status-warning-text)]"
+            >
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <div>
+                <p className="font-semibold">{t("jobQuality.screeningLockedTitle")}</p>
+                <p className="mt-0.5 text-xs leading-relaxed">
+                  {t("jobQuality.screeningLockedDescription", {
+                    count: initialJob.applicationsCount,
+                  })}
+                </p>
+              </div>
+            </div>
+          ) : null}
           {questions.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--text-muted)]">
               Chưa có câu hỏi sàng lọc nào. Nhấn &ldquo;{t("jobs.addQuestion")}&rdquo; để bắt đầu.
@@ -1308,6 +1475,7 @@ export function JobForm({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      disabled={screeningLocked}
                       onClick={() => removeQuestion(question.clientId)}
                       aria-label={`Xóa câu hỏi ${index + 1}`}
                       className="text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger-text)]"
@@ -1322,6 +1490,7 @@ export function JobForm({
                       <Label htmlFor={`q-text-${question.clientId}`}>Nội dung câu hỏi *</Label>
                       <Input
                         id={`q-text-${question.clientId}`}
+                        disabled={screeningLocked}
                         value={question.questionText}
                         onChange={(e) =>
                           updateQuestion(question.clientId, { questionText: e.target.value })
@@ -1334,6 +1503,7 @@ export function JobForm({
                       <Label htmlFor={`q-type-${question.clientId}`}>Loại câu trả lời</Label>
                       <select
                         id={`q-type-${question.clientId}`}
+                        disabled={screeningLocked}
                         value={question.answerType}
                         onChange={(e) =>
                           updateQuestion(question.clientId, {
@@ -1359,6 +1529,7 @@ export function JobForm({
                       <textarea
                         id={`q-options-${question.clientId}`}
                         rows={3}
+                        disabled={screeningLocked}
                         value={question.optionsText}
                         onChange={(e) =>
                           updateQuestion(question.clientId, { optionsText: e.target.value })
@@ -1373,6 +1544,7 @@ export function JobForm({
                     <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]">
                       <input
                         type="checkbox"
+                        disabled={screeningLocked}
                         checked={question.isRequired}
                         onChange={(e) =>
                           updateQuestion(question.clientId, { isRequired: e.target.checked })
@@ -1385,6 +1557,7 @@ export function JobForm({
                     <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]">
                       <input
                         type="checkbox"
+                        disabled={screeningLocked}
                         checked={question.isKnockout}
                         onChange={(e) =>
                           updateQuestion(question.clientId, { isKnockout: e.target.checked })
@@ -1403,6 +1576,7 @@ export function JobForm({
                       {question.answerType === "yes_no" ? (
                         <select
                           id={`q-knockout-${question.clientId}`}
+                          disabled={screeningLocked}
                           value={question.knockoutExpectedAnswer || "yes"}
                           onChange={(e) =>
                             updateQuestion(question.clientId, {
@@ -1417,6 +1591,7 @@ export function JobForm({
                       ) : question.answerType === "single_choice" && parsedOptions.length > 0 ? (
                         <select
                           id={`q-knockout-${question.clientId}`}
+                          disabled={screeningLocked}
                           value={question.knockoutExpectedAnswer}
                           onChange={(e) =>
                             updateQuestion(question.clientId, {
@@ -1435,6 +1610,7 @@ export function JobForm({
                       ) : (
                         <Input
                           id={`q-knockout-${question.clientId}`}
+                          disabled={screeningLocked}
                           value={question.knockoutExpectedAnswer}
                           onChange={(e) =>
                             updateQuestion(question.clientId, {
@@ -1467,6 +1643,16 @@ export function JobForm({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() => setPreviewOpen(true)}
+          >
+            <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t("jobQuality.previewButton")}</span>
+          </Button>
+
           <Button type="submit" variant={canPublishFromForm ? "outline" : "default"} disabled={isSubmitting}>
             <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>
@@ -1486,12 +1672,86 @@ export function JobForm({
             >
               <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>
-                {submitIntent === "publish" ? "Đang xuất bản..." : "Lưu & Xuất bản"}
+                {checkingDuplicate
+                  ? t("jobQuality.duplicateChecking")
+                  : submitIntent === "publish"
+                    ? "Đang xuất bản..."
+                    : "Lưu & Xuất bản"}
               </span>
             </Button>
           ) : null}
         </div>
       </div>
+
+      <JobCandidatePreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        preview={livePreviewModel}
+        usdToVndRate={usdToVndRate}
+      />
+
+      <Dialog open={duplicateDialogOpen} onOpenChange={setDuplicateDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle
+                className="h-4 w-4 text-[var(--status-warning)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{t("jobQuality.duplicateDialogTitle")}</span>
+            </DialogTitle>
+            <DialogDescription>{t("jobQuality.duplicateDialogDescription")}</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-2 py-2">
+            <p className="text-xs font-semibold text-[var(--text-secondary)]">
+              {t("jobQuality.duplicateDialogListLabel")}
+            </p>
+            <ul className="flex flex-col gap-1.5">
+              {duplicateMatches.map((dup) => (
+                <li
+                  key={dup.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
+                >
+                  <span className="truncate font-medium text-[var(--text-primary)]">
+                    {dup.title}
+                  </span>
+                  <Badge
+                    variant={dup.status === "published" ? "success" : "warning"}
+                    className="shrink-0"
+                  >
+                    {dup.status === "published"
+                      ? t("jobQuality.duplicateStatusPublished")
+                      : t("jobQuality.duplicateStatusPending")}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              onClick={() => setDuplicateDialogOpen(false)}
+            >
+              {t("jobQuality.duplicateBackButton")}
+            </Button>
+            <Button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => {
+                setDuplicateDialogOpen(false);
+                void handleSave(true, { skipDuplicateCheck: true });
+              }}
+            >
+              {t("jobQuality.duplicateProceedButton")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }

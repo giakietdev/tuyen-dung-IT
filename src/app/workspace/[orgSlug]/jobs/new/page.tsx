@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
-import { skills } from "@/db/schema";
+import { organizations, skills } from "@/db/schema";
 import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/auth/guards";
 import { JobForm } from "@/features/workspace/jobs/components/job-form";
 import { JOB_WRITE_ROLES } from "@/features/workspace/jobs/service";
@@ -64,15 +64,25 @@ export default async function NewWorkspaceJobPage({ params }: NewWorkspaceJobPag
     throw error;
   }
 
-  const skillsCatalog = await db
-    .select({
-      id: skills.id,
-      name: skills.name,
-      canonicalSlug: skills.canonicalSlug,
-      category: skills.category,
-    })
-    .from(skills)
-    .orderBy(asc(skills.name));
+  const [skillsCatalog, [orgMeta]] = await Promise.all([
+    db
+      .select({
+        id: skills.id,
+        name: skills.name,
+        canonicalSlug: skills.canonicalSlug,
+        category: skills.category,
+      })
+      .from(skills)
+      .orderBy(asc(skills.name)),
+    db
+      .select({
+        logoUrl: organizations.logoUrl,
+        verifiedEmailDomains: organizations.verifiedEmailDomains,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, ctx.organization.id))
+      .limit(1),
+  ]);
 
   const env = getServerEnv();
 
@@ -89,6 +99,9 @@ export default async function NewWorkspaceJobPage({ params }: NewWorkspaceJobPag
 
       <JobForm
         orgSlug={ctx.organization.slug}
+        orgName={ctx.organization.name}
+        orgLogoUrl={orgMeta?.logoUrl ?? null}
+        hasVerifiedDomain={(orgMeta?.verifiedEmailDomains.length ?? 0) > 0}
         mode="create"
         skillsCatalog={skillsCatalog}
         usdToVndRate={env.USD_TO_VND_RATE}

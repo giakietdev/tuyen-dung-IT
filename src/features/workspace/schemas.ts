@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { isValidCitySlug } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
+
+const VN_TAX_CODE_RE = /^\d{10}(?:-\d{3})?$/;
 
 export const INVITABLE_ORG_ROLES = ["company_admin", "recruiter", "hiring_manager"] as const;
 export type InvitableOrgRole = (typeof INVITABLE_ORG_ROLES)[number];
@@ -46,6 +49,37 @@ export const createOrganizationSchema = z.object({
     .refine(
       (val) => val === undefined || toSafeHttpUrl(val) !== null,
       "URL website không hợp lệ (cần bắt đầu bằng http:// hoặc https://).",
+    ),
+  taxCode: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => {
+      if (!val) {
+        return undefined;
+      }
+      const normalized = val.replace(/\s+/g, "");
+      return normalized.length === 0 ? undefined : normalized;
+    })
+    .refine(
+      (val) => val === undefined || VN_TAX_CODE_RE.test(val),
+      "Mã số thuế phải gồm 10 chữ số (hoặc 10 chữ số kèm -3 chữ số chi nhánh).",
+    ),
+  address: z
+    .string()
+    .trim()
+    .max(240, "Địa chỉ tối đa 240 ký tự.")
+    .optional()
+    .transform((val) => (val === "" ? undefined : val)),
+  citySlug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .optional()
+    .transform((val) => (val === "" ? undefined : val))
+    .refine(
+      (val) => val === undefined || isValidCitySlug(val),
+      "Thành phố không hợp lệ.",
     ),
 });
 

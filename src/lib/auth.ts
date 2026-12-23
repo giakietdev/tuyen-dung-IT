@@ -8,15 +8,23 @@ import { organization } from "better-auth/plugins/organization";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { users } from "@/db/schema";
+import { auditLogs, notifications, users } from "@/db/schema";
+import { handleNewDeviceLoginAlert } from "@/features/auth/new-device-alert";
 import { ac, orgRoles } from "@/features/auth/permissions";
-import { renderOrgInviteEmail, renderOtpEmail } from "@/lib/email-templates";
+import { extractRequestConsentMeta } from "@/lib/consent-context";
+import {
+  renderChangeEmailConfirmationEmail,
+  renderChangeEmailVerificationEmail,
+  renderOrgInviteEmail,
+  renderOtpEmail,
+} from "@/lib/email-templates";
 import { getServerEnv, type ServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { sendEmail } from "@/lib/mail";
 import {
   createBetterAuthSecondaryStorage,
   getRedisClient,
+  normalizeSecondaryStorageValue,
   withRedisTimeout,
 } from "@/lib/redis";
 
@@ -58,7 +66,7 @@ function evictLocalCountersIfFull(store: Map<string, MemoryCounter>, now: number
  * with bounded Upstash timeouts and fail-open local fallbacks.
  */
 function buildAuthSecondaryStorage() {
-  const base = createBetterAuthSecondaryStorage();
+  const base = createBetterAuthSecondaryStorage({ sharedMemory: true });
   const localCounters = new Map<string, MemoryCounter>();
 
   return {
@@ -70,10 +78,10 @@ function buildAuthSecondaryStorage() {
       if (redis) {
         try {
           const value = await withRedisTimeout(
-            redis.getdel<string>(key),
+            redis.getdel<unknown>(key),
             "authSecondaryStorage.getAndDelete"
           );
-          return value ?? null;
+          return normalizeSecondaryStorageValue(value);
         } catch (err) {
           logger.warn(
             { err },
@@ -290,6 +298,20 @@ const trustedOrigins =
       )
     : [appOrigin];
 
+function rewriteEmailChangeCompletedCallback(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const cb = parsed.searchParams.get("callbackURL");
+    if (cb && cb.includes("emailChange=step")) {
+      parsed.searchParams.set("callbackURL", cb.replace("emailChange=step", "emailChange=completed"));
+      return parsed.toString();
+    }
+  } catch {
+    // Keep original URL if parsing fails
+  }
+  return rawUrl;
+}
+
 export const auth = betterAuth({
   appName: "VN.ITJobs",
   baseURL: env.BETTER_AUTH_URL,
@@ -314,6 +336,25 @@ export const auth = betterAuth({
     fields: {
       // Drizzle adapter indexes table columns by JS property name (avatarUrl -> avatar_url)
       image: "avatarUrl",
+    },
+    changeEmail: {
+      enabled: true,
+      updateEmailWithoutVerification: false,
+      sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+        const rendered = renderChangeEmailConfirmationEmail({
+          userName: user.name,
+          currentEmail: user.email,
+          newEmail,
+          confirmUrl: url,
+        });
+        // Always await email delivery on Vercel Serverless (no fire-and-forget)
+        await sendEmail({
+          to: user.email,
+          subject: rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
+        });
+      },
     },
     additionalFields: {
       phone: {
@@ -376,7 +417,52 @@ export const auth = betterAuth({
 
           return { data: session };
         },
+        after: async (session) => {
+          // Fail-open hybrid alert (Redis/Resend outages never block sign-in)
+          await handleNewDeviceLoginAlert(session);
+        },
       },
+    },
+  },
+  emailVerification: {
+    sendVerificationEmail: async ({ user, url }) => {
+      const verifyUrl = rewriteEmailChangeCompletedCallback(url);
+      const rendered = renderChangeEmailVerificationEmail({
+        userName: user.name,
+        newEmail: user.email,
+        verifyUrl,
+      });
+      // Always await email delivery on Vercel Serverless (no fire-and-forget)
+      await sendEmail({
+        to: user.email,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+      });
+    },
+    afterEmailVerification: async (user, request) => {
+      try {
+        const meta = extractRequestConsentMeta(request?.headers);
+        await db.insert(auditLogs).values({
+          actorUserId: user.id,
+          action: "auth.email_changed",
+          targetType: "user",
+          targetId: user.id,
+          ipHash: meta.ipHash,
+          userAgent: meta.userAgent,
+          metadataJson: { email: user.email },
+        });
+        await db.insert(notifications).values({
+          userId: user.id,
+          type: "security.email_changed",
+          title: "Địa chỉ email tài khoản đã được cập nhật",
+          bodyPlain: `Email tài khoản của bạn đã được cập nhật và xác minh thành công sang ${user.email}.`,
+          actionUrl: "/candidate/settings/security?emailChange=completed",
+          payloadJson: { email: user.email },
+        });
+      } catch (err) {
+        logger.warn({ err, userId: user.id }, "afterEmailVerification side-effect failed");
+      }
     },
   },
   secondaryStorage: authSecondaryStorage,

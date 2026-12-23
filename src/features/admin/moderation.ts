@@ -22,6 +22,7 @@ import {
   type GeminiScamClient,
   type ScamEvaluationResult,
 } from "@/features/ai/scam-moderation";
+import { notifyCompanyFollowersOfNewJob } from "@/features/notifications/job-events";
 import { refreshSkillJobCountsForJobs } from "@/features/trust-metrics/service";
 import {
   renderJobModerationEmail,
@@ -1241,6 +1242,8 @@ export async function approveJobModeration(
       };
     }
 
+    const wasFirstPublish = row.firstPublishedAt === null;
+
     await tx
       .update(jobs)
       .set({
@@ -1293,6 +1296,7 @@ export async function approveJobModeration(
       orgName: org.name,
       orgSlug: org.slug,
       status: "published" as const,
+      wasFirstPublish,
       actionUrl,
       recipients,
     };
@@ -1314,6 +1318,24 @@ export async function approveJobModeration(
       }),
     { action: "admin.job.approved", targetId: txOutcome.jobId }
   );
+
+  if (txOutcome.wasFirstPublish) {
+    try {
+      await notifyCompanyFollowersOfNewJob({
+        organizationId: txOutcome.organizationId,
+        organizationName: txOutcome.orgName,
+        jobId: txOutcome.jobId,
+        jobSlug: txOutcome.jobSlug,
+        jobTitle: txOutcome.jobTitle,
+        now,
+      });
+    } catch (err) {
+      logger.warn(
+        { err, jobId: txOutcome.jobId, organizationId: txOutcome.organizationId },
+        "Failed to notify company followers after admin job approval"
+      );
+    }
+  }
 
   return {
     ok: true,

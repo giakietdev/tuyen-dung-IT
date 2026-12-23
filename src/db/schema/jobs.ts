@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   index,
   integer,
   jsonb,
@@ -151,6 +152,7 @@ export const jobs = pgTable(
     hiredCount: integer("hired_count").notNull().default(0),
     status: text("status").$type<JobStatus>().notNull().default("draft"),
     pausedByEmployer: boolean("paused_by_employer").notNull().default(false),
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
     moderationReason: text("moderation_reason"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
@@ -273,5 +275,21 @@ export const jobCollaborators = pgTable(
       "chk_job_collaborators_role",
       sql`${t.role} IN ('hiring_manager', 'interviewer', 'lead_recruiter')`
     ),
+  ]
+);
+
+export const jobDailyStats = pgTable(
+  "job_daily_stats",
+  {
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    statDate: date("stat_date", { mode: "string" }).notNull(),
+    views: integer("views").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.jobId, t.statDate] }),
+    index("idx_job_daily_stats_stat_date").on(t.statDate.desc()),
+    check("chk_job_daily_stats_views_gte_0", sql`${t.views} >= 0`),
   ]
 );

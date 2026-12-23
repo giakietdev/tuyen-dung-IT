@@ -9,6 +9,7 @@ import {
   ChevronRight,
   AlertTriangle,
   CheckCircle2,
+  Eye,
   HelpCircle,
   Info,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { CompanyLogo } from "@/components/companies/company-logo";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { JobCard } from "@/components/jobs/job-card";
 import { JobDetailSidebar } from "@/components/jobs/job-detail-sidebar";
+import { JobViewTracker } from "@/components/jobs/job-view-tracker";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getJobApplyContext } from "@/features/applications/queries";
@@ -24,7 +26,7 @@ import { getPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/querie
 import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
 import { auth } from "@/lib/auth";
 import { getSkillCategoryTone } from "@/lib/brand-color";
-import { APP_URL_DEFAULT } from "@/lib/constants";
+import { APP_URL_DEFAULT, PUBLIC_JOB_VIEWS_MIN_DISPLAY } from "@/lib/constants";
 import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
@@ -154,6 +156,7 @@ export default async function JobDetailPage({
 
   return (
     <PublicShellServer>
+      {job.status === "published" ? <JobViewTracker slug={job.slug} /> : null}
       {jsonLdScript ? (
         <script
           type="application/ld+json"
@@ -264,6 +267,16 @@ export default async function JobDetailPage({
                         {workingFormLabel} · {levelLabel}
                       </span>
                     </span>
+
+                    {job.viewsCount >= PUBLIC_JOB_VIEWS_MIN_DISPLAY ? (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--text-secondary)]"
+                        aria-label={t("jobAnalytics.publicViewsAria", { count: job.viewsCount })}
+                      >
+                        <Eye className="h-3.5 w-3.5 shrink-0 text-[var(--accent-sky)]" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{t("jobAnalytics.publicViewsPill", { count: job.viewsCount })}</span>
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>

@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  AlertTriangle,
+  BarChart3,
   Briefcase,
   CalendarClock,
   CheckCircle2,
   ExternalLink,
+  Eye,
   Lock,
   MapPin,
   Pause,
@@ -34,16 +37,24 @@ import { Input } from "@/components/ui/input";
 import type { JobLevel, JobStatus, WorkingForm } from "@/db/schema/jobs";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import {
+  checkDuplicateJobAction,
   closeWorkspaceJobAction,
+  getWorkspaceJobPreviewAction,
   pauseWorkspaceJobAction,
   publishWorkspaceJobAction,
   resumeWorkspaceJobAction,
 } from "@/features/workspace/jobs/actions";
+import { JobAnalyticsSheet } from "@/features/workspace/jobs/components/job-analytics-sheet";
+import {
+  JobCandidatePreviewDialog,
+  type JobCandidatePreviewModel,
+} from "@/features/workspace/jobs/components/job-candidate-preview-dialog";
 import type {
+  DuplicateActiveJobSummary,
   WorkspaceJobListItem,
   WorkspaceQuotaUsage,
 } from "@/features/workspace/jobs/service";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
@@ -147,7 +158,8 @@ export function WorkspaceJobsTable({
   quota,
   canWrite,
 }: WorkspaceJobsTableProps) {
-  const t = useT();
+  const { t, intlLocale } = useI18n();
+  const numberFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
   const router = useRouter();
   const [statusOverrides, setStatusOverrides] = React.useState<
     Record<
@@ -159,6 +171,18 @@ export function WorkspaceJobsTable({
   const [searchQuery, setSearchQuery] = React.useState("");
   const [pendingJobId, setPendingJobId] = React.useState<string | null>(null);
   const [jobPendingClose, setJobPendingClose] = React.useState<WorkspaceJobListItem | null>(null);
+  const [analyticsTarget, setAnalyticsTarget] = React.useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [previewLoading, setPreviewLoading] = React.useState(false);
+  const [previewError, setPreviewError] = React.useState<string | null>(null);
+  const [previewModel, setPreviewModel] = React.useState<JobCandidatePreviewModel | null>(null);
+  const [duplicatePublishState, setDuplicatePublishState] = React.useState<{
+    job: WorkspaceJobListItem;
+    duplicates: DuplicateActiveJobSummary[];
+  } | null>(null);
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     message: string;
@@ -238,7 +262,52 @@ export function WorkspaceJobsTable({
     }));
   };
 
-  const handlePublish = async (job: WorkspaceJobListItem) => {
+  const handleOpenPreview = async (job: WorkspaceJobListItem) => {
+    setPreviewOpen(true);
+    setPreviewLoading(true);
+    setPreviewError(null);
+    setPreviewModel(null);
+
+    try {
+      const res = await getWorkspaceJobPreviewAction({ orgSlug, jobId: job.id });
+      if (!res.ok) {
+        setPreviewError(res.error || t("jobQuality.previewLoadError"));
+        return;
+      }
+      const { job: detail, organization, mustHaveSkills, niceToHaveSkills } = res.preview;
+      setPreviewModel({
+        title: detail.title,
+        level: detail.level,
+        workingForm: detail.workingForm,
+        citySlug: detail.citySlug,
+        address: detail.address,
+        headcount: detail.headcount,
+        salaryCurrency: detail.salaryCurrency,
+        salaryType: detail.salaryType,
+        salaryMin: detail.salaryMin,
+        salaryMax: detail.salaryMax,
+        isNegotiable: detail.isNegotiable,
+        descriptionHtml: detail.descriptionHtml,
+        benefits: detail.benefits,
+        mustHaveSkillNames: mustHaveSkills.map((s) => s.name),
+        niceToHaveSkillNames: niceToHaveSkills.map((s) => s.name),
+        screeningQuestions: detail.screeningQuestions.map((q) => ({
+          questionText: q.questionText,
+          answerType: q.answerType,
+          options: q.options,
+          isRequired: q.isRequired,
+          isKnockout: q.isKnockout,
+        })),
+        organization,
+      });
+    } catch {
+      setPreviewError(t("jobQuality.previewLoadError"));
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const executePublish = async (job: WorkspaceJobListItem) => {
     setFeedback(null);
     setPendingJobId(job.id);
     try {
@@ -259,6 +328,26 @@ export function WorkspaceJobsTable({
     } finally {
       setPendingJobId(null);
     }
+  };
+
+  const handlePublish = async (job: WorkspaceJobListItem) => {
+    setFeedback(null);
+    setPendingJobId(job.id);
+    try {
+      const dupRes = await checkDuplicateJobAction({
+        orgSlug,
+        title: job.title,
+        citySlug: job.citySlug,
+        excludeJobId: job.id,
+      });
+      if (dupRes.ok && dupRes.duplicates.length > 0) {
+        setDuplicatePublishState({ job, duplicates: dupRes.duplicates });
+        return;
+      }
+    } finally {
+      setPendingJobId(null);
+    }
+    await executePublish(job);
   };
 
   const handlePause = async (job: WorkspaceJobListItem) => {
@@ -288,7 +377,27 @@ export function WorkspaceJobsTable({
         return;
       }
       updateJobStatusLocal(job.id, res.result.status, res.result.pausedByEmployer);
-      setFeedback({ type: "success", message: `Đã mở lại tin "${job.title}".` });
+      const extendedDays = res.result.deadlineExtendedDays ?? 0;
+      if (extendedDays > 0 && res.result.deadlineAt) {
+        const deadlineDate =
+          res.result.deadlineAt instanceof Date
+            ? res.result.deadlineAt
+            : new Date(res.result.deadlineAt);
+        const formattedDeadline = new Intl.DateTimeFormat(intlLocale, {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        }).format(deadlineDate);
+        setFeedback({
+          type: "success",
+          message: t("jobQuality.resumeExtendedToast", {
+            days: extendedDays,
+            deadline: formattedDeadline,
+          }),
+        });
+      } else {
+        setFeedback({ type: "success", message: t("jobQuality.resumeSuccessToast") });
+      }
       router.refresh();
     } finally {
       setPendingJobId(null);
@@ -499,6 +608,7 @@ export function WorkspaceJobsTable({
                 <th scope="col" className="px-4 py-3">{t("workspaceUi.colJobTitle")}</th>
                 <th scope="col" className="px-4 py-3">{t("workspaceUi.colStatus")}</th>
                 <th scope="col" className="px-4 py-3">{t("workspaceUi.colSalary")}</th>
+                <th scope="col" className="px-4 py-3">{t("jobAnalytics.colViews")}</th>
                 <th scope="col" className="px-4 py-3">{t("workspaceUi.colApplicantsHired")}</th>
                 {canWrite ? (
                   <th scope="col" className="px-4 py-3 text-right">{t("workspaceUi.colActions")}</th>
@@ -525,6 +635,14 @@ export function WorkspaceJobsTable({
                   job.status === "published" ||
                   job.status === "paused" ||
                   job.status === "pending_moderation";
+                const canPreviewDraft =
+                  job.status === "draft" || job.status === "pending_moderation";
+                const conversionRateText =
+                  job.viewsCount > 0
+                    ? t("jobAnalytics.conversionRateValue", {
+                        rate: ((job.applicationsCount / job.viewsCount) * 100).toFixed(1),
+                      })
+                    : t("jobAnalytics.conversionNoData");
 
                 return (
                   <tr
@@ -606,6 +724,33 @@ export function WorkspaceJobsTable({
                       </div>
                     </td>
 
+                    <td className="mt-2 flex items-baseline justify-between gap-2 md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
+                      <span className="text-xs font-medium text-[var(--text-muted)] md:hidden">
+                        {t("jobAnalytics.colViews")}
+                      </span>
+                      <div className="flex flex-col items-end gap-1 md:items-start">
+                        <div className="text-sm font-medium text-[var(--text-primary)] tabular-nums">
+                          {t("jobAnalytics.viewsCountShort", {
+                            count: numberFormatter.format(job.viewsCount),
+                          })}
+                        </div>
+                        <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                          {t("jobAnalytics.colConversion")}: {conversionRateText}
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setAnalyticsTarget({ id: job.id, title: job.title })}
+                          aria-label={t("jobAnalytics.openAnalyticsAria", { title: job.title })}
+                          className="h-7 px-2 text-xs text-[var(--accent-sky)] hover:bg-[var(--accent-sky-soft)]"
+                        >
+                          <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t("jobAnalytics.openAnalyticsButton")}</span>
+                        </Button>
+                      </div>
+                    </td>
+
                     <td className="mt-2.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
                       <div className="flex items-center justify-between gap-2 md:block">
                         <div className="text-sm text-[var(--text-primary)] tabular-nums">
@@ -630,6 +775,19 @@ export function WorkspaceJobsTable({
                     {canWrite ? (
                       <td className="mt-3 block border-t border-[var(--border-default)] pt-3 md:mt-0 md:table-cell md:border-0 md:px-4 md:py-3.5 md:align-top md:text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {canPreviewDraft ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy}
+                              onClick={() => void handleOpenPreview(job)}
+                            >
+                              <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>{t("jobQuality.previewAction")}</span>
+                            </Button>
+                          ) : null}
+
                           {!isClosedReadOnly ? (
                             <Link
                               href={`/workspace/${orgSlug}/jobs/${job.id}/edit`}
@@ -755,6 +913,101 @@ export function WorkspaceJobsTable({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={Boolean(duplicatePublishState)}
+        onOpenChange={(open) => {
+          if (!open && pendingJobId === null) {
+            setDuplicatePublishState(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle
+                className="h-4 w-4 text-[var(--status-warning)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{t("jobQuality.duplicateDialogTitle")}</span>
+            </DialogTitle>
+            <DialogDescription>{t("jobQuality.duplicateDialogDescription")}</DialogDescription>
+          </DialogHeader>
+
+          {duplicatePublishState ? (
+            <div className="flex flex-col gap-2 py-2">
+              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                {t("jobQuality.duplicateDialogListLabel")}
+              </p>
+              <ul className="flex flex-col gap-1.5">
+                {duplicatePublishState.duplicates.map((dup) => (
+                  <li
+                    key={dup.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-medium text-[var(--text-primary)]">
+                      {dup.title}
+                    </span>
+                    <Badge
+                      variant={dup.status === "published" ? "success" : "warning"}
+                      className="shrink-0"
+                    >
+                      {dup.status === "published"
+                        ? t("jobQuality.duplicateStatusPublished")
+                        : t("jobQuality.duplicateStatusPending")}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              disabled={pendingJobId !== null}
+              onClick={() => setDuplicatePublishState(null)}
+            >
+              {t("jobQuality.duplicateBackButton")}
+            </Button>
+            <Button
+              type="button"
+              disabled={pendingJobId !== null || !duplicatePublishState}
+              onClick={async () => {
+                if (!duplicatePublishState) return;
+                const target = duplicatePublishState.job;
+                setDuplicatePublishState(null);
+                await executePublish(target);
+              }}
+            >
+              {t("jobQuality.duplicateProceedButton")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <JobAnalyticsSheet
+        open={Boolean(analyticsTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAnalyticsTarget(null);
+          }
+        }}
+        orgSlug={orgSlug}
+        jobId={analyticsTarget?.id ?? null}
+        jobTitle={analyticsTarget?.title ?? null}
+      />
+
+      <JobCandidatePreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        preview={previewModel}
+        loading={previewLoading}
+        errorMessage={previewError}
+      />
     </div>
   );
 }

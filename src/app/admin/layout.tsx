@@ -113,10 +113,15 @@ export default async function AdminLayout({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Badge variant="success" className="hidden gap-1 sm:inline-flex">
-              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>{t("adminUi.twoFaEnabledBadge")}</span>
-            </Badge>
+            <Link
+              href="/candidate/settings/security"
+              title={t("securityHub.quickLinkTooltip")}
+              aria-label={t("securityHub.adminQuickLinkLabel")}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--status-success)]/30 bg-[var(--status-success-soft)] px-2.5 text-xs font-medium text-[var(--status-success-text)] transition-colors duration-150 hover:border-[var(--status-success)]/50 hover:bg-[var(--accent-primary-soft)]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden sm:inline">{t("securityHub.adminQuickLinkLabel")}</span>
+            </Link>
             <Badge variant="sky" className="hidden font-medium sm:inline-flex">
               {roleDisplayLabel}
             </Badge>

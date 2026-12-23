@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { companyReviews } from "@/db/schema";
 import { dispatchDueJobAlerts } from "@/features/candidate/engagement/service";
+import { dispatchRetentionReminders } from "@/features/notifications/retention-reminders";
 import {
   purgeExpiredAiAnalysisCache,
   purgeExpiredRejectedCvs,
@@ -73,6 +74,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
       .returning({ id: companyReviews.id });
     const clearedReviewEditWindows = clearedReviews.length;
     const jobAlerts = await dispatchDueJobAlerts(now);
+    const retentionReminders = await dispatchRetentionReminders(now);
 
     logger.info(
       {
@@ -82,6 +84,9 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         skillCountsUpdated: skillCounts.updatedSkillsCount,
         jobAlertsSent: jobAlerts.sentCount,
         jobAlertsChecked: jobAlerts.checkedCount,
+        retentionExpiringJobsNotified: retentionReminders.expiringJobsNotified,
+        retentionUnreviewedAppsNotified: retentionReminders.unreviewedAppsNotified,
+        retentionSavedJobsNotified: retentionReminders.savedJobsNotified,
         pdplPurgeScanned: pdplPurge.scannedCount,
         pdplPurgePurged: pdplPurge.purgedCount,
         pdplPurgeStorageDeleted: pdplPurge.storageDeletedCount,
@@ -100,6 +105,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         trustMetrics,
         skillCounts,
         jobAlerts,
+        retentionReminders,
         pdplPurge,
         expiredAiCacheDeletedCount: aiCachePurge.deletedCount,
         clearedReviewEditWindows,

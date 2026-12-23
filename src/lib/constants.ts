@@ -211,3 +211,14 @@ export const CV_TEMPLATE_IDS = ["classic_jake", "modern_tech", "compact_senior"]
 export type CvTemplateId = (typeof CV_TEMPLATE_IDS)[number];
 export const DEFAULT_CV_TEMPLATE_ID: CvTemplateId = "modern_tech";
 export const MAX_CV_BUILDER_BODY_BYTES = 64 * 1024;
+
+// v2.14-A Account Security, Views Analytics, Retention & VietQR SSOT Constants
+export const MAX_PAUSE_DEADLINE_EXTENSION_DAYS = 30;
+export const PUBLIC_JOB_VIEWS_MIN_DISPLAY = 10;
+export const JOB_VIEW_DEDUPE_TTL_SECONDS = 1800;
+export const NEW_DEVICE_SEEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const NEW_DEVICE_ALERT_DEDUPE_SECONDS = 24 * 60 * 60;
+export const NEW_DEVICE_SIGNUP_GRACE_MS = 2 * 60 * 1000;
+export const VIETQR_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+export const VIETQR_NOT_FOUND_CACHE_TTL_SECONDS = 60 * 60;
+export const VIETQR_TIMEOUT_MS = 5_000;

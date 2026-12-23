@@ -36,6 +36,13 @@
       "when": 1797760000000,
       "tag": "0004_company_reviews_and_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797930000000,
+      "tag": "0005_v214a_views_stats_and_pause_at",
+      "breakpoints": true
     }
   ]
 }

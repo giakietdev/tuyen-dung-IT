@@ -8,7 +8,10 @@ import {
   CheckCircle2,
   Clock,
   ImageUp,
+  Info,
+  Loader2,
   Save,
+  Search,
   Send,
   ShieldAlert,
   Trash2,
@@ -50,11 +53,13 @@ import {
   submitOrgForVerificationAction,
   updateCompanyProfileAction,
 } from "@/features/workspace/verification/actions";
+import { lookupBusinessTaxCodeAction } from "@/features/workspace/vietqr-actions";
+import type { VietQrBusinessInfo } from "@/features/workspace/vietqr-lookup";
 import { MAX_COMPANY_LOGO_SIZE_BYTES } from "@/lib/constants";
 import { resolveCompanyMapLocation, validateGoogleMapsInput } from "@/lib/google-maps";
-import { useT } from "@/components/i18n/locale-provider";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
 import type { MessageKey } from "@/lib/i18n";
-import { VN_LOCATIONS } from "@/lib/locations";
+import { formatCityLabel, VN_LOCATIONS } from "@/lib/locations";
 
 export interface CompanySettingsInitialData {
   id: string;
@@ -126,8 +131,11 @@ function renderStatusIcon(status: OrgVerificationStatus) {
   return <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />;
 }
 
+const VN_TAX_CODE_RE = /^\d{10}(?:-\d{3})?$/;
+
 export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFormProps) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
 
   const [verificationStatus, setVerificationStatus] = React.useState<OrgVerificationStatus>(
@@ -153,6 +161,9 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
   const [isRemovingLogo, setIsRemovingLogo] = React.useState(false);
   const [removeLogoDialogOpen, setRemoveLogoDialogOpen] = React.useState(false);
   const [isSubmittingVerification, setIsSubmittingVerification] = React.useState(false);
+  const [isLookingUpMst, setIsLookingUpMst] = React.useState(false);
+  const [vietQrPreview, setVietQrPreview] = React.useState<VietQrBusinessInfo | null>(null);
+  const [vietQrNotice, setVietQrNotice] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
   const logoFileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -283,6 +294,59 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleLookupTaxCode = async () => {
+    setVietQrNotice(null);
+    setVietQrPreview(null);
+    const normalized = taxCode.replace(/\s+/g, "").trim();
+    if (!VN_TAX_CODE_RE.test(normalized)) {
+      setVietQrNotice(t("vietqr.taxCodeInvalidError"));
+      return;
+    }
+
+    setIsLookingUpMst(true);
+    try {
+      const response = await lookupBusinessTaxCodeAction({ taxCode: normalized });
+      if (!response.ok) {
+        if (response.code === "RATE_LIMITED") {
+          setVietQrNotice(t("vietqr.rateLimitedMessage"));
+        } else if (response.code === "INVALID_TAX_CODE") {
+          setVietQrNotice(t("vietqr.taxCodeInvalidError"));
+        } else {
+          setVietQrNotice(t("vietqr.unavailableMessage"));
+        }
+        return;
+      }
+
+      if (response.result.status === "found") {
+        setVietQrPreview(response.result.business);
+      } else if (response.result.status === "not_found") {
+        setVietQrNotice(t("vietqr.notFoundMessage"));
+      } else {
+        setVietQrNotice(t("vietqr.unavailableMessage"));
+      }
+    } catch {
+      setVietQrNotice(t("vietqr.unavailableMessage"));
+    } finally {
+      setIsLookingUpMst(false);
+    }
+  };
+
+  const handleApplyVietQr = () => {
+    if (!vietQrPreview) {
+      return;
+    }
+    setName(vietQrPreview.legalName.slice(0, 120));
+    if (vietQrPreview.address) {
+      setAddress(vietQrPreview.address.slice(0, 240));
+    }
+    if (vietQrPreview.inferredCitySlug) {
+      setCitySlug(vietQrPreview.inferredCitySlug);
+    }
+    setTaxCode(vietQrPreview.taxCode);
+    setVietQrPreview(null);
+    setSuccessMessage(t("vietqr.appliedToast"));
   };
 
   const handleSubmitVerification = async () => {
@@ -459,15 +523,109 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="company-tax-code">{t("verification.taxCodeOptionalLabel")}</Label>
-              <Input
-                id="company-tax-code"
-                name="taxCode"
-                value={taxCode}
-                onChange={(e) => setTaxCode(e.target.value)}
-                placeholder="0101234567"
-                className="font-mono tabular-nums"
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  id="company-tax-code"
+                  name="taxCode"
+                  value={taxCode}
+                  onChange={(e) => {
+                    setTaxCode(e.target.value);
+                    setVietQrNotice(null);
+                  }}
+                  placeholder={t("vietqr.taxCodePlaceholder")}
+                  className="font-mono tabular-nums"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLookingUpMst || taxCode.trim().length === 0}
+                  onClick={() => void handleLookupTaxCode()}
+                  className="h-10 shrink-0"
+                >
+                  {isLookingUpMst ? (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{isLookingUpMst ? t("vietqr.lookingUp") : t("vietqr.lookupButton")}</span>
+                </Button>
+              </div>
+              {vietQrNotice ? (
+                <p role="status" className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{vietQrNotice}</span>
+                </p>
+              ) : null}
             </div>
+
+            {vietQrPreview ? (
+              <div
+                role="region"
+                aria-label={t("vietqr.foundBannerTitle")}
+                className="rounded-xl border border-[var(--accent-sky)]/30 bg-[var(--accent-sky-soft)]/50 p-3.5 text-xs sm:col-span-2"
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--accent-sky-text)]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("vietqr.foundBannerTitle")}</span>
+                </div>
+                <dl className="mt-2 space-y-1 text-[var(--text-secondary)]">
+                  <div>
+                    <dt className="inline font-medium text-[var(--text-primary)]">
+                      {t("vietqr.foundLegalNameLabel")}{" "}
+                    </dt>
+                    <dd className="inline">{vietQrPreview.legalName}</dd>
+                  </div>
+                  {vietQrPreview.shortName ? (
+                    <div>
+                      <dt className="inline font-medium text-[var(--text-primary)]">
+                        {t("vietqr.foundShortNameLabel")}{" "}
+                      </dt>
+                      <dd className="inline">{vietQrPreview.shortName}</dd>
+                    </div>
+                  ) : null}
+                  {vietQrPreview.address ? (
+                    <div>
+                      <dt className="inline font-medium text-[var(--text-primary)]">
+                        {t("vietqr.foundAddressLabel")}{" "}
+                      </dt>
+                      <dd className="inline">{vietQrPreview.address}</dd>
+                    </div>
+                  ) : null}
+                  {vietQrPreview.inferredCitySlug ? (
+                    <div>
+                      <dt className="inline font-medium text-[var(--text-primary)]">
+                        {t("vietqr.foundCityLabel")}{" "}
+                      </dt>
+                      <dd className="inline">
+                        {formatCityLabel(vietQrPreview.inferredCitySlug, locale)}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {vietQrPreview.statusText ? (
+                    <div>
+                      <dt className="inline font-medium text-[var(--text-primary)]">
+                        {t("vietqr.foundStatusLabel")}{" "}
+                      </dt>
+                      <dd className="inline">{vietQrPreview.statusText}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" onClick={handleApplyVietQr}>
+                    {t("vietqr.applyButton")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setVietQrPreview(null)}
+                  >
+                    {t("vietqr.dismissButton")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="company-city">{t("jobs.cityLabel")}</Label>
