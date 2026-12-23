@@ -1,8 +1,8 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.13 Full Bilingual EN/VI — Wave 3 & Hoàn tất 100% Nhóm A — DONE & LIVE**) · **Production Live:** `main` (`0a6a7c5`, **v2.13 LIVE**, deploy `dpl_6Jf1L27rFSi7aKiW77QJgDZntjj1`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.13 LIVE 100% trên `https://vnitjobs.me` (`main @ 0a6a7c5` · `0` DB migrations · `0` npm deps mới · `2,585/2,585` khóa VI/EN khớp 100% · `83/83` files · `639/639` tests PASS · `build` PASS · Local Browser QA `5/5` cụm PASS · Live Smoke `8/8` PASS · Vercel Runtime Logs `0` lỗi) — hoàn tất 3/3 Wave Nhóm A (`v2.11 + v2.12 + v2.13`)**
-- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0004`, **42/42 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0004`, `42/42 RLS`, `5/5` Drizzle ledger, `0` GIN bloat)**
+- **Nhánh đang phát triển:** `v2` (**v2.14-A Account Security Hub, Views Analytics, Retention Cron, HR Job Quality & VietQR MST — DONE & LIVE**) · **Production Live:** `main` (`6bb8e5b`, **v2.14-A LIVE**, deploy `dpl_9AmFkfynSpmLjuwZK9uF9cWXpk84`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.14-A LIVE 100% trên `https://vnitjobs.me` (`main @ 6bb8e5b` · Migration `0005` `43/43` RLS · `0` npm deps mới · `88/88` files · `669/669` tests PASS · `build` PASS · Local Playwright Visual QA 4/4 trụ cột PASS + vá P1 Upstash `secondaryStorage` `f792d78` · Live Smoke `10/10` PASS · Vercel Runtime Logs `0` lỗi)**
+- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0005`, **43/43 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0005`, `43/43 RLS`, `6/6` Drizzle ledger)**
 
 ## Tiến Độ Milestone 1
 
@@ -518,3 +518,27 @@ Triển khai qua `/swarm` 3 giai đoạn không xung đột + verifier độc l�
 - **Production Cutover LIVE (`main @ 0a6a7c5`, `dpl_6Jf1L27rFSi7aKiW77QJgDZntjj1`, `READY`, `sin1`, `0` DB migrations, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
   - Live Smoke `https://vnitjobs.me` (**8/8 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` mặc định `lang="vi"` (`hasSwitcher=true`), `/` với `Cookie: vnitjobs_locale=en` `lang="en"` (`Transparent IT Recruiting in Vietnam`, `hasHeroLead=true`, `noDupPhrase=true`), `/search` & `/salary` & `/companies` EN `200` (`lang="en"`), `POST /api/ai/copilot` (`locale: "en"`) `200` trả lời tiếng Anh chuẩn (`blocked: false`), `/candidate` unauth `307` + `X-Robots-Tag: noindex, nofollow`.
   - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_6Jf1L27rFSi7aKiW77QJgDZntjj1`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.14-A Account Security Hub, Views Analytics, Retention Cron, HR Job Quality & VietQR MST (`v2` → `main` · Migration `0005` `43/43` RLS · `0` npm Deps) — `DONE (LIVE)`
+
+Triển khai qua `/swarm` 3 giai đoạn không xung đột + Verifier độc lập + Local Playwright Visual QA & P1 Hardening (`befffce..f792d78`, **12 atomic commits** trên nhánh `v2`, `0` npm dependencies mới, `0` biến môi trường mới, ngân sách `\$0/tháng`):
+
+- **Trụ cột 1 — Account Security Hub:** Quản lý phiên đang hoạt động + thu hồi từ xa (không rò raw token, bump `users.updatedAt` diệt trễ `cookieCache` trong `0s`), Đổi mật khẩu (thu hồi phiên khác), hỗ trợ tài khoản OAuth-only thiết lập mật khẩu cục bộ qua server-only `setPassword`, Đổi email 2 bước (`changeEmail` + `verify-email`), tái tạo 2FA Backup Codes, Cảnh báo thiết bị mới Hybrid (In-App + Email, bỏ qua `<2m` đăng ký, dedupe 30d/24h, fail-open), cùng link nhanh từ `WorkspaceShell` & `AdminLayout`.
+- **Trụ cột 2 — Job Views Analytics & Retention Cron:** Migration zero-downtime `0005_v214a_views_stats_and_pause_at.sql` (`jobs.paused_at` + bảng `job_daily_stats` bật RLS `43/43`), `POST /api/jobs/[slug]/view` (chặn CSRF cross-origin, lọc bot, Upstash `SETNX` 30p chống F5 + bounded fallback, sequential `tx`), ẩn pill lượt xem công khai khi `< 10` và hiển thị khi `>= 10`; HR luôn xem chính xác + biểu đồ SVG 7/30 ngày (`JobAnalyticsSheet`); thông báo In-App cho người theo dõi công ty khi xuất bản tin lần đầu; 3 nhắc nhở Retention In-App (dedupe 7 ngày, `0` quota Resend) trong `/api/cron/daily`.
+- **Trụ cột 3 — 4 Quy tắc Chất lượng Tin tuyển dụng HR:** Hộp thoại Xem trước như ứng viên (`JobCandidatePreviewDialog` hiển thị đúng logo & huy hiệu `Verified Domain`, dùng `DOMParser` allowlist không `dangerouslySetInnerHTML`), cảnh báo trùng tin mềm có nút xác nhận tường minh, khóa cứng `job_screening_questions` (`409`) khi đã có ứng viên, gia hạn `deadline_at` theo thời gian tạm dừng (tối đa 30 ngày), và thông báo In-App cho ứng viên đang ứng tuyển khi sửa lương/địa điểm/hình thức làm việc.
+- **Trụ cột 4 — VietQR Free MST Lookup:** Tra cứu mã số thuế miễn phí qua `api.vietqr.io/v2/business/{taxCode}` (`5s` timeout, cache 7d/1h, fail-open) với thẻ gợi ý + nút Áp dụng tường minh trong `CreateOrgForm` & `CompanySettingsForm`.
+- **Hardening P1 từ Playwright QA (`f792d78`):** Chuẩn hóa giá trị JSON auto-deserialized từ `@upstash/redis` về `string | null` đúng contract Better Auth `SecondaryStorage` (vá dứt điểm lỗi trống danh sách phiên trên Upstash) và chia sẻ `globalThis` memory fallback giữa Route Handler & RSC ở local dev.
+
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.14-A (`v2 @ f792d78` → `main @ 6bb8e5b`)
+- `pnpm db:migrate`: **PASS** (`43/43` bảng công khai bật 100% RLS).
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings).
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors).
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**88/88 test files · 669/669 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, **5/5** `v213-i18n-parity.test.ts`, **8/8** `db-schema-constraints.test.ts`, **8/8** `rate-limit-redis-resilience.test.ts`, và **28/28** trên 5 bộ test mới `v214a-*`).
+- `pnpm build` (`next build`): **PASS** (`0` errors, `12/12` static pages).
+- Local Playwright Visual QA (`http://localhost:3000`, Desktop `1440×900` + Mobile `390×844`, VI & EN): **PASS 100%** cả 4 trụ cột (`0` console/page/5xx errors, `0` tràn ngang Mobile, Anti-F5 + bot filter xác minh trên DB thật, VietQR tra live MST `0100109106`).
+- **Production Cutover LIVE (`main @ 6bb8e5b`, `dpl_9AmFkfynSpmLjuwZK9uF9cWXpk84`, `READY`, `sin1`, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Supabase Cloud `hfgtywnktevcdicyhosr`: Migration `0005_v214a_views_stats_and_pause_at` applied (`43/43` RLS, `6/6` Drizzle ledger, `has_paused_at=true`, `has_job_daily_stats=true`).
+  - Live Smoke `https://vnitjobs.me` (**10/10 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` VI & EN `200`, `/search` & `/companies` `200`, `/candidate/settings/security` & `/workspace` & `/admin` unauth `307` + `X-Robots-Tag: noindex, nofollow`, `POST /api/jobs/.../view` bot-safe `200` (`counted: false`, `private, no-store`) & cross-origin CSRF `403` (`Forbidden origin`).
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_9AmFkfynSpmLjuwZK9uF9cWXpk84`): **`0` bản ghi lỗi**.
