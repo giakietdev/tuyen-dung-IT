@@ -10,6 +10,7 @@ import {
   candidateCvs,
   companyReviews,
   interviewerAvailabilitySlots,
+  jobDailyStats,
   jobs,
   offers,
   organizations,
@@ -120,8 +121,8 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe("PostgreSQL 42-table schema, constraints, triggers, and RLS", () => {
-  it("1. provisions exactly 42 physical tables in public with 100% RLS enabled", async () => {
+describe("PostgreSQL 43-table schema, constraints, triggers, and RLS", () => {
+  it("1. provisions exactly 43 physical tables in public with 100% RLS enabled", async () => {
     const result = await db.execute<{ tablename: string; relrowsecurity: boolean }>(sql`
       SELECT c.relname AS tablename, c.relrowsecurity
       FROM pg_class AS c
@@ -132,7 +133,7 @@ describe("PostgreSQL 42-table schema, constraints, triggers, and RLS", () => {
     `);
 
     const rows = result.rows;
-    expect(rows).toHaveLength(42);
+    expect(rows).toHaveLength(43);
 
     const tablesWithoutRls = rows.filter((row) => !row.relrowsecurity).map((row) => row.tablename);
     expect(tablesWithoutRls).toEqual([]);
@@ -532,5 +533,56 @@ describe("PostgreSQL 42-table schema, constraints, triggers, and RLS", () => {
       .where(and(eq(companyReviews.organizationId, org.id), publicVisibleReviewWhere(now)));
 
     expect(visibleRows.map((row) => row.id)).toEqual([visibleReview?.id]);
+  });
+
+  it("8. enforces job_daily_stats constraints (CHECK views >= 0, composite PK, ON DELETE CASCADE) and jobs.paused_at", async () => {
+    const org = await createTestOrg("daily-stats");
+    const pausedAt = new Date("2026-06-20T09:30:00Z");
+    const job = await createTestJob(org.id, "daily-stats", {
+      status: "paused",
+      pausedByEmployer: true,
+      pausedAt,
+    });
+
+    expect(job.pausedAt?.toISOString()).toBe(pausedAt.toISOString());
+
+    // 8a. Rejects negative views via chk_job_daily_stats_views_gte_0 (23514)
+    await expectPgErrorCode(
+      db.insert(jobDailyStats).values({
+        jobId: job.id,
+        statDate: "2026-06-20",
+        views: -1,
+      }),
+      "23514"
+    );
+
+    // 8b. Inserts valid daily stat and enforces composite PK (job_id, stat_date) (23505)
+    const [insertedStat] = await db
+      .insert(jobDailyStats)
+      .values({
+        jobId: job.id,
+        statDate: "2026-06-20",
+        views: 15,
+      })
+      .returning();
+    expect(insertedStat?.views).toBe(15);
+
+    await expectPgErrorCode(
+      db.insert(jobDailyStats).values({
+        jobId: job.id,
+        statDate: "2026-06-20",
+        views: 20,
+      }),
+      "23505"
+    );
+
+    // 8c. Cascades deletion when parent job is removed
+    await db.delete(jobs).where(eq(jobs.id, job.id));
+
+    const remainingStats = await db
+      .select({ jobId: jobDailyStats.jobId })
+      .from(jobDailyStats)
+      .where(eq(jobDailyStats.jobId, job.id));
+    expect(remainingStats).toEqual([]);
   });
 });

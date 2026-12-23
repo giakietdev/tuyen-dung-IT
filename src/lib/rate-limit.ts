@@ -40,7 +40,9 @@ export type RateLimitBucket =
   | "job_report"
   | "admin_user_ops"
   | "notifications_api"
-  | "github_sync";
+  | "github_sync"
+  | "job_view_ping"
+  | "vietqr_lookup";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -87,6 +89,8 @@ const BUCKET_POLICIES: Record<RateLimitBucket, BucketPolicy> = {
   admin_user_ops: { limit: 30, windowMs: 3_600_000, upstashWindow: "3600 s" },
   notifications_api: { limit: 120, windowMs: 60_000, upstashWindow: "60 s" },
   github_sync: { limit: 10, windowMs: 3_600_000, upstashWindow: "3600 s" },
+  job_view_ping: { limit: 120, windowMs: 60_000, upstashWindow: "60 s" },
+  vietqr_lookup: { limit: 20, windowMs: 3_600_000, upstashWindow: "3600 s" },
 };
 
 export const MAX_RATE_LIMIT_ENTRIES = 10_000;

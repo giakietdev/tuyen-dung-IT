@@ -25,6 +25,7 @@ import {
 } from "./candidate";
 import {
   jobCollaborators,
+  jobDailyStats,
   jobPipelineStages,
   jobs,
   jobScreeningQuestions,
@@ -117,6 +118,7 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
   screeningQuestions: many(jobScreeningQuestions),
   pipelineStages: many(jobPipelineStages),
   collaborators: many(jobCollaborators),
+  dailyStats: many(jobDailyStats),
   applications: many(applications),
   savedBy: many(savedJobs),
 }));
@@ -137,6 +139,10 @@ export const jobPipelineStagesRelations = relations(jobPipelineStages, ({ one })
 export const jobCollaboratorsRelations = relations(jobCollaborators, ({ one }) => ({
   job: one(jobs, { fields: [jobCollaborators.jobId], references: [jobs.id] }),
   user: one(users, { fields: [jobCollaborators.userId], references: [users.id] }),
+}));
+
+export const jobDailyStatsRelations = relations(jobDailyStats, ({ one }) => ({
+  job: one(jobs, { fields: [jobDailyStats.jobId], references: [jobs.id] }),
 }));
 
 export const candidateProfilesRelations = relations(candidateProfiles, ({ one }) => ({

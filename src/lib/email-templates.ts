@@ -1353,3 +1353,153 @@ export function renderUserModerationEmail(
     text,
   };
 }
+
+export function renderChangeEmailConfirmationEmail(params: {
+  userName: string;
+  currentEmail: string;
+  newEmail: string;
+  confirmUrl: string;
+}): RenderedEmail {
+  const safeUserName = escapeHtml(params.userName);
+  const safeCurrentEmail = escapeHtml(params.currentEmail);
+  const safeNewEmail = escapeHtml(params.newEmail);
+  const cleanConfirmUrl = resolveAbsoluteEmailActionUrl(params.confirmUrl);
+  const safeConfirmUrl = escapeHtml(cleanConfirmUrl);
+
+  const subject = "[VN.ITJobs] Xác nhận yêu cầu thay đổi địa chỉ email tài khoản";
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#111827;">Xác nhận đổi địa chỉ email (Bước 1/2)</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeUserName}</strong>, chúng tôi nhận được yêu cầu thay đổi địa chỉ email tài khoản <strong>VN.ITJobs</strong> của bạn:
+    </p>
+    <div style="margin:16px 0;padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;line-height:1.6;color:#92400e;">
+      <div><strong>Email hiện tại:</strong> ${safeCurrentEmail}</div>
+      <div style="margin-top:6px;"><strong>Email mới dự kiến:</strong> ${safeNewEmail}</div>
+    </div>
+    <p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#4b5563;">
+      Sau khi bạn xác nhận ở bước này, hệ thống sẽ gửi tiếp một liên kết xác minh tới địa chỉ email mới để hoàn tất quá trình đổi email.
+    </p>
+    <p style="margin:20px 0;">
+      <a href="${safeConfirmUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xác nhận đổi địa chỉ email
+      </a>
+    </p>
+    <p style="margin:0 0 12px;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">
+      Hoặc mở liên kết: ${safeConfirmUrl}
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#991b1b;">
+      Nếu bạn <strong>không</strong> thực hiện yêu cầu này, tuyệt đối không bấm vào liên kết trên và hãy đổi mật khẩu ngay trong mục Bảo mật tài khoản.
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.userName},`,
+    `Yêu cầu đổi email tài khoản từ ${params.currentEmail} sang ${params.newEmail} (Bước 1/2).`,
+    `Xác nhận yêu cầu tại: ${cleanConfirmUrl}`,
+    `Sau khi xác nhận, một liên kết xác minh sẽ được gửi tới địa chỉ email mới.`,
+    `Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email và đổi mật khẩu ngay lập tức.`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderChangeEmailVerificationEmail(params: {
+  userName: string;
+  newEmail: string;
+  verifyUrl: string;
+}): RenderedEmail {
+  const safeUserName = escapeHtml(params.userName);
+  const safeNewEmail = escapeHtml(params.newEmail);
+  const cleanVerifyUrl = resolveAbsoluteEmailActionUrl(params.verifyUrl);
+  const safeVerifyUrl = escapeHtml(cleanVerifyUrl);
+
+  const subject = "[VN.ITJobs] Xác minh địa chỉ email mới để hoàn tất thay đổi";
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#059669;">Xác minh địa chỉ email mới (Bước 2/2)</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeUserName}</strong>, vui lòng xác minh địa chỉ email mới <strong>${safeNewEmail}</strong> để hoàn tất việc cập nhật tài khoản <strong>VN.ITJobs</strong> của bạn.
+    </p>
+    <p style="margin:20px 0;">
+      <a href="${safeVerifyUrl}" style="display:inline-block;padding:12px 20px;background-color:#059669;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Xác minh email mới
+      </a>
+    </p>
+    <p style="margin:0 0 12px;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">
+      Hoặc mở liên kết: ${safeVerifyUrl}
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">
+      Nếu bạn không thực hiện yêu cầu này, bạn có thể bỏ qua email — địa chỉ email hiện tại của tài khoản sẽ không thay đổi.
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.userName},`,
+    `Vui lòng xác minh địa chỉ email mới ${params.newEmail} (Bước 2/2) để hoàn tất thay đổi tài khoản:`,
+    cleanVerifyUrl,
+    `Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
+
+export function renderNewDeviceLoginEmail(params: {
+  userName: string;
+  deviceLabel: string;
+  maskedIp: string;
+  loginTimeVi: string;
+  securityUrl: string;
+}): RenderedEmail {
+  const safeUserName = escapeHtml(params.userName);
+  const safeDeviceLabel = escapeHtml(params.deviceLabel);
+  const safeMaskedIp = escapeHtml(params.maskedIp);
+  const safeLoginTime = escapeHtml(params.loginTimeVi);
+  const cleanSecurityUrl = resolveAbsoluteEmailActionUrl(params.securityUrl);
+  const safeSecurityUrl = escapeHtml(cleanSecurityUrl);
+
+  const subject = "[VN.ITJobs] Cảnh báo đăng nhập từ thiết bị mới";
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:20px;color:#d97706;">Phát hiện đăng nhập từ thiết bị mới</h1>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#374151;">
+      Xin chào <strong>${safeUserName}</strong>, tài khoản <strong>VN.ITJobs</strong> của bạn vừa được đăng nhập từ một thiết bị hoặc trình duyệt mới:
+    </p>
+    <div style="margin:16px 0;padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;line-height:1.6;color:#92400e;">
+      <div><strong>Thiết bị / Trình duyệt:</strong> ${safeDeviceLabel}</div>
+      <div style="margin-top:6px;"><strong>Địa chỉ IP (đã che):</strong> ${safeMaskedIp}</div>
+      <div style="margin-top:6px;"><strong>Thời gian:</strong> ${safeLoginTime}</div>
+    </div>
+    <p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#4b5563;">
+      Nếu đây là bạn, không cần thực hiện thêm thao tác nào. Nếu bạn không nhận ra hoạt động này, hãy mở Trung tâm Bảo mật để đăng xuất thiết bị lạ và đổi mật khẩu ngay lập tức.
+    </p>
+    <p style="margin:20px 0;">
+      <a href="${safeSecurityUrl}" style="display:inline-block;padding:12px 20px;background-color:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
+        Kiểm tra thiết bị &amp; Bảo mật tài khoản
+      </a>
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">
+      Hoặc mở liên kết: ${safeSecurityUrl}
+    </p>`;
+
+  const text = [
+    `VN.ITJobs (${APP_DOMAIN})`,
+    `Xin chào ${params.userName},`,
+    `Tài khoản VN.ITJobs của bạn vừa đăng nhập từ thiết bị mới:`,
+    `- Thiết bị / Trình duyệt: ${params.deviceLabel}`,
+    `- Địa chỉ IP (đã che): ${params.maskedIp}`,
+    `- Thời gian: ${params.loginTimeVi}`,
+    `Nếu không phải bạn, hãy thu hồi phiên đăng nhập và đổi mật khẩu ngay tại: ${cleanSecurityUrl}`,
+  ].join("\n");
+
+  return {
+    subject,
+    html: wrapEditorialLayout(subject, bodyHtml),
+    text,
+  };
+}
