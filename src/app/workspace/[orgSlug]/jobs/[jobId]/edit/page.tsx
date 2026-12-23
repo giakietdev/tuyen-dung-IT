@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
-import { skills } from "@/db/schema";
+import { organizations, skills } from "@/db/schema";
 import { ForbiddenError, requireOrgMember, UnauthorizedError } from "@/features/auth/guards";
 import { JobForm } from "@/features/workspace/jobs/components/job-form";
 import { getWorkspaceJobDetail, JOB_WRITE_ROLES } from "@/features/workspace/jobs/service";
@@ -66,7 +66,7 @@ export default async function EditWorkspaceJobPage({ params }: EditWorkspaceJobP
     throw error;
   }
 
-  const [job, skillsCatalog] = await Promise.all([
+  const [job, skillsCatalog, [orgMeta]] = await Promise.all([
     getWorkspaceJobDetail(ctx, jobId),
     db
       .select({
@@ -77,6 +77,14 @@ export default async function EditWorkspaceJobPage({ params }: EditWorkspaceJobP
       })
       .from(skills)
       .orderBy(asc(skills.name)),
+    db
+      .select({
+        logoUrl: organizations.logoUrl,
+        verifiedEmailDomains: organizations.verifiedEmailDomains,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, ctx.organization.id))
+      .limit(1),
   ]);
 
   if (!job) {
@@ -98,6 +106,9 @@ export default async function EditWorkspaceJobPage({ params }: EditWorkspaceJobP
 
       <JobForm
         orgSlug={ctx.organization.slug}
+        orgName={ctx.organization.name}
+        orgLogoUrl={orgMeta?.logoUrl ?? null}
+        hasVerifiedDomain={(orgMeta?.verifiedEmailDomains.length ?? 0) > 0}
         mode="edit"
         initialJob={job}
         skillsCatalog={skillsCatalog}
