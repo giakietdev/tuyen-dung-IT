@@ -115,23 +115,53 @@ function setBoundedMemoryEntry(
   store.set(key, { value, expiresAt });
 }
 
+const globalForSecondaryStorage = globalThis as typeof globalThis & {
+  __vnitjobsBetterAuthSecondaryMemory?: Map<string, MemoryEntry>;
+};
+
+export function normalizeSecondaryStorageValue(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+export interface SecondaryStorageOptions {
+  /**
+   * When true, shares the local fallback Map across module instances via `globalThis`
+   * so Next.js dev Route Handlers and RSC chunks read the same in-memory sessions.
+   */
+  sharedMemory?: boolean;
+  /** Optional dependency override for deterministic unit testing. */
+  getClient?: () => Redis | null;
+}
+
 /**
  * Better Auth secondaryStorage adapter using Upstash Redis in production
  * with bounded timeout + fail-open fallback to a bounded in-memory TTL Map.
  */
-export function createBetterAuthSecondaryStorage(): SecondaryStorage {
-  const memoryStore = new Map<string, MemoryEntry>();
+export function createBetterAuthSecondaryStorage(
+  options?: SecondaryStorageOptions
+): SecondaryStorage {
+  const resolveClient = options?.getClient ?? getRedisClient;
+  const memoryStore = options?.sharedMemory
+    ? (globalForSecondaryStorage.__vnitjobsBetterAuthSecondaryMemory ??
+      (globalForSecondaryStorage.__vnitjobsBetterAuthSecondaryMemory = new Map<
+        string,
+        MemoryEntry
+      >()))
+    : new Map<string, MemoryEntry>();
 
   return {
     async get(key: string): Promise<string | null> {
-      const redis = getRedisClient();
+      const redis = resolveClient();
       if (redis) {
         try {
           const value = await withRedisTimeout(
-            redis.get<string>(key),
+            redis.get<unknown>(key),
             "secondaryStorage.get"
           );
-          return value ?? null;
+          return normalizeSecondaryStorageValue(value);
         } catch (err) {
           logger.warn(
             { err },
@@ -144,7 +174,7 @@ export function createBetterAuthSecondaryStorage(): SecondaryStorage {
     },
 
     async set(key: string, value: string, ttl?: number): Promise<void> {
-      const redis = getRedisClient();
+      const redis = resolveClient();
       if (redis) {
         try {
           const op =
@@ -165,7 +195,7 @@ export function createBetterAuthSecondaryStorage(): SecondaryStorage {
     },
 
     async delete(key: string): Promise<void> {
-      const redis = getRedisClient();
+      const redis = resolveClient();
       if (redis) {
         try {
           await withRedisTimeout(redis.del(key), "secondaryStorage.delete");

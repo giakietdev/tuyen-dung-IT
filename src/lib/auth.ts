@@ -24,6 +24,7 @@ import { sendEmail } from "@/lib/mail";
 import {
   createBetterAuthSecondaryStorage,
   getRedisClient,
+  normalizeSecondaryStorageValue,
   withRedisTimeout,
 } from "@/lib/redis";
 
@@ -65,7 +66,7 @@ function evictLocalCountersIfFull(store: Map<string, MemoryCounter>, now: number
  * with bounded Upstash timeouts and fail-open local fallbacks.
  */
 function buildAuthSecondaryStorage() {
-  const base = createBetterAuthSecondaryStorage();
+  const base = createBetterAuthSecondaryStorage({ sharedMemory: true });
   const localCounters = new Map<string, MemoryCounter>();
 
   return {
@@ -77,10 +78,10 @@ function buildAuthSecondaryStorage() {
       if (redis) {
         try {
           const value = await withRedisTimeout(
-            redis.getdel<string>(key),
+            redis.getdel<unknown>(key),
             "authSecondaryStorage.getAndDelete"
           );
-          return value ?? null;
+          return normalizeSecondaryStorageValue(value);
         } catch (err) {
           logger.warn(
             { err },
