@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,7 +13,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
-import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import {
   NavAtsCraftIcon,
   NavAvailabilityCraftIcon,
@@ -42,6 +42,11 @@ import { NotificationBell } from "@/features/notifications/components/notificati
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
+
+const DynamicLoginWelcomeSplash = dynamic(
+  () => import("@/components/motion/login-welcome-splash").then((mod) => mod.LoginWelcomeSplash),
+  { ssr: false },
+);
 
 export type WorkspaceMemberRole = "owner" | "company_admin" | "recruiter" | "hiring_manager";
 
@@ -386,7 +391,7 @@ export function WorkspaceShell({
           <main className={cn("flex-1", isFullBleedAts ? "p-0" : "p-4 sm:p-6")}>{children}</main>
         </div>
       </div>
-      <LoginWelcomeSplash
+      <DynamicLoginWelcomeSplash
         userName={userName}
         role="workspace"
         roleLabel={t("workspaceUi.welcomeRoleLabel", { orgName: org.name })}

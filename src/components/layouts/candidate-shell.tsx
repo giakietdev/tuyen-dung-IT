@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -16,14 +17,21 @@ import {
   NavSecurityCraftIcon,
 } from "@/components/icons/craft-icons";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
-import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
-import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
+import {
+  LazyCopilotDrawer,
+  preloadCopilotDrawer,
+} from "@/features/ai/components/lazy-copilot-drawer";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
+
+const DynamicLoginWelcomeSplash = dynamic(
+  () => import("@/components/motion/login-welcome-splash").then((mod) => mod.LoginWelcomeSplash),
+  { ssr: false },
+);
 
 export interface CandidateShellUser {
   name: string;
@@ -192,6 +200,8 @@ export function CandidateShell({
             <button
               type="button"
               onClick={() => setCopilotOpen(true)}
+              onMouseEnter={preloadCopilotDrawer}
+              onFocus={preloadCopilotDrawer}
               className="inline-flex h-9 w-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-0 text-[13px] font-medium text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.05)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] sm:w-auto sm:px-3"
             >
               <CopilotCompassMark className="h-4 w-4 shrink-0" />
@@ -249,8 +259,8 @@ export function CandidateShell({
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </main>
-      <CopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />
-      <LoginWelcomeSplash
+      <LazyCopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />
+      <DynamicLoginWelcomeSplash
         userName={user.name}
         role="candidate"
         initialOpen={initialWelcomeOpen}

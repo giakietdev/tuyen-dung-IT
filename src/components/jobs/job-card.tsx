@@ -87,6 +87,7 @@ export function JobCard({
       <div className="flex min-w-0 flex-1 items-start gap-4">
         <Link
           href={`/companies/${job.organization.slug}`}
+          prefetch={false}
           aria-hidden="true"
           tabIndex={-1}
           className="shrink-0"
@@ -106,6 +107,7 @@ export function JobCard({
             <h3 className="text-base font-semibold leading-relaxed text-[var(--text-primary)]">
               <Link
                 href={`/jobs/${job.slug}`}
+                prefetch={false}
                 className="inline-flex items-center gap-1 transition-colors duration-150 group-hover:text-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
               >
                 <span>{job.title}</span>
@@ -132,6 +134,7 @@ export function JobCard({
           <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
             <Link
               href={`/companies/${job.organization.slug}`}
+              prefetch={false}
               className="font-medium text-[var(--text-primary)] transition-colors duration-150 hover:text-[var(--accent-primary)]"
             >
               {job.organization.name}
@@ -188,6 +191,7 @@ export function JobCard({
                   <Link
                     key={skill.id}
                     href={`/viec-lam-it/${skill.canonicalSlug}`}
+                    prefetch={false}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--bg-surface)]",
                       skillTone.hoverLight,
@@ -239,6 +243,7 @@ export function JobCard({
         {isGrid && !showSaveButton && !showCompareButton ? (
           <Link
             href={`/jobs/${job.slug}`}
+            prefetch={false}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors duration-150 group-hover:border-[#a7f3d0] group-hover:bg-[#ecfdf5] group-hover:text-[#065f46]"
           >
             <span>{t("publicUi.detailsCta")}</span>

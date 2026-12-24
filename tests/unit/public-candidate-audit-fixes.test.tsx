@@ -279,7 +279,7 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
     expect(blogLinks.some((link) => link.getAttribute("aria-current") === "page")).toBe(true);
   });
 
-  it("highlights CandidateShell overview, following/alerts under saved tab, and mounts CopilotDrawer", () => {
+  it("highlights CandidateShell overview, following/alerts under saved tab, and mounts CopilotDrawer", async () => {
     expect(
       isCandidateNavActive("/candidate", { href: "/candidate", exact: true }),
     ).toBe(true);
@@ -315,7 +315,7 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
 
     // ⌘K opens CopilotDrawer inside CandidateShell
     fireEvent.keyDown(window, { key: "k", metaKey: true });
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 });
 
