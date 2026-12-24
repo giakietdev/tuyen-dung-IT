@@ -145,11 +145,14 @@ export function TeamMembersTable({
       }
       setRoleOverrides((prev) => ({ ...prev, [member.id]: nextRole }));
       toast.success(
-        `Đã cập nhật vai trò của ${member.name} thành ${t(WORKSPACE_ROLE_LABEL_KEYS[nextRole])}.`,
+        t("wsFull.teamMembers.roleUpdatedToast", {
+          name: member.name,
+          role: t(WORKSPACE_ROLE_LABEL_KEYS[nextRole]),
+        }),
       );
       router.refresh();
     } catch {
-      toast.error("Không thể cập nhật vai trò thành viên lúc này.");
+      toast.error(t("wsFull.teamMembers.roleUpdateError"));
     } finally {
       setUpdatingMemberId(null);
     }
@@ -168,10 +171,10 @@ export function TeamMembersTable({
       }
       setRemovedMemberIds((prev) => ({ ...prev, [member.id]: true }));
       setMemberPendingRemoval(null);
-      toast.success(`Đã xóa ${member.name} khỏi workspace.`);
+      toast.success(t("wsFull.teamMembers.memberRemovedToast", { name: member.name }));
       router.refresh();
     } catch {
-      toast.error("Không thể xóa thành viên lúc này.");
+      toast.error(t("wsFull.teamMembers.memberRemoveError"));
     } finally {
       setRemovingMemberId(null);
     }
@@ -185,10 +188,10 @@ export function TeamMembersTable({
         toast.error(result.error);
         return;
       }
-      toast.success(`Đã thu hồi lời mời gửi tới ${email}.`);
+      toast.success(t("wsFull.teamMembers.inviteRevokedToast", { email }));
       router.refresh();
     } catch {
-      toast.error("Không thể thu hồi lời mời lúc này.");
+      toast.error(t("wsFull.teamMembers.inviteRevokeError"));
     } finally {
       setRevokingId(null);
     }
@@ -205,14 +208,14 @@ export function TeamMembersTable({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Thành viên đang hoạt động</span>
+              <span>{t("wsFull.teamMembers.activeMembersTitle")}</span>
             </CardTitle>
             <CardDescription>
-              Quản lý vai trò và quyền truy cập của từng thành viên trong workspace.
+              {t("wsFull.teamMembers.activeMembersDescription")}
             </CardDescription>
           </div>
           <Badge variant="secondary" className="tabular-nums">
-            {visibleMembers.length} thành viên
+            {t("wsFull.teamMembers.membersCountBadge", { count: visibleMembers.length })}
           </Badge>
         </CardHeader>
         <CardContent>
@@ -247,7 +250,7 @@ export function TeamMembersTable({
                           <span>{member.name}</span>
                           {isSelf ? (
                             <span className="text-[11px] font-normal text-[var(--text-muted)]">
-                              (Bạn)
+                              {t("wsFull.common.youSuffix")}
                             </span>
                           ) : null}
                         </div>
@@ -260,7 +263,9 @@ export function TeamMembersTable({
                               {t(WORKSPACE_ROLE_LABEL_KEYS[member.role])}
                             </Badge>
                             <select
-                              aria-label={`Đổi vai trò của ${member.name}`}
+                              aria-label={t("wsFull.teamMembers.changeRoleAria", {
+                                name: member.name,
+                              })}
                               value={member.role}
                               disabled={isUpdating || isRemoving}
                               onChange={(event) =>
@@ -292,7 +297,9 @@ export function TeamMembersTable({
                             {member.workEmail}
                           </span>
                         ) : (
-                          <span className="text-[var(--text-muted)]">Chưa gắn</span>
+                          <span className="text-[var(--text-muted)]">
+                            {t("wsFull.teamMembers.workEmailUnset")}
+                          </span>
                         )}
                       </td>
                       <td className="px-3 py-3 text-right text-xs text-[var(--text-muted)] tabular-nums">
@@ -322,7 +329,7 @@ export function TeamMembersTable({
                                   aria-hidden="true"
                                 />
                               )}
-                              <span>Xóa</span>
+                              <span>{t("wsFull.common.delete")}</span>
                             </Button>
                           ) : (
                             <span className="text-xs text-[var(--text-muted)]">—</span>
@@ -347,20 +354,20 @@ export function TeamMembersTable({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Lời mời đang chờ xác nhận</span>
+              <span>{t("wsFull.teamMembers.pendingInvitesTitle")}</span>
             </CardTitle>
             <CardDescription>
-              Lời mời có hiệu lực trong 7 ngày kể từ thời điểm gửi.
+              {t("wsFull.teamMembers.pendingInvitesDescription")}
             </CardDescription>
           </div>
           <Badge variant="outline" className="tabular-nums">
-            {pendingInvitations.length} đang chờ
+            {t("wsFull.teamMembers.pendingCountBadge", { count: pendingInvitations.length })}
           </Badge>
         </CardHeader>
         <CardContent>
           {pendingInvitations.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[var(--border-default)] bg-[var(--bg-subtle)]/50 px-4 py-8 text-center text-sm text-[var(--text-muted)]">
-              Chưa có lời mời nào đang chờ xử lý.
+              {t("wsFull.teamMembers.noPendingInvites")}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -420,7 +427,7 @@ export function TeamMembersTable({
                                   aria-hidden="true"
                                 />
                               )}
-                              <span>Thu hồi</span>
+                              <span>{t("wsFull.teamMembers.revokeButton")}</span>
                             </Button>
                           </td>
                         ) : null}
@@ -444,14 +451,13 @@ export function TeamMembersTable({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Xác nhận xóa thành viên?</DialogTitle>
+            <DialogTitle>{t("wsFull.teamMembers.removeDialogTitle")}</DialogTitle>
             <DialogDescription>
-              Thành viên{" "}
+              {t("wsFull.teamMembers.removeDialogDescPrefix")}{" "}
               <span className="font-semibold text-[var(--text-primary)]">
                 {memberPendingRemoval?.name}
               </span>{" "}
-              ({memberPendingRemoval?.email}) sẽ bị thu hồi toàn bộ quyền truy cập vào workspace này
-              ngay lập tức.
+              ({memberPendingRemoval?.email}) {t("wsFull.teamMembers.removeDialogDescSuffix")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -474,7 +480,9 @@ export function TeamMembersTable({
                 }
               }}
             >
-              {removingMemberId !== null ? "Đang xóa..." : "Xác nhận xóa thành viên"}
+              {removingMemberId !== null
+                ? t("wsFull.common.deleting")
+                : t("wsFull.teamMembers.confirmRemoveButton")}
             </Button>
           </DialogFooter>
         </DialogContent>

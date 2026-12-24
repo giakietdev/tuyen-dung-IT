@@ -337,7 +337,7 @@ export function AtsWorkspace({
               >
                 {jobs.map((job) => (
                   <option key={job.id} value={job.id}>
-                    {job.title} ({job.totalApplicantsCount} HS)
+                    {job.title} ({t("wsFull.common.hsCount", { count: job.totalApplicantsCount })})
                   </option>
                 ))}
               </select>
@@ -345,7 +345,10 @@ export function AtsWorkspace({
           </div>
 
           <Badge variant="sky" className="w-fit shrink-0 text-xs tabular-nums">
-            Tuyển {activeJob.hiredCount}/{activeJob.headcount}
+            {t("wsFull.common.hiredRatio", {
+              hired: activeJob.hiredCount,
+              headcount: activeJob.headcount,
+            })}
           </Badge>
         </div>
 
@@ -501,7 +504,7 @@ export function AtsWorkspace({
             />
           ) : (
             <div className="flex h-full items-center justify-center bg-[var(--bg-surface)] p-6 text-center text-xs text-[var(--text-muted)]">
-              Chọn ứng viên để xem Timeline, Scorecard, Lịch PV, Chat 1-1 và Offer.
+              {t("wsFull.atsWorkspace.selectApplicantRightRail")}
             </div>
           )}
         </div>
@@ -514,7 +517,7 @@ export function AtsWorkspace({
             <SheetHeader>
               <SheetTitle>{selectedApplication.candidate.name}</SheetTitle>
               <SheetDescription>
-                Timeline, Blind Scorecard, Lịch phỏng vấn, Chat 1-1 và Timed Offer
+                {t("wsFull.atsWorkspace.rightRailSheetDescription")}
               </SheetDescription>
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-hidden">
@@ -558,7 +561,7 @@ export function AtsWorkspace({
           <DialogHeader>
             <DialogTitle>{t("ats.shortcutsTitle")}</DialogTitle>
             <DialogDescription>
-              Duyệt nhanh danh sách hồ sơ mà không cần rời tay khỏi bàn phím. Phím tắt tự động tạm nghỉ khi bạn đang nhập liệu hoặc mở hộp thoại.
+              {t("wsFull.atsWorkspace.shortcutsDescription")}
             </DialogDescription>
           </DialogHeader>
 

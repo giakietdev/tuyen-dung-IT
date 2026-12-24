@@ -142,11 +142,11 @@ export function CreateOrgForm() {
         return;
       }
 
-      toast.success(`Đã tạo workspace cho ${result.orgName}.`);
+      toast.success(t("wsFull.createOrg.createdSuccessToast", { orgName: result.orgName }));
       router.push(`/workspace/${result.orgSlug}`);
       router.refresh();
     } catch {
-      const message = "Không thể tạo không gian công ty lúc này.";
+      const message = t("wsFull.createOrg.createError");
       setFormError(message);
       toast.error(message);
     } finally {
@@ -285,13 +285,13 @@ export function CreateOrgForm() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={nameId}>Tên công ty</Label>
+        <Label htmlFor={nameId}>{t("wsFull.createOrg.companyNameLabel")}</Label>
         <Input
           id={nameId}
           name="name"
           type="text"
           required
-          placeholder="VD: TechViet Labs"
+          placeholder={t("wsFull.createOrg.companyNamePlaceholder")}
           value={name}
           onChange={(event) => handleNameChange(event.target.value)}
           aria-invalid={fieldErrors.name ? "true" : "false"}
@@ -302,7 +302,7 @@ export function CreateOrgForm() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={slugId}>Đường dẫn Workspace (URL Slug)</Label>
+        <Label htmlFor={slugId}>{t("wsFull.createOrg.slugLabel")}</Label>
         <div className="flex items-center gap-2">
           <span className="shrink-0 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 py-2 font-mono text-xs text-[var(--text-muted)]">
             /workspace/
@@ -329,7 +329,7 @@ export function CreateOrgForm() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={websiteId}>Website công ty (không bắt buộc)</Label>
+        <Label htmlFor={websiteId}>{t("wsFull.createOrg.websiteLabel")}</Label>
         <Input
           id={websiteId}
           name="websiteUrl"
@@ -358,7 +358,7 @@ export function CreateOrgForm() {
 
       <p className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
         <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span>Bạn sẽ là Chủ sở hữu (Owner) và có thể mời thêm HR Recruiter / Hiring Manager.</span>
+        <span>{t("wsFull.createOrg.ownerHint")}</span>
       </p>
     </form>
   );

@@ -60,11 +60,11 @@ export function VerifiedDomainCard({
   const validateClientEmail = (emailValue: string): string | null => {
     const trimmed = emailValue.trim().toLowerCase();
     if (!trimmed || !trimmed.includes("@")) {
-      return "Vui lòng nhập địa chỉ email doanh nghiệp hợp lệ.";
+      return t("wsFull.verifiedDomain.invalidEmailError");
     }
     const domain = extractEmailDomain(trimmed);
     if (!domain || !domain.includes(".")) {
-      return "Địa chỉ email không đúng định dạng.";
+      return t("wsFull.verifiedDomain.malformedEmailError");
     }
     if (isFreeWebmailDomain(domain)) {
       return t("verification.freeWebmailBlocked");
@@ -97,7 +97,9 @@ export function VerifiedDomainCard({
       setOtp("");
       setStep("confirm");
       setSuccessMessage(
-        `Đã gửi mã OTP 6 chữ số tới ${workEmail.trim().toLowerCase()} (hiệu lực trong 10 phút).`
+        t("wsFull.verifiedDomain.otpSentSuccess", {
+          email: workEmail.trim().toLowerCase(),
+        })
       );
     } finally {
       setIsLoading(false);
@@ -111,7 +113,7 @@ export function VerifiedDomainCard({
 
     const trimmedOtp = otp.trim();
     if (!/^\d{6}$/.test(trimmedOtp)) {
-      setErrorMessage("Mã xác thực OTP phải gồm đúng 6 chữ số.");
+      setErrorMessage(t("wsFull.verifiedDomain.otpLengthError"));
       return;
     }
 
@@ -131,7 +133,7 @@ export function VerifiedDomainCard({
       setStep("request");
       setOtp("");
       setPendingDomain(null);
-      setSuccessMessage(`Đã xác minh thành công tên miền @${result.domain}.`);
+      setSuccessMessage(t("wsFull.verifiedDomain.verifiedSuccess", { domain: result.domain }));
       router.refresh();
     } finally {
       setIsLoading(false);
@@ -223,22 +225,23 @@ export function VerifiedDomainCard({
 
             <Button type="submit" disabled={isLoading}>
               <Mail className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>{isLoading ? "Đang gửi..." : t("verification.sendOtp")}</span>
+              <span>{isLoading ? t("wsFull.common.sending") : t("verification.sendOtp")}</span>
             </Button>
           </form>
         ) : (
           <form onSubmit={handleConfirmOtp} className="flex flex-col gap-4" noValidate>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
               <span>
-                Đang xác minh tên miền{" "}
+                {t("wsFull.verifiedDomain.verifyingDomainPrefix")}{" "}
                 <strong className="font-mono text-[var(--text-primary)]">
                   @{pendingDomain ?? extractEmailDomain(workEmail)}
                 </strong>{" "}
-                qua <span className="font-mono">{workEmail.trim().toLowerCase()}</span>
+                {t("wsFull.verifiedDomain.verifyingVia")}{" "}
+                <span className="font-mono">{workEmail.trim().toLowerCase()}</span>
               </span>
               <Button type="button" variant="ghost" size="sm" onClick={handleResetStep}>
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Đổi email khác</span>
+                <span>{t("wsFull.verifiedDomain.changeEmailButton")}</span>
               </Button>
             </div>
 
@@ -263,7 +266,7 @@ export function VerifiedDomainCard({
 
               <Button type="submit" disabled={isLoading}>
                 <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>{isLoading ? "Đang xác minh..." : t("verification.verifyDomain")}</span>
+                <span>{isLoading ? t("wsFull.common.verifying") : t("verification.verifyDomain")}</span>
               </Button>
             </div>
           </form>

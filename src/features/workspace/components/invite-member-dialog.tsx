@@ -33,22 +33,22 @@ export interface InviteMemberDialogProps {
 const ROLE_OPTIONS: ReadonlyArray<{
   value: InvitableOrgRole;
   labelKey: MessageKey;
-  description: string;
+  descriptionKey: MessageKey;
 }> = [
   {
     value: "company_admin",
     labelKey: "workspace.roles.company_admin",
-    description: "Quản trị hồ sơ công ty, thành viên, toàn bộ tin & ứng viên.",
+    descriptionKey: "wsFull.inviteMember.roleDescCompanyAdmin",
   },
   {
     value: "recruiter",
     labelKey: "workspace.roles.recruiter",
-    description: "Đăng tin, xử lý ứng viên, đặt lịch phỏng vấn và gửi offer.",
+    descriptionKey: "wsFull.inviteMember.roleDescRecruiter",
   },
   {
     value: "hiring_manager",
     labelKey: "workspace.roles.hiring_manager",
-    description: "Chỉ xem ứng viên thuộc các tin được phân công và chấm scorecard.",
+    descriptionKey: "wsFull.inviteMember.roleDescHiringManager",
   },
 ];
 
@@ -80,7 +80,7 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
 
     const parsed = inviteOrgMemberSchema.safeParse({ orgSlug, email, role });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Thông tin lời mời không hợp lệ.");
+      setError(parsed.error.issues[0]?.message ?? t("wsFull.inviteMember.invalidInviteError"));
       return;
     }
 
@@ -95,10 +95,10 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
 
       setCreatedAcceptPath(result.acceptPath);
       setEmail("");
-      toast.success(`Đã gửi lời mời tới ${parsed.data.email}.`);
+      toast.success(t("wsFull.inviteMember.sentSuccessToast", { email: parsed.data.email }));
       router.refresh();
     } catch {
-      const message = "Không thể gửi lời mời lúc này.";
+      const message = t("wsFull.inviteMember.sendError");
       setError(message);
       toast.error(message);
     } finally {
@@ -112,10 +112,10 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
         typeof window !== "undefined" ? `${window.location.origin}${acceptPath}` : acceptPath;
       await navigator.clipboard.writeText(fullUrl);
       setCopied(true);
-      toast.success("Đã sao chép liên kết lời mời.");
+      toast.success(t("wsFull.inviteMember.copySuccessToast"));
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Không thể sao chép liên kết.");
+      toast.error(t("wsFull.inviteMember.copyErrorToast"));
     }
   }
 
@@ -131,23 +131,23 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
     >
       <DialogTrigger className={buttonVariants({ variant: "default", size: "sm" })}>
         <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-        <span>Mời thành viên</span>
+        <span>{t("wsFull.inviteMember.triggerButton")}</span>
       </DialogTrigger>
 
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Mời thành viên vào {orgName}</DialogTitle>
+          <DialogTitle>{t("wsFull.inviteMember.dialogTitle", { orgName })}</DialogTitle>
           <DialogDescription>
-            Hệ thống sẽ gửi email mời tham gia workspace kèm liên kết xác nhận có hiệu lực 7 ngày.
+            {t("wsFull.inviteMember.dialogDescription")}
           </DialogDescription>
         </DialogHeader>
 
         {createdAcceptPath ? (
           <div className="mt-4 flex flex-col gap-4">
             <div className="rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] p-3.5 text-sm text-[var(--status-success-text)]">
-              <p className="font-semibold">Đã tạo và gửi email lời mời thành công.</p>
+              <p className="font-semibold">{t("wsFull.inviteMember.createdTitle")}</p>
               <p className="mt-1 text-xs">
-                Bạn cũng có thể sao chép trực tiếp liên kết bên dưới để gửi cho đồng nghiệp:
+                {t("wsFull.inviteMember.createdHint")}
               </p>
               <div className="mt-2.5 flex items-center gap-2">
                 <code
@@ -167,7 +167,7 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
                   ) : (
                     <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
                   )}
-                  <span>{copied ? "Đã chép" : "Sao chép"}</span>
+                  <span>{copied ? t("wsFull.common.copied") : t("wsFull.common.copy")}</span>
                 </Button>
               </div>
             </div>
@@ -178,10 +178,10 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
                 variant="outline"
                 onClick={() => setCreatedAcceptPath(null)}
               >
-                Mời thêm người khác
+                {t("wsFull.inviteMember.inviteAnotherButton")}
               </Button>
               <Button type="button" onClick={() => setOpen(false)}>
-                Xong
+                {t("wsFull.common.done")}
               </Button>
             </DialogFooter>
           </div>
@@ -202,21 +202,21 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
             ) : null}
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={emailId}>Email người được mời</Label>
+              <Label htmlFor={emailId}>{t("wsFull.inviteMember.emailLabel")}</Label>
               <Input
                 id={emailId}
                 name="email"
                 type="email"
                 spellCheck={false}
                 required
-                placeholder="recruiter@congty.vn"
+                placeholder={t("wsFull.inviteMember.emailPlaceholder")}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={roleId}>Vai trò trong workspace</Label>
+              <Label htmlFor={roleId}>{t("wsFull.inviteMember.roleLabel")}</Label>
               <select
                 id={roleId}
                 name="role"
@@ -236,7 +236,10 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
                 ))}
               </select>
               <p className="text-xs text-[var(--text-muted)]">
-                {ROLE_OPTIONS.find((item) => item.value === role)?.description}
+                {t(
+                  ROLE_OPTIONS.find((item) => item.value === role)?.descriptionKey ??
+                    "wsFull.inviteMember.roleDescRecruiter"
+                )}
               </p>
             </div>
 
@@ -255,7 +258,7 @@ export function InviteMemberDialog({ orgSlug, orgName }: InviteMemberDialogProps
                 ) : (
                   <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 )}
-                <span>{isPending ? t("common.loading") : "Gửi lời mời"}</span>
+                <span>{isPending ? t("common.loading") : t("wsFull.inviteMember.submitButton")}</span>
               </Button>
             </DialogFooter>
           </form>

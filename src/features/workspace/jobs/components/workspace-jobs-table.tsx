@@ -113,13 +113,13 @@ const WORKING_FORM_LABEL_KEYS: Record<WorkingForm, MessageKey> = {
   remote: "jobs.workingForms.remote",
 };
 
-const STATUS_TABS: readonly { key: StatusTabKey; label: string }[] = [
-  { key: "all", label: "Tất cả" },
-  { key: "published", label: "Đang hiển thị" },
-  { key: "pending_moderation", label: "Chờ duyệt" },
-  { key: "draft", label: "Bản nháp" },
-  { key: "paused", label: "Tạm dừng" },
-  { key: "closed", label: "Đã đóng / Từ chối" },
+const STATUS_TABS: readonly { key: StatusTabKey; labelKey: MessageKey }[] = [
+  { key: "all", labelKey: "wsFull.jobsTable.tabs.all" },
+  { key: "published", labelKey: "wsFull.jobsTable.tabs.published" },
+  { key: "pending_moderation", labelKey: "wsFull.jobsTable.tabs.pending_moderation" },
+  { key: "draft", labelKey: "wsFull.jobsTable.tabs.draft" },
+  { key: "paused", labelKey: "wsFull.jobsTable.tabs.paused" },
+  { key: "closed", labelKey: "wsFull.jobsTable.tabs.closed" },
 ];
 
 const CLOSED_READ_ONLY_STATUSES = new Set<JobStatus>([
@@ -158,7 +158,7 @@ export function WorkspaceJobsTable({
   quota,
   canWrite,
 }: WorkspaceJobsTableProps) {
-  const { t, intlLocale } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const numberFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
   const router = useRouter();
   const [statusOverrides, setStatusOverrides] = React.useState<
@@ -321,8 +321,8 @@ export function WorkspaceJobsTable({
         type: "success",
         message:
           res.result.status === "published"
-            ? `Đã xuất bản tin "${job.title}".`
-            : `Tin "${job.title}" đã được gửi vào hàng đợi kiểm duyệt Admin.`,
+            ? t("wsFull.jobsTable.publishedSuccess", { title: job.title })
+            : t("wsFull.jobsTable.moderationQueuedSuccess", { title: job.title }),
       });
       router.refresh();
     } finally {
@@ -360,7 +360,10 @@ export function WorkspaceJobsTable({
         return;
       }
       updateJobStatusLocal(job.id, res.result.status, res.result.pausedByEmployer);
-      setFeedback({ type: "success", message: `Đã tạm dừng tin "${job.title}".` });
+      setFeedback({
+        type: "success",
+        message: t("wsFull.jobsTable.pausedSuccess", { title: job.title }),
+      });
       router.refresh();
     } finally {
       setPendingJobId(null);
@@ -414,7 +417,10 @@ export function WorkspaceJobsTable({
         return;
       }
       updateJobStatusLocal(job.id, res.result.status, res.result.pausedByEmployer);
-      setFeedback({ type: "success", message: `Đã đóng tin "${job.title}".` });
+      setFeedback({
+        type: "success",
+        message: t("wsFull.jobsTable.closedSuccess", { title: job.title }),
+      });
       router.refresh();
     } finally {
       setPendingJobId(null);
@@ -435,22 +441,26 @@ export function WorkspaceJobsTable({
               <span>{t("jobs.quotaTitle")}</span>
             </div>
             <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-              {quota.activeJobsUsed}/{quota.activeJobsLimit} tin đang mở ·{" "}
-              {quota.monthlyPublishesUsed}/{quota.monthlyPublishesCap} lượt đăng / 30 ngày
+              {t("wsFull.jobsTable.quotaSummary", {
+                activeUsed: quota.activeJobsUsed,
+                activeLimit: quota.activeJobsLimit,
+                monthlyUsed: quota.monthlyPublishesUsed,
+                monthlyCap: quota.monthlyPublishesCap,
+              })}
             </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                <span>Tin đang mở</span>
+                <span>{t("wsFull.jobsTable.activeJobsLabel")}</span>
                 <span className="tabular-nums">
                   {quota.activeJobsUsed}/{quota.activeJobsLimit}
                 </span>
               </div>
               <div
                 role="progressbar"
-                aria-label="Hạn mức tin đang mở"
+                aria-label={t("wsFull.jobsTable.activeJobsAria")}
                 aria-valuenow={activeProgress.ariaNow}
                 aria-valuemin={0}
                 aria-valuemax={activeProgress.ariaMax}
@@ -479,7 +489,7 @@ export function WorkspaceJobsTable({
               <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span className="inline-flex items-center gap-1">
                   <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  Lượt đăng mới (30 ngày)
+                  {t("wsFull.jobsTable.monthlyPublishesLabel")}
                 </span>
                 <span className="tabular-nums">
                   {quota.monthlyPublishesUsed}/{quota.monthlyPublishesCap}
@@ -487,7 +497,7 @@ export function WorkspaceJobsTable({
               </div>
               <div
                 role="progressbar"
-                aria-label="Hạn mức lượt đăng 30 ngày"
+                aria-label={t("wsFull.jobsTable.monthlyPublishesAria")}
                 aria-valuenow={monthlyProgress.ariaNow}
                 aria-valuemin={0}
                 aria-valuemax={monthlyProgress.ariaMax}
@@ -532,7 +542,7 @@ export function WorkspaceJobsTable({
       <div className="flex flex-col gap-3 border-b border-[var(--border-default)] pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div
           role="tablist"
-          aria-label="Lọc tin theo trạng thái"
+          aria-label={t("wsFull.jobsTable.statusTablistAria")}
           className="flex flex-wrap items-center gap-1.5"
         >
           {STATUS_TABS.map((tab) => {
@@ -551,7 +561,7 @@ export function WorkspaceJobsTable({
                     : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                 )}
               >
-                <span>{tab.label}</span>
+                <span>{t(tab.labelKey)}</span>
                 <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs tabular-nums text-[var(--text-primary)]">
                   {tabCounts[tab.key]}
                 </span>
@@ -570,8 +580,8 @@ export function WorkspaceJobsTable({
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Tìm theo tiêu đề tin..."
-            aria-label="Tìm nhanh theo tiêu đề tin tuyển dụng"
+            placeholder={t("wsFull.jobsTable.searchPlaceholder")}
+            aria-label={t("wsFull.jobsTable.searchAria")}
             className="h-9 pl-9 text-sm"
           />
         </div>
@@ -583,15 +593,15 @@ export function WorkspaceJobsTable({
             <Briefcase className="h-8 w-8 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <p className="text-sm font-semibold text-[var(--text-primary)]">
               {searchQuery.trim()
-                ? "Không tìm thấy tin tuyển dụng khớp từ khóa"
-                : "Chưa có tin tuyển dụng nào trong mục này"}
+                ? t("wsFull.jobsTable.emptySearchTitle")
+                : t("wsFull.jobsTable.emptyTabTitle")}
             </p>
             <p className="max-w-md text-xs text-[var(--text-muted)]">
               {searchQuery.trim()
-                ? "Thử xóa bộ lọc từ khóa hoặc chuyển sang tab trạng thái khác."
+                ? t("wsFull.jobsTable.emptySearchHint")
                 : canWrite
-                  ? "Tạo tin tuyển dụng mới để bắt đầu tiếp nhận hồ sơ từ cộng đồng IT."
-                  : "Bạn sẽ thấy các tin tuyển dụng được phân công làm Hiring Manager tại đây."}
+                  ? t("wsFull.jobsTable.emptyWriteHint")
+                  : t("wsFull.jobsTable.emptyReadOnlyHint")}
             </p>
           </CardContent>
         </Card>
@@ -599,7 +609,7 @@ export function WorkspaceJobsTable({
         <div
           tabIndex={0}
           role="region"
-          aria-label="Danh sách tin tuyển dụng"
+          aria-label={t("wsFull.jobsTable.tableRegionAria")}
           className="overflow-x-auto md:rounded-xl md:border md:border-[var(--border-default)] md:bg-[var(--bg-surface)]"
         >
           <table className="block w-full border-collapse text-left text-sm md:table md:min-w-[720px]">
@@ -662,14 +672,16 @@ export function WorkspaceJobsTable({
                               className="inline-flex items-center text-[var(--status-warning)]"
                             >
                               <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                              <span className="sr-only">Đã khóa tiêu đề và cấp bậc</span>
+                              <span className="sr-only">{t("wsFull.jobsTable.roleLockedSrOnly")}</span>
                             </span>
                           ) : null}
                           {job.status === "published" ? (
                             <Link
                               href={`/jobs/${job.slug}`}
                               className="inline-flex items-center text-xs text-[var(--accent-primary)] hover:underline"
-                              aria-label={`Xem trang công khai của ${job.title}`}
+                              aria-label={t("wsFull.jobsTable.viewPublicJobAria", {
+                                title: job.title,
+                              })}
                             >
                               <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             </Link>
@@ -682,7 +694,7 @@ export function WorkspaceJobsTable({
                           <span>·</span>
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                            {formatCityLabel(job.citySlug)}
+                            {formatCityLabel(job.citySlug, locale)}
                           </span>
                         </div>
                         {isAdminHidden ? (
@@ -692,7 +704,9 @@ export function WorkspaceJobsTable({
                         ) : null}
                         {job.moderationReason ? (
                           <p className="mt-0.5 text-xs text-[var(--status-warning-text)]">
-                            Ghi chú kiểm duyệt: {job.moderationReason}
+                            {t("wsFull.jobsTable.moderationNote", {
+                              reason: job.moderationReason,
+                            })}
                           </p>
                         ) : null}
                       </div>
@@ -700,7 +714,7 @@ export function WorkspaceJobsTable({
 
                     <td className="mt-2.5 flex items-center justify-between gap-2 md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
                       <span className="text-xs font-medium text-[var(--text-muted)] md:hidden">
-                        Trạng thái
+                        {t("wsFull.jobsTable.mobileStatusLabel")}
                       </span>
                       <Badge
                         variant={isAdminHidden ? "warning" : STATUS_BADGE_VARIANT[job.status]}
@@ -712,7 +726,7 @@ export function WorkspaceJobsTable({
 
                     <td className="mt-2 flex items-baseline justify-between gap-2 md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
                       <span className="text-xs font-medium text-[var(--text-muted)] md:hidden">
-                        Mức lương
+                        {t("wsFull.jobsTable.mobileSalaryLabel")}
                       </span>
                       <div className="text-right md:text-left">
                         <div className="text-sm font-medium text-[var(--text-primary)] tabular-nums">
@@ -754,10 +768,13 @@ export function WorkspaceJobsTable({
                     <td className="mt-2.5 block md:mt-0 md:table-cell md:px-4 md:py-3.5 md:align-top">
                       <div className="flex items-center justify-between gap-2 md:block">
                         <div className="text-sm text-[var(--text-primary)] tabular-nums">
-                          {job.applicationsCount} hồ sơ
+                          {t("wsFull.common.applicantsCount", { count: job.applicationsCount })}
                         </div>
                         <div className="text-xs text-[var(--text-muted)] tabular-nums">
-                          Tuyển {job.hiredCount}/{job.headcount}
+                          {t("wsFull.common.hiredRatio", {
+                            hired: job.hiredCount,
+                            headcount: job.headcount,
+                          })}
                         </div>
                       </div>
                       <Link
@@ -794,7 +811,7 @@ export function WorkspaceJobsTable({
                               className={buttonVariants({ variant: "outline", size: "sm" })}
                             >
                               <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                              <span>Sửa</span>
+                              <span>{t("wsFull.common.edit")}</span>
                             </Link>
                           ) : null}
 
@@ -877,14 +894,13 @@ export function WorkspaceJobsTable({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Xác nhận đóng tin tuyển dụng?</DialogTitle>
+            <DialogTitle>{t("wsFull.jobsTable.closeDialogTitle")}</DialogTitle>
             <DialogDescription>
-              Tin{" "}
+              {t("wsFull.jobsTable.closeDialogDescPrefix")}{" "}
               <span className="font-semibold text-[var(--text-primary)]">
                 {jobPendingClose?.title}
               </span>{" "}
-              sẽ ngừng hiển thị công khai và không tiếp nhận hồ sơ ứng tuyển mới. Bạn vẫn có thể xem
-              hồ sơ đã nộp trong Mini-ATS.
+              {t("wsFull.jobsTable.closeDialogDescSuffix")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -908,7 +924,7 @@ export function WorkspaceJobsTable({
                 setJobPendingClose(null);
               }}
             >
-              Xác nhận đóng tin
+              {t("wsFull.jobsTable.confirmCloseButton")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -65,10 +65,10 @@ const LIFECYCLE_LABEL_KEY: Record<ApplicationLifecycleState, MessageKey> = {
   offer_declined: "applications.lifecycle.offer_declined",
 };
 
-const KNOCKOUT_FILTERS: readonly { value: KnockoutFilterOption; label: string }[] = [
-  { value: "all", label: "Tất cả" },
-  { value: "passed", label: "Đạt" },
-  { value: "failed", label: "Không đạt" },
+const KNOCKOUT_FILTERS: readonly { value: KnockoutFilterOption; labelKey: MessageKey }[] = [
+  { value: "all", labelKey: "wsFull.common.all" },
+  { value: "passed", labelKey: "wsFull.applicantList.knockoutPassed" },
+  { value: "failed", labelKey: "wsFull.applicantList.knockoutFailed" },
 ];
 
 const SORT_OPTIONS: readonly { value: ApplicantSortOption; labelKey: MessageKey }[] = [
@@ -138,7 +138,7 @@ export function AtsApplicantList({
 
   return (
     <section
-      aria-label="Danh sách ứng viên"
+      aria-label={t("wsFull.applicantList.sectionAria")}
       className="flex h-full min-h-0 flex-col bg-[var(--bg-surface)]"
     >
       {/* Search + Knockout Filter + Stage Select */}
@@ -161,17 +161,17 @@ export function AtsApplicantList({
 
         <div className="flex flex-col gap-1">
           <Label htmlFor="ats-stage-filter" className="sr-only">
-            Lọc theo vòng tuyển dụng
+            {t("wsFull.applicantList.stageFilterLabel")}
           </Label>
           <select
             id="ats-stage-filter"
-            aria-label="Lọc theo vòng tuyển dụng"
+            aria-label={t("wsFull.applicantList.stageFilterLabel")}
             value={selectedStageId ?? ""}
             onChange={(event) => onSelectStage(event.target.value || null)}
             className="flex h-9 w-full cursor-pointer items-center overflow-hidden whitespace-nowrap text-ellipsis rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium leading-normal text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-primary)] focus:outline-none"
           >
             <option value="" data-testid="stage-count-all" className="tabular-nums">
-              Tất cả vòng ({totalStageCount})
+              {t("wsFull.applicantList.allStagesOption", { count: totalStageCount })}
             </option>
             {stagesWithCounts.map((stage) => (
               <option
@@ -188,7 +188,7 @@ export function AtsApplicantList({
 
         <div
           role="group"
-          aria-label="Lọc theo câu hỏi Knockout"
+          aria-label={t("wsFull.applicantList.knockoutFilterAria")}
           className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1"
         >
           {KNOCKOUT_FILTERS.map((option) => {
@@ -206,7 +206,7 @@ export function AtsApplicantList({
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 )}
               >
-                {option.label}
+                {t(option.labelKey)}
               </button>
             );
           })}
@@ -215,7 +215,7 @@ export function AtsApplicantList({
         {onSortByChange ? (
           <div
             role="group"
-            aria-label="Sắp xếp ứng viên"
+            aria-label={t("wsFull.applicantList.sortGroupAria")}
             data-testid="ats-applicant-sort-group"
             className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1"
           >
@@ -278,7 +278,7 @@ export function AtsApplicantList({
               {t("ats.emptyApplicants")}
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Thử đổi vòng tuyển dụng hoặc xóa bộ lọc tìm kiếm.
+              {t("wsFull.applicantList.emptyHint")}
             </p>
           </div>
         ) : (
@@ -304,7 +304,9 @@ export function AtsApplicantList({
                     <input
                       type="checkbox"
                       data-testid={`bulk-select-${applicant.id}`}
-                      aria-label={`Chọn hồ sơ ${applicant.candidateName}`}
+                      aria-label={t("wsFull.applicantList.bulkSelectAria", {
+                        name: applicant.candidateName,
+                      })}
                       checked={isBulkChecked}
                       disabled={bulkCheckboxDisabled}
                       onChange={() => onToggleBulkSelect?.(applicant.id)}
@@ -327,8 +329,8 @@ export function AtsApplicantList({
                       {isUnviewed ? (
                         <span
                           className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
-                          title="Chưa xem hồ sơ"
-                          aria-label="Chưa xem hồ sơ"
+                          title={t("wsFull.applicantList.unviewedTitle")}
+                          aria-label={t("wsFull.applicantList.unviewedTitle")}
                         />
                       ) : null}
                       <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
@@ -414,7 +416,7 @@ export function AtsApplicantList({
                     {applicant.interviewRoundsCount > 0 ? (
                       <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] tabular-nums">
                         <Calendar className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                        {applicant.interviewRoundsCount} PV
+                        {t("wsFull.common.pvCount", { count: applicant.interviewRoundsCount })}
                       </span>
                     ) : null}
 

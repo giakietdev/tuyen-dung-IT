@@ -137,7 +137,7 @@ export function AtsHiringFunnel({
                 </span>
                 {!isTotal && step.currentCount !== step.count ? (
                   <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
-                    đang ở vòng: {step.currentCount}
+                    {t("wsFull.funnel.currentInStage", { count: step.currentCount })}
                   </span>
                 ) : null}
               </div>

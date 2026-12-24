@@ -58,7 +58,7 @@ function formatKitForClipboard(kit: InterviewKitResult, t: Translator): string {
     .map(
       (item, index) =>
         [
-          `Câu ${index + 1}: ${item.question}`,
+          `${t("wsFull.aiScreening.questionPrefix", { index: index + 1 })}: ${item.question}`,
           `- ${t("aiScreening.targetProjectLabel")}: ${item.targetCvProjectOrGap}`,
           `- ${t("aiScreening.whatGoodLooksLikeLabel")}: ${item.whatGoodLooksLike}`,
           `- ${t("aiScreening.followUpProbeLabel")}: ${item.followUpProbe}`,
@@ -173,7 +173,7 @@ export function AtsAiScreeningCard({
     } catch {
       setErrorState({
         appId: applicationId,
-        message: "Không thể tạo tóm tắt AI lúc này. Vui lòng thử lại.",
+        message: t("wsFull.aiScreening.summaryError"),
       });
     } finally {
       setSummaryBusy(false);
@@ -204,7 +204,7 @@ export function AtsAiScreeningCard({
     } catch {
       setErrorState({
         appId: applicationId,
-        message: "Không thể tạo bộ 5 câu hỏi phỏng vấn lúc này. Vui lòng thử lại.",
+        message: t("wsFull.aiScreening.kitError"),
       });
     } finally {
       setKitBusy(false);
@@ -223,7 +223,7 @@ export function AtsAiScreeningCard({
     } catch {
       setErrorState({
         appId: applicationId,
-        message: "Không thể sao chép vào khay nhớ tạm trên trình duyệt này.",
+        message: t("wsFull.aiScreening.clipboardError"),
       });
     }
   };

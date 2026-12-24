@@ -40,6 +40,7 @@ import {
   suggestKnockoutQuestionsAction,
 } from "@/features/ai/jd-assistant-actions";
 import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AiJdCurrentFormValues {
@@ -81,15 +82,17 @@ export interface AiJdAssistantPanelProps {
   existingQuestionTexts?: readonly string[];
 }
 
-const KNOCKOUT_TYPE_LABELS: Record<KnockoutAllowedAnswerType, string> = {
-  yes_no: "Có / Không",
-  number: "Số năm / Số lượng",
-  single_choice: "Chọn 1 đáp án",
+const KNOCKOUT_TYPE_LABEL_KEYS: Record<KnockoutAllowedAnswerType, MessageKey> = {
+  yes_no: "wsFull.aiJd.knockoutTypes.yes_no",
+  number: "wsFull.aiJd.knockoutTypes.number",
+  single_choice: "wsFull.aiJd.knockoutTypes.single_choice",
 };
 
-function formatKnockoutExpectedLabel(q: SuggestedKnockoutQuestion): string {
+function formatKnockoutExpectedLabel(q: SuggestedKnockoutQuestion, t: Translator): string {
   if (q.answerType === "yes_no") {
-    return q.knockoutExpectedAnswer === "no" ? "Không (no)" : "Có (yes)";
+    return q.knockoutExpectedAnswer === "no"
+      ? t("wsFull.common.noOption")
+      : t("wsFull.common.yesOption");
   }
   if (q.answerType === "number") {
     return `>= ${q.knockoutExpectedAnswer}`;
@@ -188,13 +191,13 @@ export function AiJdAssistantPanel({
 
     const bullets = parseBulletLines(bulletsText);
     if (bullets.length < 3 || bullets.length > 5) {
-      setErrorMessage("Vui lòng nhập từ 3 đến 5 gạch đầu dòng (mỗi dòng 1 ý) trước khi sinh JD.");
+      setErrorMessage(t("wsFull.aiJd.bulletsCountError"));
       return;
     }
 
     const effectiveTitle = currentFormValues.title.trim();
     if (effectiveTitle.length < 3) {
-      setErrorMessage("Vui lòng nhập tiêu đề công việc (tối thiểu 3 ký tự) trước khi sinh JD.");
+      setErrorMessage(t("wsFull.aiJd.titleRequiredGenerateError"));
       return;
     }
 
@@ -226,7 +229,7 @@ export function AiJdAssistantPanel({
         setKnockoutNotice(null);
       }
     } catch {
-      setErrorMessage("Không thể sinh JD bằng AI lúc này. Vui lòng thử lại.");
+      setErrorMessage(t("wsFull.aiJd.generateError"));
     } finally {
       setGenerating(false);
     }
@@ -239,9 +242,7 @@ export function AiJdAssistantPanel({
 
     const effectiveTitle = currentFormValues.title.trim();
     if (effectiveTitle.length < 3) {
-      setErrorMessage(
-        "Vui lòng nhập tiêu đề công việc (tối thiểu 3 ký tự) trước khi gợi ý câu hỏi Knockout."
-      );
+      setErrorMessage(t("wsFull.aiJd.titleRequiredKnockoutError"));
       return;
     }
 
@@ -268,7 +269,7 @@ export function AiJdAssistantPanel({
         setKnockoutNotice(t("aiJd.knockoutEmptyNotice"));
       }
     } catch {
-      setErrorMessage("Không thể gợi ý câu hỏi Knockout lúc này. Vui lòng thử lại.");
+      setErrorMessage(t("wsFull.aiJd.suggestKnockoutError"));
     } finally {
       setSuggestingKnockout(false);
     }
@@ -326,7 +327,7 @@ export function AiJdAssistantPanel({
 
       setLintResult(res.data);
     } catch {
-      setErrorMessage("Không thể kiểm tra chất lượng JD lúc này. Vui lòng thử lại.");
+      setErrorMessage(t("wsFull.aiJd.lintError"));
     } finally {
       setLinting(false);
     }
@@ -416,7 +417,7 @@ export function AiJdAssistantPanel({
           />
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-xs text-[var(--text-muted)]">
-              Mỗi dòng 1 ý (3–5 ý), hệ thống tự đối chiếu danh mục kỹ năng chuẩn hóa.
+              {t("wsFull.aiJd.bulletsHint")}
             </p>
             <Button
               type="button"
@@ -475,7 +476,7 @@ export function AiJdAssistantPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-semibold uppercase tracking-[0.02em] text-[var(--text-primary)]">
-                  Bản nháp JD gợi ý
+                  {t("wsFull.aiJd.draftHeading")}
                 </p>
                 <Badge
                   data-testid="ai-jd-source-badge"
@@ -634,13 +635,13 @@ export function AiJdAssistantPanel({
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           <Badge variant="outline">
-                            {KNOCKOUT_TYPE_LABELS[question.answerType]}
+                            {t(KNOCKOUT_TYPE_LABEL_KEYS[question.answerType])}
                           </Badge>
                           <Badge variant="danger">Knockout</Badge>
                           <span className="text-[var(--text-secondary)]">
                             {t("aiJd.knockoutExpectedLabel")}:{" "}
                             <strong className="font-semibold text-[var(--text-primary)]">
-                              {formatKnockoutExpectedLabel(question)}
+                              {formatKnockoutExpectedLabel(question, t)}
                             </strong>
                           </span>
                         </div>
@@ -724,7 +725,7 @@ export function AiJdAssistantPanel({
                 variant={GRADE_BADGE_VARIANT[lintResult.grade]}
                 className="tabular-nums"
               >
-                Hạng {lintResult.grade}
+                {t("wsFull.aiJd.gradeBadge", { grade: lintResult.grade })}
               </Badge>
             </div>
 

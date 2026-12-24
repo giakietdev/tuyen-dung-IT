@@ -223,7 +223,7 @@ function SlotStatusBadge({ status }: { status: AvailabilitySlotStatus }) {
     return (
       <Badge variant="default">
         <CalendarCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        <span>Đã đặt</span>
+        <span>{t("wsFull.availability.bookedBadge")}</span>
       </Badge>
     );
   }
@@ -370,8 +370,8 @@ export function AvailabilityManager({
 
     if (!startAt || !endAt) {
       setErrorAlert({
-        title: "Thông tin thời gian chưa hợp lệ",
-        message: "Vui lòng chọn ngày, giờ bắt đầu và giờ kết thúc hợp lệ.",
+        title: t("wsFull.availability.invalidTimeTitle"),
+        message: t("wsFull.availability.invalidTimeMessage"),
       });
       return;
     }
@@ -379,8 +379,8 @@ export function AvailabilityManager({
     const durationMinutes = getDurationMinutes(startAt, endAt);
     if (endAt.getTime() <= startAt.getTime()) {
       setErrorAlert({
-        title: "Khoảng thời gian không hợp lệ",
-        message: "Thời gian kết thúc phải sau thời gian bắt đầu.",
+        title: t("wsFull.availability.invalidRangeTitle"),
+        message: t("wsFull.availability.invalidRangeMessage"),
       });
       return;
     }
@@ -390,8 +390,11 @@ export function AvailabilityManager({
       durationMinutes > MAX_SLOT_DURATION_MINUTES
     ) {
       setErrorAlert({
-        title: "Thời lượng khung giờ không hợp lệ",
-        message: `Thời lượng khung giờ phải từ ${MIN_SLOT_DURATION_MINUTES} đến ${MAX_SLOT_DURATION_MINUTES} phút.`,
+        title: t("wsFull.availability.invalidDurationTitle"),
+        message: t("wsFull.availability.invalidDurationMessage", {
+          min: MIN_SLOT_DURATION_MINUTES,
+          max: MAX_SLOT_DURATION_MINUTES,
+        }),
       });
       return;
     }
@@ -406,13 +409,13 @@ export function AvailabilityManager({
       if (!result.ok) {
         if (result.code === "AVAILABILITY_SLOT_OVERLAP" || result.statusCode === 409) {
           setErrorAlert({
-            title: "Trùng khung giờ phỏng vấn (409)",
+            title: t("wsFull.availability.overlapTitle"),
             message: result.error || t("scheduling.overlapError"),
             code: result.code,
           });
         } else {
           setErrorAlert({
-            title: "Không thể mở khung giờ",
+            title: t("wsFull.availability.createErrorTitle"),
             message: result.error,
             code: result.code,
           });
@@ -436,7 +439,10 @@ export function AvailabilityManager({
 
       setSlots((prev) => sortSlotsChronologically([...prev, createdItem]));
       setSuccessMessage(
-        `Đã mở khung giờ ${formatVietnamTime(createdItem.startAt, intlLocale)} – ${formatVietnamTime(createdItem.endAt, intlLocale)} (GMT+7).`
+        t("wsFull.availability.createdSingleSuccess", {
+          start: formatVietnamTime(createdItem.startAt, intlLocale),
+          end: formatVietnamTime(createdItem.endAt, intlLocale),
+        })
       );
       router.refresh();
     } finally {
@@ -451,8 +457,8 @@ export function AvailabilityManager({
 
     if (batchDrafts.length === 0) {
       setErrorAlert({
-        title: "Chưa có khung giờ hợp lệ để tạo",
-        message: "Hãy điều chỉnh khung giờ bắt đầu, kết thúc hoặc thời lượng từng phiên.",
+        title: t("wsFull.availability.noBatchSlotsTitle"),
+        message: t("wsFull.availability.noBatchSlotsMessage"),
       });
       return;
     }
@@ -469,13 +475,13 @@ export function AvailabilityManager({
       if (!result.ok) {
         if (result.code === "AVAILABILITY_SLOT_OVERLAP" || result.statusCode === 409) {
           setErrorAlert({
-            title: "Trùng khung giờ phỏng vấn (409)",
+            title: t("wsFull.availability.overlapTitle"),
             message: result.error || t("scheduling.overlapError"),
             code: result.code,
           });
         } else {
           setErrorAlert({
-            title: "Không thể tạo hàng loạt khung giờ",
+            title: t("wsFull.availability.batchErrorTitle"),
             message: result.error,
             code: result.code,
           });
@@ -498,7 +504,9 @@ export function AvailabilityManager({
       }));
 
       setSlots((prev) => sortSlotsChronologically([...prev, ...createdItems]));
-      setSuccessMessage(`Đã mở thành công ${createdItems.length} khung giờ trống.`);
+      setSuccessMessage(
+        t("wsFull.availability.createdBatchSuccess", { count: createdItems.length })
+      );
       router.refresh();
     } finally {
       setIsSubmitting(false);
@@ -517,7 +525,7 @@ export function AvailabilityManager({
       const result = await cancelAvailabilitySlotAction(orgSlug, slot.id);
       if (!result.ok) {
         setErrorAlert({
-          title: "Không thể hủy khung giờ",
+          title: t("wsFull.availability.cancelErrorTitle"),
           message: result.error,
           code: result.code,
         });
@@ -530,7 +538,10 @@ export function AvailabilityManager({
         )
       );
       setSuccessMessage(
-        `Đã hủy khung giờ ${formatVietnamTime(slot.startAt, intlLocale)} – ${formatVietnamTime(slot.endAt, intlLocale)}.`
+        t("wsFull.availability.cancelledSlotSuccess", {
+          start: formatVietnamTime(slot.startAt, intlLocale),
+          end: formatVietnamTime(slot.endAt, intlLocale),
+        })
       );
       router.refresh();
     } finally {
@@ -565,7 +576,7 @@ export function AvailabilityManager({
         {canViewTeam ? (
           <div
             role="group"
-            aria-label="Phạm vi hiển thị lịch trống"
+            aria-label={t("wsFull.availability.scopeGroupAria")}
             className="inline-flex rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-1"
           >
             <button
@@ -594,7 +605,7 @@ export function AvailabilityManager({
               )}
             >
               <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Toàn đội ngũ</span>
+              <span>{t("wsFull.availability.teamScopeTab")}</span>
             </button>
           </div>
         ) : null}
@@ -612,8 +623,8 @@ export function AvailabilityManager({
             aria-hidden="true"
           />
           <span>
-            Vai trò <strong>Hiring Manager</strong> quản lý khung giờ trống của cá nhân. HR sẽ ghép
-            các khung giờ đang mở của bạn khi gửi lời mời phỏng vấn cho ứng viên.
+            {t("wsFull.availability.hmNoticePrefix")} <strong>Hiring Manager</strong>{" "}
+            {t("wsFull.availability.hmNoticeSuffix")}
           </span>
         </div>
       ) : null}
@@ -634,12 +645,16 @@ export function AvailabilityManager({
           <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
             {counts.open}
           </p>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">Sẵn sàng ghép lịch Panel</p>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            {t("wsFull.availability.kpiOpenSub")}
+          </p>
         </Card>
 
         <Card className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-muted)]">Đã đặt</span>
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              {t("wsFull.availability.bookedBadge")}
+            </span>
             <CalendarCheck
               className="h-4 w-4 text-[var(--accent-primary)]"
               strokeWidth={1.75}
@@ -649,7 +664,9 @@ export function AvailabilityManager({
           <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
             {counts.booked}
           </p>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">Đã chốt với ứng viên</p>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            {t("wsFull.availability.kpiBookedSub")}
+          </p>
         </Card>
 
         <Card className="p-4">
@@ -666,7 +683,9 @@ export function AvailabilityManager({
           <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
             {counts.cancelled}
           </p>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">Khung giờ đã thu hồi</p>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            {t("wsFull.availability.kpiCancelledSub")}
+          </p>
         </Card>
       </div>
 
@@ -689,13 +708,13 @@ export function AvailabilityManager({
               </span>
             </div>
             <CardDescription>
-              Hệ thống tự động chặn khung giờ trùng lặp theo thời gian thực.
+              {t("wsFull.availability.createCardDescription")}
             </CardDescription>
 
             {/* Single vs Batch mode switcher */}
             <div
               role="group"
-              aria-label="Chế độ tạo khung giờ"
+              aria-label={t("wsFull.availability.createModeAria")}
               className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] p-1"
             >
               <button
@@ -713,7 +732,7 @@ export function AvailabilityManager({
                 )}
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Tạo 1 khung giờ</span>
+                <span>{t("wsFull.availability.singleModeButton")}</span>
               </button>
               <button
                 type="button"
@@ -730,7 +749,7 @@ export function AvailabilityManager({
                 )}
               >
                 <Layers className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Tạo nhanh nhiều khung</span>
+                <span>{t("wsFull.availability.batchModeButton")}</span>
               </button>
             </div>
           </CardHeader>
@@ -826,7 +845,7 @@ export function AvailabilityManager({
                               : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
                           )}
                         >
-                          {minutes}p
+                          {t("wsFull.common.minutesShort", { minutes })}
                         </button>
                       );
                     })}
@@ -843,7 +862,9 @@ export function AvailabilityManager({
                       </span>
                     </span>
                     <span className="tabular-nums text-[var(--text-muted)]">
-                      {singleDurationMinutes !== null ? `${singleDurationMinutes} phút` : "—"}
+                      {singleDurationMinutes !== null
+                        ? t("wsFull.common.minutesFull", { minutes: singleDurationMinutes })
+                        : "—"}
                     </span>
                   </div>
                 </div>
@@ -852,7 +873,7 @@ export function AvailabilityManager({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Đang lưu...</span>
+                      <span>{t("wsFull.common.saving")}</span>
                     </>
                   ) : (
                     <>
@@ -878,7 +899,7 @@ export function AvailabilityManager({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="batch-start-time">Từ giờ</Label>
+                    <Label htmlFor="batch-start-time">{t("wsFull.availability.fromTimeLabel")}</Label>
                     <Input
                       id="batch-start-time"
                       type="time"
@@ -889,7 +910,7 @@ export function AvailabilityManager({
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="batch-end-time">Đến giờ</Label>
+                    <Label htmlFor="batch-end-time">{t("wsFull.availability.toTimeLabel")}</Label>
                     <Input
                       id="batch-end-time"
                       type="time"
@@ -903,7 +924,7 @@ export function AvailabilityManager({
 
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-[var(--text-primary)]">
-                    Thời lượng mỗi khung
+                    {t("wsFull.availability.durationPerSlotLabel")}
                   </span>
                   <div className="grid grid-cols-4 gap-2">
                     {DURATION_PRESETS.map((minutes) => {
@@ -921,7 +942,7 @@ export function AvailabilityManager({
                               : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
                           )}
                         >
-                          {minutes}p
+                          {t("wsFull.common.minutesShort", { minutes })}
                         </button>
                       );
                     })}
@@ -930,7 +951,7 @@ export function AvailabilityManager({
 
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-[var(--text-primary)]">
-                    Nghỉ giữa các phiên
+                    {t("wsFull.availability.breakBetweenLabel")}
                   </span>
                   <div className="grid grid-cols-3 gap-2">
                     {BATCH_BREAK_OPTIONS.map((minutes) => {
@@ -948,7 +969,9 @@ export function AvailabilityManager({
                               : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
                           )}
                         >
-                          {minutes === 0 ? "Liền nhau" : `${minutes}p`}
+                          {minutes === 0
+                            ? t("wsFull.availability.backToBackOption")
+                            : t("wsFull.common.minutesShort", { minutes })}
                         </button>
                       );
                     })}
@@ -957,9 +980,9 @@ export function AvailabilityManager({
 
                 <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3">
                   <div className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)]">
-                    <span>Xem trước khung giờ sẽ tạo</span>
+                    <span>{t("wsFull.availability.batchPreviewLabel")}</span>
                     <span className="tabular-nums text-[var(--accent-primary)]">
-                      {batchDrafts.length} khung
+                      {t("wsFull.common.slotsCount", { count: batchDrafts.length })}
                     </span>
                   </div>
                   {batchDrafts.length > 0 ? (
@@ -980,7 +1003,7 @@ export function AvailabilityManager({
                     </div>
                   ) : (
                     <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-                      Khoảng thời gian chưa đủ để tách ít nhất 1 khung giờ.
+                      {t("wsFull.availability.batchPreviewEmpty")}
                     </p>
                   )}
                 </div>
@@ -993,12 +1016,14 @@ export function AvailabilityManager({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Đang tạo hàng loạt...</span>
+                      <span>{t("wsFull.availability.creatingBatch")}</span>
                     </>
                   ) : (
                     <>
                       <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Mở {batchDrafts.length} khung giờ</span>
+                      <span>
+                        {t("wsFull.availability.createBatchButton", { count: batchDrafts.length })}
+                      </span>
                     </>
                   )}
                 </Button>
@@ -1011,12 +1036,20 @@ export function AvailabilityManager({
         <div className="flex flex-col gap-4 lg:col-span-8">
           {/* Status Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo trạng thái">
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label={t("wsFull.availability.statusFilterAria")}
+            >
               {(
                 [
-                  { key: "all", label: "Tất cả", count: counts.total },
+                  { key: "all", label: t("wsFull.common.all"), count: counts.total },
                   { key: "open", label: t("scheduling.slotStatuses.open"), count: counts.open },
-                  { key: "booked", label: "Đã đặt", count: counts.booked },
+                  {
+                    key: "booked",
+                    label: t("wsFull.availability.bookedBadge"),
+                    count: counts.booked,
+                  },
                   {
                     key: "cancelled",
                     label: t("scheduling.slotStatuses.cancelled"),
@@ -1047,7 +1080,7 @@ export function AvailabilityManager({
               })}
             </div>
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
-              Múi giờ: {VIETNAM_TZ}
+              {t("wsFull.availability.timezoneLabel", { tz: VIETNAM_TZ })}
             </span>
           </div>
 
@@ -1058,11 +1091,10 @@ export function AvailabilityManager({
                 <Calendar className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <h2 className="mt-3 text-base font-semibold text-[var(--text-primary)]">
-                Chưa có khung giờ nào
+                {t("wsFull.availability.emptyTitle")}
               </h2>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                Tạo khung giờ trống mới ở biểu mẫu bên cạnh để HR dễ dàng sắp lịch phỏng vấn Panel
-                không trùng lặp.
+                {t("wsFull.availability.emptyDescription")}
               </p>
             </Card>
           ) : (
@@ -1070,7 +1102,7 @@ export function AvailabilityManager({
               {groupedSlots.map(([dateKey, daySlots]) => (
                 <section
                   key={dateKey}
-                  aria-label={`Lịch ngày ${dateKey}`}
+                  aria-label={t("wsFull.availability.daySectionAria", { date: dateKey })}
                   className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]"
                 >
                   <header className="flex items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 py-2.5">
@@ -1085,7 +1117,7 @@ export function AvailabilityManager({
                       </h2>
                     </div>
                     <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--text-secondary)]">
-                      {daySlots.length} khung
+                      {t("wsFull.common.slotsCount", { count: daySlots.length })}
                     </span>
                   </header>
 
@@ -1114,7 +1146,7 @@ export function AvailabilityManager({
                                 {formatVietnamTime(slot.startAt, intlLocale)} – {formatVietnamTime(slot.endAt, intlLocale)}
                               </span>
                               <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
-                                {duration}p
+                                {t("wsFull.common.minutesShort", { minutes: duration })}
                               </span>
                               <SlotStatusBadge status={slot.status} />
                             </div>
@@ -1128,7 +1160,9 @@ export function AvailabilityManager({
                                 />
                                 <span>{slot.interviewerName}</span>
                                 {isOwnSlot ? (
-                                  <span className="text-[var(--text-muted)]">(Bạn)</span>
+                                  <span className="text-[var(--text-muted)]">
+                                    {t("wsFull.common.youSuffix")}
+                                  </span>
                                 ) : null}
                               </span>
 
@@ -1145,10 +1179,7 @@ export function AvailabilityManager({
                             {slot.status === "booked" ? (
                               <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                                 <Info className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                                <span>
-                                  Không thể hủy trực tiếp khung giờ đã đặt — hãy hủy vòng phỏng vấn
-                                  trong ATS để giải phóng lịch.
-                                </span>
+                                <span>{t("wsFull.availability.bookedCancelNotice")}</span>
                               </p>
                             ) : null}
                           </div>
@@ -1180,7 +1211,7 @@ export function AvailabilityManager({
                                       strokeWidth={1.75}
                                       aria-hidden="true"
                                     />
-                                    <span>Đang hủy...</span>
+                                    <span>{t("wsFull.availability.cancelling")}</span>
                                   </>
                                 ) : (
                                   <>
