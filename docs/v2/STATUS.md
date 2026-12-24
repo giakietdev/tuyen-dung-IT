@@ -1,8 +1,8 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.14-A Account Security Hub, Views Analytics, Retention Cron, HR Job Quality & VietQR MST — DONE & LIVE**) · **Production Live:** `main` (`6bb8e5b`, **v2.14-A LIVE**, deploy `dpl_9AmFkfynSpmLjuwZK9uF9cWXpk84`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.14-A LIVE 100% trên `https://vnitjobs.me` (`main @ 6bb8e5b` · Migration `0005` `43/43` RLS · `0` npm deps mới · `88/88` files · `669/669` tests PASS · `build` PASS · Local Playwright Visual QA 4/4 trụ cột PASS + vá P1 Upstash `secondaryStorage` `f792d78` · Live Smoke `10/10` PASS · Vercel Runtime Logs `0` lỗi)**
-- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0005`, **43/43 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0005`, `43/43 RLS`, `6/6` Drizzle ledger)**
+- **Nhánh đang phát triển:** `v2` (**v2.14-B Admin Trust, Safety & Platform Ops — DONE & LIVE**) · **Production Live:** `main` (`a779d53`, **v2.14-B LIVE**, deploy `dpl_E6KWTM7a4Xvsaa7rNKQu9GHyTixu`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.14-B LIVE 100% trên `https://vnitjobs.me` (`main @ a779d53` · Migration `0006` `46/46` RLS · `0` npm deps mới · `0` monetization · `93/93` files · `695/695` tests PASS · `build` PASS · Local Playwright Visual QA 9/9 màn hình PASS · Live Smoke `9/9` PASS · Vercel Runtime Logs `0` lỗi)**
+- **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0006`, **46/46 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0006`, `46/46 RLS`, `7/7` Drizzle ledger)**
 
 ## Tiến Độ Milestone 1
 
@@ -542,3 +542,26 @@ Triển khai qua `/swarm` 3 giai đoạn không xung đột + Verifier độc l�
   - Supabase Cloud `hfgtywnktevcdicyhosr`: Migration `0005_v214a_views_stats_and_pause_at` applied (`43/43` RLS, `6/6` Drizzle ledger, `has_paused_at=true`, `has_job_daily_stats=true`).
   - Live Smoke `https://vnitjobs.me` (**10/10 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` VI & EN `200`, `/search` & `/companies` `200`, `/candidate/settings/security` & `/workspace` & `/admin` unauth `307` + `X-Robots-Tag: noindex, nofollow`, `POST /api/jobs/.../view` bot-safe `200` (`counted: false`, `private, no-store`) & cross-origin CSRF `403` (`Forbidden origin`).
   - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_9AmFkfynSpmLjuwZK9uF9cWXpk84`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.14-B Admin Trust, Safety & Platform Ops (`v2` → `main` · Migration `0006` `46/46` RLS · `0` npm Deps · `0` Monetization) — `DONE (LIVE)`
+
+Triển khai qua `/swarm` 3 giai đoạn không xung đột + Verifier độc lập (bắt & vá lỗi P1 `AdminStepUpDialog` `e91aa22`) + Local Playwright Visual QA 9/9 màn hình (`9b66dd9..e91aa22`, **13 atomic commits** trên nhánh `v2`, `0` npm dependencies mới, `0` biến môi trường mới, tuyệt đối `0` monetization, giữ nguyên ngân sách `\$0/tháng`):
+
+- **Schema & Migration `0006` (`46/46` RLS):** Thêm `users.ban_expires_at` + CHECK/partial index và 3 bảng mới (`moderation_filter_rules`, `user_sanctions`, `platform_settings`) đều bật `ENABLE ROW LEVEL SECURITY` (`46/46` bảng công khai), seed `maintenance_mode` (`enabled: false`), `trust_graduation` (`firstNJobsRequireReview: 2`), và 8 luật chống phân biệt đối xử Điều 8 Bộ luật Lao động 2019.
+- **Trụ cột 1 — Trust Graduation, Bộ lọc Động, Cảnh báo 3 Báo cáo & VietQR KYB:** Doanh nghiệp mới sau xác thực phải qua duyệt thủ công `N` tin đầu tiên (cấu hình `0..20`, mặc định `2`) trước khi tự xuất bản; bộ lọc từ khóa động (`moderation_filter_rules`) chạy tức thì `0` token AI có bỏ dấu tiếng Việt thông minh + Filter Sandbox kiểm thử mẫu; cảnh báo Admin tự động khi đạt `>= 3` người báo cáo khác nhau (dedupe 24h, tuyệt đối **không tự ẩn tin** chống phá hoại); đối chiếu ĐKKD trực tiếp với VietQR ngay trong `OrgDetailDrawer`.
+- **Trụ cột 2 — Khóa Có Thời Hạn, Chế Tài Mềm (Soft Sanctions) & TOTP Step-Up Re-Auth:** Hỗ trợ khóa `24h / 7d / 30d / Vĩnh viễn` với tự động mở khóa lazy + cron hàng ngày; 3 phạm vi chế tài mềm (`apply_block`, `chat_mute`, `job_post_block`) không cần khóa toàn bộ tài khoản; cổng **TOTP Step-Up Re-Auth (fail-closed)** yêu cầu xác thực lại mã 2FA 6 số trong 15 phút gần nhất (kèm rate limit `admin_step_up` 5/15m + khóa chống replay 90s bù lỗ hổng bỏ qua lockout của Better Auth `verifyTOTP` khi đã đăng nhập) cho 4 thao tác rủi ro cao (`banUser`, `updateUserPlatformRole`, `suspendOrganization`, `updateMaintenanceMode`).
+- **Trụ cột 3 — Chế độ Bảo trì Fail-Open (`HTTP 503`) & Tab `/admin/settings`:** `src/proxy.ts` đọc trạng thái bảo trì từ Upstash + RAM cache 10s (`<= 800ms`, **100% fail-open** không tự đánh sập site khi Redis lỗi), trả về `HTTP 503` + `Retry-After` song ngữ VI/EN ở `/maintenance`, luôn bypass 6 prefix (`/admin`, `/auth`, `/api/auth`, `/api/health*`, `/api/cron`, `/maintenance`), gắn banner Warm Coral không thể tắt trong `/admin/*`, và gom toàn bộ quản trị vào tab thứ 9 `/admin/settings`.
+
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.14-B (`v2 @ e91aa22` → `main @ a779d53`)
+- `pnpm drizzle-kit migrate`: **PASS** (`46/46` bảng công khai bật 100% RLS).
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings).
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors).
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**93/93 test files · 695/695 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, **5/5** `v213-i18n-parity.test.ts`, **9/9** `db-schema-constraints.test.ts`, và toàn bộ 5 bộ test mới `v214b-*`).
+- `pnpm build` (`next build`): **PASS** (`0` errors).
+- Local Playwright Visual QA (`http://localhost:3000`, Desktop `1440×900` + Mobile `390×844`, VI & EN): **PASS 9/9 màn hình** (`0` console/page/5xx errors, `0px` tràn ngang Mobile, Filter Sandbox, TOTP Step-Up → HTTP `503` + `Retry-After: 300` + Admin banner → tắt trả `200`, VietQR KYB Drawer, Timed Ban & Soft Sanctions Drawer).
+- **Production Cutover LIVE (`main @ a779d53`, `dpl_E6KWTM7a4Xvsaa7rNKQu9GHyTixu`, `READY` `77s`, `sin1`, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Supabase Cloud `hfgtywnktevcdicyhosr`: Migration `0006_v214b_trust_sanctions_and_maintenance` applied (`46/46` RLS, `7/7` Drizzle ledger, `8` luật BLLĐ 2019 active, `maintenance_mode.enabled = false`, `trust_graduation = 2`).
+  - Live Smoke `https://vnitjobs.me` (**9/9 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` VI & EN `200`, `/search` & `/companies` `200`, `/maintenance` `200`, `/admin/settings` unauth `307` → `/auth/sign-in?next=%2Fadmin%2Fsettings` + `X-Robots-Tag: noindex, nofollow`, `/robots.txt` & `/sitemap.xml` `200`.
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_E6KWTM7a4Xvsaa7rNKQu9GHyTixu`): **`0` bản ghi lỗi**.
