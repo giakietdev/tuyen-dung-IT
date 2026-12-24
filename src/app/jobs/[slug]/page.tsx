@@ -79,7 +79,7 @@ function normalizeLocationToken(value: string): string {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
+    .replace(/[\u0110\u0111]/g, "d")
     .replace(/^tp\.?\s*/i, "")
     .replace(/\s+/g, " ")
     .trim()

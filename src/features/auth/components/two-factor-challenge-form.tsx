@@ -21,10 +21,14 @@ export interface TwoFactorChallengeFormProps {
   nextPath?: string;
 }
 
-export const TWO_FACTOR_SERVER_ERROR_MESSAGE =
-  "Hệ thống xác thực đang gặp sự cố. Vui lòng thử lại sau.";
-export const TWO_FACTOR_INVALID_CODE_MESSAGE =
-  "Mã xác thực không đúng hoặc đã hết hạn.";
+export const TWO_FACTOR_SERVER_ERROR_MESSAGE = translate(
+  "vi",
+  "authUi.forms.twoFactorServerError"
+);
+export const TWO_FACTOR_INVALID_CODE_MESSAGE = translate(
+  "vi",
+  "authUi.forms.twoFactorInvalidCode"
+);
 
 export function resolveTwoFactorErrorMessage(
   error: { status?: number | null; message?: string | null } | null | undefined,

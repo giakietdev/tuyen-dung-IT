@@ -14,7 +14,7 @@ import {
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { useShake } from "@/components/motion/use-shake";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,7 @@ type FieldKey = "email" | "otp" | "password";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
 export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProps) {
-  const t = useT();
+  const { locale, t } = useI18n();
   const router = useRouter();
 
   const emailId = React.useId();
@@ -87,7 +87,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
 
       if (result.error) {
         setFormError(
-          translateAuthError(result.error, t("authUi.forms.otpSendError")),
+          translateAuthError(result.error, t("authUi.forms.otpSendError"), locale),
         );
         shake();
         return;
@@ -131,7 +131,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
 
       if (result.error) {
         setFormError(
-          translateAuthError(result.error, t("authUi.forms.otpInvalidOrExpired")),
+          translateAuthError(result.error, t("authUi.forms.otpInvalidOrExpired"), locale),
         );
         shake();
         return;

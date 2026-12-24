@@ -73,7 +73,7 @@ import {
   MAX_CV_COUNT_PER_CANDIDATE,
   PROFILE_COMPLETENESS_HIGH_TIER,
 } from "@/lib/constants";
-import type { MessageKey } from "@/lib/i18n";
+import { translate, type MessageKey } from "@/lib/i18n";
 import { getLocationDisplayName, VN_LOCATIONS } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
@@ -126,12 +126,15 @@ function parseOptionalNumber(raw: string): number | null {
  * (`role`, `period`, `summary`) so existing entries never render blank or get wiped on Save.
  */
 export function normalizeWorkExperienceItems(
-  items: readonly CandidateWorkExperienceItem[]
+  items: readonly CandidateWorkExperienceItem[],
+  presentLabel?: string
 ): CandidateWorkExperienceItem[] {
+  const resolvedPresentLabel =
+    presentLabel ?? translate("vi", "miscFull.presentLabel");
   return items.map((item) => {
     const derivedPeriod = [
       item.from?.trim(),
-      item.to === "present" ? "Hiện tại" : item.to?.trim(),
+      item.to === "present" ? resolvedPresentLabel : item.to?.trim(),
     ]
       .filter(Boolean)
       .join(" – ");
@@ -201,9 +204,10 @@ export function CandidateProfileForm({
     return map;
   }, [availableSkills]);
 
+  const presentLabel = t("miscFull.presentLabel");
   const initialWorkExperience = React.useMemo(
-    () => normalizeWorkExperienceItems(initialView.profile.workExperience),
-    [initialView.profile.workExperience]
+    () => normalizeWorkExperienceItems(initialView.profile.workExperience, presentLabel),
+    [initialView.profile.workExperience, presentLabel]
   );
   const initialEducation = React.useMemo(
     () => normalizeEducationItems(initialView.profile.education),
@@ -485,7 +489,7 @@ export function CandidateProfileForm({
     setGithubUrl(merged.githubUrl);
     setLinkedinUrl(merged.linkedinUrl);
     setSkills(merged.skills);
-    setWorkExperience(normalizeWorkExperienceItems(merged.workExperience));
+    setWorkExperience(normalizeWorkExperienceItems(merged.workExperience, presentLabel));
     setProjects(merged.projects);
     setEducation(normalizeEducationItems(merged.education));
     setCertificates(merged.certificates);
@@ -523,7 +527,8 @@ export function CandidateProfileForm({
           type: "error",
           message: translateAuthError(
             result.error,
-            t("candidateUi.profile.githubLinkError")
+            t("candidateUi.profile.githubLinkError"),
+            locale
           ),
         });
       }

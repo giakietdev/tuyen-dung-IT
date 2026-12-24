@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 export type MascotMood = "idle" | "cheer" | "cool" | "jetpack";
@@ -66,6 +67,7 @@ export function BrandMascot({
   onInteract,
   className,
 }: BrandMascotProps) {
+  const t = useT();
   const isXl = size === "xl";
   const isLarge = size === "lg" || isXl;
 
@@ -618,8 +620,8 @@ export function BrandMascot({
           <button
             type="button"
             onClick={handleCheer}
-            aria-label="Chạm vào linh vật VN.ITJobs để cổ vũ"
-            title="Chạm để đổi biểu cảm Dev-Bot!"
+            aria-label={t("miscFull.mascotCheerAria")}
+            title={t("miscFull.mascotCheerTitle")}
             className="group relative z-10 inline-flex cursor-pointer items-center justify-center rounded-3xl p-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-primary)]"
           >
             {mascotCharacter}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { GitHubLogoIcon, GoogleLogoIcon } from "@/components/icons/craft-icons";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
@@ -36,7 +36,7 @@ export function SignUpForm({
   githubAuthEnabled = false,
   initialError,
 }: SignUpFormProps) {
-  const t = useT();
+  const { locale, t } = useI18n();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
 
@@ -100,7 +100,7 @@ export function SignUpForm({
 
       if (result.error) {
         setFormError(
-          translateAuthError(result.error, t("authUi.forms.signUpFailed")),
+          translateAuthError(result.error, t("authUi.forms.signUpFailed"), locale),
         );
         shake();
         return;
@@ -138,6 +138,7 @@ export function SignUpForm({
           translateAuthError(
             result.error,
             t("authUi.forms.socialSignUpUnavailable", { provider: providerLabel }),
+            locale,
           ),
         );
       }

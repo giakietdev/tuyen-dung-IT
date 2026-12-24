@@ -4114,5 +4114,10 @@
       "workspacesAndAppsShort": "{workspaces} Workspace · {apps} đơn",
       "paginationAria": "Phân trang danh sách người dùng"
     }
+  },
+  "miscFull": {
+    "mascotCheerAria": "Chạm vào linh vật VN.ITJobs để cổ vũ",
+    "mascotCheerTitle": "Chạm để đổi biểu cảm Dev-Bot!",
+    "presentLabel": "Hiện tại"
   }
 }

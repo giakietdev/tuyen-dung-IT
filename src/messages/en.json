@@ -4114,5 +4114,10 @@
       "workspacesAndAppsShort": "{workspaces} Workspaces · {apps} apps",
       "paginationAria": "Users list pagination"
     }
+  },
+  "miscFull": {
+    "mascotCheerAria": "Tap the VN.ITJobs mascot to cheer",
+    "mascotCheerTitle": "Tap to change Dev-Bot's expression!",
+    "presentLabel": "Present"
   }
 }
