@@ -3,6 +3,7 @@ import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { aiAnalysisCache } from "@/db/schema";
+import { scanTextAgainstDynamicRules } from "@/features/moderation/filter-rules-service";
 import { scrubAdminAiOutput } from "@/lib/ai-security";
 import { GEMINI_LITE_TIMEOUT_MS } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
@@ -78,6 +79,10 @@ export interface EvaluateJobForScamOptions {
    * keyed by `jobId` + `contentHash` (safe Admin Re-Scan).
    */
   forceRefresh?: boolean;
+  /**
+   * When true, skips querying active DB `moderation_filter_rules` (useful for pure sync tests).
+   */
+  skipDynamicRules?: boolean;
   now?: Date;
 }
 
@@ -463,18 +468,37 @@ export async function evaluateJobForScam(
   const preRedactionSignals = extractPreRedactionSignals(combinedRawText);
   const promptInjectionSuspected = detectAdminPromptInjection(combinedRawText);
   const deterministic = runDeterministicScamScan(payload);
+  const dynamicScan = options.skipDynamicRules
+    ? { matches: [], matchedRuleIds: [], highestSeverity: null, reasons: [] }
+    : await scanTextAgainstDynamicRules(combinedRawText);
 
-  if (deterministic.riskLevel === "high") {
-    const matchedRules = promptInjectionSuspected
-      ? [...deterministic.matchedRules, "prompt_injection_suspected"]
-      : deterministic.matchedRules;
-    const reasons = [
-      `Phát hiện từ khóa rủi ro lừa đảo (${deterministic.matchedRules.join(", ")}).`,
-      ...(promptInjectionSuspected ? [PROMPT_INJECTION_WARNING_REASON] : []),
+  if (deterministic.riskLevel === "high" || dynamicScan.matches.length > 0) {
+    const combinedRiskLevel: ScamRiskLevel =
+      deterministic.riskLevel === "high" || dynamicScan.highestSeverity === "severe"
+        ? "high"
+        : "medium";
+    const matchedRules = [
+      ...deterministic.matchedRules,
+      ...dynamicScan.matchedRuleIds,
+      ...(promptInjectionSuspected ? ["prompt_injection_suspected"] : []),
     ];
+    const reasons: string[] = [];
+    if (deterministic.matchedRules.length > 0) {
+      reasons.push(
+        `Phát hiện từ khóa rủi ro lừa đảo (${deterministic.matchedRules.join(", ")}).`
+      );
+    }
+    for (const dynamicReason of dynamicScan.reasons) {
+      if (!reasons.includes(dynamicReason)) {
+        reasons.push(dynamicReason);
+      }
+    }
+    if (promptInjectionSuspected) {
+      reasons.push(PROMPT_INJECTION_WARNING_REASON);
+    }
 
     const overrideResult: ScamEvaluationResult = {
-      riskLevel: "high",
+      riskLevel: combinedRiskLevel,
       decision: "require_moderation",
       deterministicOverride: true,
       matchedRules,
