@@ -145,20 +145,24 @@ const TEXTAREA_CLASS =
   "flex min-h-[84px] w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 const BAN_PRESET_ITEMS = [
-  { key: "spamAbuse", label: "Spam / Lạm dụng", messageKey: "adminUsers.presetBanReasons.spamAbuse" },
+  {
+    key: "spamAbuse",
+    labelKey: "adminFull.user.presetLabels.spamAbuse",
+    messageKey: "adminUsers.presetBanReasons.spamAbuse",
+  },
   {
     key: "scamImpersonation",
-    label: "Lừa đảo / Mạo danh",
+    labelKey: "adminFull.user.presetLabels.scamImpersonation",
     messageKey: "adminUsers.presetBanReasons.scamImpersonation",
   },
   {
     key: "harassmentViolation",
-    label: "Quấy rối / Vi phạm",
+    labelKey: "adminFull.user.presetLabels.harassmentViolation",
     messageKey: "adminUsers.presetBanReasons.harassmentViolation",
   },
   {
     key: "securityCompromise",
-    label: "Rủi ro bảo mật",
+    labelKey: "adminFull.user.presetLabels.securityCompromise",
     messageKey: "adminUsers.presetBanReasons.securityCompromise",
   },
 ] as const;
@@ -294,14 +298,14 @@ export function UserDetailDrawer({
     if (trimmed.length < 5) {
       setBanDraft({
         ...activeBanDraft,
-        error: "Vui lòng nhập lý do tạm khóa tối thiểu 5 ký tự.",
+        error: t("adminFull.user.banReasonMin5"),
       });
       return;
     }
     if (!activeBanDraft.confirmed) {
       setBanDraft({
         ...activeBanDraft,
-        error: "Vui lòng đánh dấu xác nhận trước khi tạm khóa tài khoản.",
+        error: t("adminFull.user.banConfirmRequired"),
       });
       return;
     }
@@ -335,7 +339,7 @@ export function UserDetailDrawer({
     if (trimmed.length > 0 && trimmed.length < 3) {
       setUnbanDraft({
         ...activeUnbanDraft,
-        error: "Ghi chú mở khóa tối thiểu 3 ký tự nếu được cung cấp.",
+        error: t("adminFull.user.unbanReasonMin3"),
       });
       return;
     }
@@ -363,7 +367,7 @@ export function UserDetailDrawer({
     if (activeRoleDraft.nextRole === user.platformRole) {
       setRoleDraft({
         ...activeRoleDraft,
-        error: "Vui lòng chọn vai trò khác với vai trò hiện tại của tài khoản.",
+        error: t("adminFull.user.roleMustDiffer"),
       });
       return;
     }
@@ -372,7 +376,7 @@ export function UserDetailDrawer({
     if (trimmedReason.length < 5) {
       setRoleDraft({
         ...activeRoleDraft,
-        error: "Vui lòng nhập lý do thay đổi vai trò tối thiểu 5 ký tự.",
+        error: t("adminFull.user.roleReasonMin5"),
       });
       return;
     }
@@ -380,7 +384,7 @@ export function UserDetailDrawer({
     if (!activeRoleDraft.confirmed) {
       setRoleDraft({
         ...activeRoleDraft,
-        error: "Vui lòng đánh dấu xác nhận trước khi cập nhật vai trò hệ thống.",
+        error: t("adminFull.user.roleConfirmRequired"),
       });
       return;
     }
@@ -414,7 +418,7 @@ export function UserDetailDrawer({
     if (trimmedReason.length < 5) {
       setSanctionDraft({
         ...activeSanctionDraft,
-        error: "Vui lòng nhập lý do áp dụng hạn chế tối thiểu 5 ký tự.",
+        error: t("adminFull.user.sanctionReasonMin5"),
       });
       return;
     }
@@ -504,7 +508,7 @@ export function UserDetailDrawer({
 
               {isDetachedFromList ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-                  <span>Tài khoản này đã rời khỏi bộ lọc trạng thái/vai trò hiện tại.</span>
+                  <span>{t("adminFull.user.detachedNotice")}</span>
                   <div className="flex items-center gap-2">
                     {hasNextInQueue ? (
                       <Button
@@ -540,7 +544,7 @@ export function UserDetailDrawer({
                     </Badge>
                   </div>
                   <p className="leading-relaxed">
-                    {user.banReason?.trim() || "Không ghi nhận lý do cụ thể."}
+                    {user.banReason?.trim() || t("adminFull.user.noBanReason")}
                   </p>
                   <p className="text-[11px] opacity-85 tabular-nums">
                     {t("adminUsers.drawerBanAtLabel")}: {formatVnDateTime(user.bannedAt)}
@@ -575,7 +579,7 @@ export function UserDetailDrawer({
                       {t("adminUsers.drawerApplicationsCount")}
                     </dt>
                     <dd className="mt-0.5 font-medium text-[var(--text-primary)] tabular-nums">
-                      {user.applicationsCount} đơn
+                      {t("adminFull.user.applicationsCount", { count: user.applicationsCount })}
                     </dd>
                   </div>
 
@@ -752,7 +756,7 @@ export function UserDetailDrawer({
                               }
                               className="cursor-pointer rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              {preset.label}
+                              {t(preset.labelKey)}
                             </button>
                           ))}
                         </div>

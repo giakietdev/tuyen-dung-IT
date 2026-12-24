@@ -44,7 +44,7 @@ import type { AdminJobListItem, AdminJobScamSummary } from "@/features/admin/que
 import type { JobStatusFilter } from "@/features/admin/schemas";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { formatVnDate } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
@@ -117,7 +117,7 @@ export function JobModerationList({
   page = 1,
   pageSize = 20,
 }: JobModerationListProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const jobFilterTabs = React.useMemo<
     ReadonlyArray<{ value: NonNullable<JobStatusFilter>; label: string }>
@@ -249,7 +249,7 @@ export function JobModerationList({
     void executeAction(
       job,
       () => approveJobModerationAction({ jobId: job.id }),
-      "Đã phê duyệt tin tuyển dụng.",
+      t("adminFull.job.approveSuccess"),
     );
   }
 
@@ -257,7 +257,7 @@ export function JobModerationList({
     void executeAction(
       job,
       () => adminRestoreJobAction({ jobId: job.id }),
-      "Đã khôi phục tin tuyển dụng về trạng thái đang hiển thị.",
+      t("adminFull.job.restoreSuccess"),
     );
   }
 
@@ -288,8 +288,7 @@ export function JobModerationList({
         ...prev,
         [jobId]: {
           type: "success",
-          message:
-            "Đã quét lại AI an toàn và cập nhật đánh giá rủi ro (không thay đổi trạng thái tin).",
+          message: t("adminFull.job.rescanSuccess"),
         },
       }));
       router.refresh();
@@ -306,7 +305,7 @@ export function JobModerationList({
     if (trimmed.length < 3) {
       setReasonDraft({
         ...reasonDraft,
-        error: "Vui lòng nhập lý do tối thiểu 3 ký tự.",
+        error: t("adminFull.common.reasonMin3"),
       });
       return;
     }
@@ -322,7 +321,7 @@ export function JobModerationList({
       await executeAction(
         targetJob,
         () => rejectJobModerationAction({ jobId: reasonDraft.jobId, reason: trimmed }),
-        "Đã từ chối tin tuyển dụng và thông báo tới doanh nghiệp.",
+        t("adminFull.job.rejectSuccess"),
       );
       return;
     }
@@ -330,7 +329,7 @@ export function JobModerationList({
     await executeAction(
       targetJob,
       () => adminHideJobAction({ jobId: reasonDraft.jobId, reason: trimmed }),
-      "Đã tạm ẩn tin tuyển dụng khỏi danh sách công khai.",
+      t("adminFull.job.hideSuccess"),
     );
   }
 
@@ -407,14 +406,14 @@ export function JobModerationList({
       <div className="flex flex-col gap-1.5">
         <div
           className="flex flex-wrap items-center gap-1"
-          aria-label="Đánh giá rủi ro lừa đảo"
+          aria-label={t("adminFull.job.scamSectionAria")}
         >
           <Badge variant={compactScam.variant} className="text-[11px]">
             {compactScam.label}
           </Badge>
           {effectiveScamAssessment?.deterministicOverride ? (
             <Badge variant="danger" className="text-[11px]">
-              Từ khóa
+              {t("adminFull.job.keywordBadge")}
             </Badge>
           ) : null}
         </div>
@@ -427,7 +426,10 @@ export function JobModerationList({
               variant={getJdQualityBadgeVariant(job.jdQuality.grade)}
               className="text-[11px] tabular-nums"
             >
-              JD: Hạng {job.jdQuality.grade} ({job.jdQuality.qualityScore})
+              {t("adminFull.job.jdGradeCompact", {
+                grade: job.jdQuality.grade,
+                score: job.jdQuality.qualityScore,
+              })}
             </Badge>
           </div>
         ) : null}
@@ -440,7 +442,7 @@ export function JobModerationList({
       <AdminQueueFilterBar
         tabs={
           <nav
-            aria-label="Lọc trạng thái tin tuyển dụng"
+            aria-label={t("adminFull.job.statusFilterAria")}
             className="flex flex-wrap items-center gap-2"
           >
             {jobFilterTabs.map((tab) => {
@@ -486,12 +488,12 @@ export function JobModerationList({
               />
             </div>
             <Button type="submit" size="sm">
-              <span>Tìm kiếm</span>
+              <span>{t("adminFull.common.search")}</span>
             </Button>
             {query ? (
               <Button type="button" size="sm" variant="ghost" onClick={handleResetSearch}>
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Đặt lại</span>
+                <span>{t("adminFull.common.reset")}</span>
               </Button>
             ) : null}
           </form>
@@ -522,24 +524,27 @@ export function JobModerationList({
               {t("moderation.emptyQueue")}
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Chuyển sang tab trạng thái khác để kiểm tra các tin tuyển dụng khác trong hệ thống.
+              {t("adminFull.job.emptyHint")}
             </p>
           </CardContent>
         </Card>
       ) : (
         <>
           <AdminQueueTableRegion
-            ariaLabel="Danh sách tin tuyển dụng cần kiểm duyệt"
+            ariaLabel={t("adminFull.job.tableAria")}
             headers={jobTableHeaders}
           >
             {jobs.map((job) => {
-              const salary = formatSalaryDisplay({
-                salaryCurrency: job.salaryCurrency,
-                salaryType: job.salaryType,
-                salaryMin: job.salaryMin,
-                salaryMax: job.salaryMax,
-                isNegotiable: job.isNegotiable,
-              });
+              const salary = formatSalaryDisplay(
+                {
+                  salaryCurrency: job.salaryCurrency,
+                  salaryType: job.salaryType,
+                  salaryMin: job.salaryMin,
+                  salaryMax: job.salaryMax,
+                  isNegotiable: job.isNegotiable,
+                },
+                locale
+              );
               const effectiveScamAssessment = scamOverrideByJobId[job.id] ?? job.scamAssessment;
               const statusBadge = getJobVisibilityBadge(job, t);
               const isBusy = busyJobId === job.id;
@@ -581,7 +586,7 @@ export function JobModerationList({
                         ) : null}
                       </div>
                       <p className="line-clamp-1 text-xs text-[var(--text-muted)]">
-                        {formatCityLabel(job.citySlug)} · {t(`jobs.workingForms.${job.workingForm}`)}{" "}
+                        {formatCityLabel(job.citySlug, locale)} · {t(`jobs.workingForms.${job.workingForm}`)}{" "}
                         · {t(`jobs.levels.${job.level}`)}
                       </p>
                       {feedback ? (
@@ -601,10 +606,15 @@ export function JobModerationList({
                         {salary.typeLabel ? ` (${salary.typeLabel})` : ""}
                       </span>
                       <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                        Tuyển: {job.hiredCount}/{job.headcount}
+                        {t("adminFull.job.hiredColon", {
+                          hired: job.hiredCount,
+                          headcount: job.headcount,
+                        })}
                       </span>
                       <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                        Hạn: {formatVnDate(job.deadlineAt, "Không giới hạn")}
+                        {t("adminFull.job.deadlineShort", {
+                          date: formatVnDate(job.deadlineAt, t("adminFull.job.noDeadline")),
+                        })}
                       </span>
                     </div>
                   </td>
@@ -615,7 +625,7 @@ export function JobModerationList({
                       {job.pausedByEmployer ? (
                         <Badge variant="warning" className="text-[11px]">
                           <PauseCircle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                          <span>HR chủ động tạm dừng</span>
+                          <span>{t("adminFull.job.pausedByEmployer")}</span>
                         </Badge>
                       ) : null}
                     </div>
@@ -637,13 +647,16 @@ export function JobModerationList({
 
           <div className="flex flex-col gap-3 md:hidden">
             {jobs.map((job) => {
-              const salary = formatSalaryDisplay({
-                salaryCurrency: job.salaryCurrency,
-                salaryType: job.salaryType,
-                salaryMin: job.salaryMin,
-                salaryMax: job.salaryMax,
-                isNegotiable: job.isNegotiable,
-              });
+              const salary = formatSalaryDisplay(
+                {
+                  salaryCurrency: job.salaryCurrency,
+                  salaryType: job.salaryType,
+                  salaryMin: job.salaryMin,
+                  salaryMax: job.salaryMax,
+                  isNegotiable: job.isNegotiable,
+                },
+                locale
+              );
               const effectiveScamAssessment = scamOverrideByJobId[job.id] ?? job.scamAssessment;
               const statusBadge = getJobVisibilityBadge(job, t);
               const isBusy = busyJobId === job.id;
@@ -688,7 +701,7 @@ export function JobModerationList({
                       ) : null}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{formatCityLabel(job.citySlug)}</span>
+                    <span>{formatCityLabel(job.citySlug, locale)}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-semibold text-[var(--status-success-text)] tabular-nums">
                       {salary.primaryText}
@@ -700,7 +713,7 @@ export function JobModerationList({
                     {job.pausedByEmployer ? (
                       <Badge variant="warning" className="text-[11px]">
                         <PauseCircle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                        <span>HR chủ động tạm dừng</span>
+                        <span>{t("adminFull.job.pausedByEmployer")}</span>
                       </Badge>
                     ) : null}
                   </div>
@@ -723,7 +736,7 @@ export function JobModerationList({
       )}
 
       <AdminQueuePagination
-        ariaLabel="Phân trang tin tuyển dụng"
+        ariaLabel={t("adminFull.job.paginationAria")}
         page={page}
         totalPages={totalPages}
         total={effectiveTotal}

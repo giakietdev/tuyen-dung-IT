@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { toast } from "sonner";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { GitHubLogoIcon, GoogleLogoIcon } from "@/components/icons/craft-icons";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
@@ -35,7 +35,7 @@ export function SignInForm({
   githubAuthEnabled = false,
   initialError,
 }: SignInFormProps) {
-  const t = useT();
+  const { locale, t } = useI18n();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, POST_LOGIN_DEFAULT_PATH);
 
@@ -94,6 +94,7 @@ export function SignInForm({
           translateAuthError(
             result.error,
             t("authUi.forms.signInFailed"),
+            locale,
           ),
         );
         shake();
@@ -139,6 +140,7 @@ export function SignInForm({
           translateAuthError(
             result.error,
             t("authUi.forms.socialSignInUnavailable", { provider: providerLabel }),
+            locale,
           ),
         );
       }

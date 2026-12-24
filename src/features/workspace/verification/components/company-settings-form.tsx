@@ -201,7 +201,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
     setSuccessMessage(null);
 
     if (file.size > MAX_COMPANY_LOGO_SIZE_BYTES) {
-      setErrorMessage("Ảnh logo vượt quá giới hạn dung lượng 1 MB. Vui lòng chọn tệp nhỏ hơn.");
+      setErrorMessage(t("wsFull.companySettings.logoTooLargeError"));
       return;
     }
 
@@ -221,15 +221,15 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
       };
 
       if (!response.ok || !payload.logoUrl) {
-        setErrorMessage(payload.error ?? "Không thể tải logo công ty lên. Vui lòng thử lại.");
+        setErrorMessage(payload.error ?? t("wsFull.companySettings.logoUploadError"));
         return;
       }
 
       setLogoUrl(payload.logoUrl);
-      setSuccessMessage("Đã cập nhật logo công ty thành công.");
+      setSuccessMessage(t("wsFull.companySettings.logoUpdatedSuccess"));
       router.refresh();
     } catch {
-      setErrorMessage("Lỗi kết nối khi tải logo công ty lên. Vui lòng thử lại.");
+      setErrorMessage(t("wsFull.companySettings.logoUploadNetworkError"));
     } finally {
       setIsUploadingLogo(false);
     }
@@ -247,16 +247,16 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
       const payload = (await response.json().catch(() => ({}))) as { error?: string };
 
       if (!response.ok) {
-        setErrorMessage(payload.error ?? "Không thể xóa logo công ty lúc này.");
+        setErrorMessage(payload.error ?? t("wsFull.companySettings.logoRemoveError"));
         return;
       }
 
       setLogoUrl("");
       setRemoveLogoDialogOpen(false);
-      setSuccessMessage("Đã gỡ logo công ty.");
+      setSuccessMessage(t("wsFull.companySettings.logoRemovedSuccess"));
       router.refresh();
     } catch {
-      setErrorMessage("Lỗi kết nối khi xóa logo công ty.");
+      setErrorMessage(t("wsFull.companySettings.logoRemoveNetworkError"));
     } finally {
       setIsRemovingLogo(false);
     }
@@ -289,7 +289,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
         return;
       }
 
-      setSuccessMessage("Đã lưu thông tin hồ sơ công ty thành công.");
+      setSuccessMessage(t("wsFull.companySettings.profileSavedSuccess"));
       router.refresh();
     } finally {
       setIsSaving(false);
@@ -395,8 +395,8 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
             <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>
               {isSubmittingVerification
-                ? "Đang gửi yêu cầu..."
-                : "Gửi yêu cầu Admin xác minh công ty"}
+                ? t("wsFull.companySettings.submittingVerification")
+                : t("wsFull.companySettings.submitVerificationButton")}
             </span>
           </Button>
         ) : null}
@@ -434,9 +434,11 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                   size="xl"
                 />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[var(--text-primary)]">Logo công ty</p>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    {t("wsFull.companySettings.logoTitle")}
+                  </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
-                    Hỗ trợ ảnh PNG, JPG hoặc WebP (tối đa 1 MB, tỷ lệ vuông 1:1 cho hiển thị đẹp nhất).
+                    {t("wsFull.companySettings.logoHint")}
                   </p>
                 </div>
               </div>
@@ -448,7 +450,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                   accept="image/png,image/jpeg,image/webp"
                   onChange={(e) => void handleLogoFileChange(e)}
                   className="sr-only"
-                  aria-label="Chọn tệp ảnh logo công ty"
+                  aria-label={t("wsFull.companySettings.logoFileInputAria")}
                 />
                 <Button
                   type="button"
@@ -458,7 +460,11 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                   onClick={() => logoFileInputRef.current?.click()}
                 >
                   <ImageUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{isUploadingLogo ? "Đang tải lên..." : "Tải ảnh logo lên"}</span>
+                  <span>
+                    {isUploadingLogo
+                      ? t("wsFull.companySettings.uploadingLogo")
+                      : t("wsFull.companySettings.uploadLogoButton")}
+                  </span>
                 </Button>
                 {logoUrl.trim().length > 0 ? (
                   <Button
@@ -470,7 +476,11 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                     className="text-[var(--status-danger-text)] hover:bg-[var(--status-danger-soft)]"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{isRemovingLogo ? "Đang xóa..." : "Gỡ logo"}</span>
+                    <span>
+                      {isRemovingLogo
+                        ? t("wsFull.common.deleting")
+                        : t("wsFull.companySettings.removeLogoButton")}
+                    </span>
                   </Button>
                 ) : null}
               </div>
@@ -478,7 +488,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
 
             <div className="mt-3.5 flex flex-col gap-1.5">
               <Label htmlFor="company-logo-url" className="text-xs text-[var(--text-secondary)]">
-                Hoặc dán liên kết ảnh logo (HTTPS)
+                {t("wsFull.companySettings.logoUrlLabel")}
               </Label>
               <Input
                 id="company-logo-url"
@@ -486,7 +496,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 type="text"
                 value={logoUrl}
                 onChange={(e) => setLogoUrl(e.target.value)}
-                placeholder="https://cdn.congty.vn/logo.png"
+                placeholder={t("wsFull.companySettings.logoUrlPlaceholder")}
                 spellCheck={false}
                 className="bg-[var(--bg-surface)]"
               />
@@ -495,7 +505,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label htmlFor="company-name">Tên công ty *</Label>
+              <Label htmlFor="company-name">{t("wsFull.companySettings.companyNameLabel")}</Label>
               <Input
                 id="company-name"
                 name="name"
@@ -516,7 +526,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 type="url"
                 value={websiteUrl}
                 onChange={(e) => setWebsiteUrl(e.target.value)}
-                placeholder="https://congty.vn"
+                placeholder={t("wsFull.companySettings.websitePlaceholder")}
                 spellCheck={false}
               />
             </div>
@@ -636,10 +646,10 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 onChange={(e) => setCitySlug(e.target.value)}
                 className={SELECT_CLASS}
               >
-                <option value="">-- Chọn thành phố --</option>
+                <option value="">{t("wsFull.companySettings.selectCityPlaceholder")}</option>
                 {VN_LOCATIONS.map((loc) => (
                   <option key={loc.slug} value={loc.slug}>
-                    {loc.name}
+                    {formatCityLabel(loc.slug, locale)}
                   </option>
                 ))}
               </select>
@@ -653,7 +663,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 maxLength={240}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Số nhà, đường, quận/huyện"
+                placeholder={t("wsFull.companySettings.addressPlaceholder")}
               />
             </div>
 
@@ -666,7 +676,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 onChange={(e) => setCompanyModel(e.target.value)}
                 className={SELECT_CLASS}
               >
-                <option value="">-- Chọn mô hình --</option>
+                <option value="">{t("wsFull.companySettings.selectModelPlaceholder")}</option>
                 {COMPANY_MODELS.map((m) => (
                   <option key={m} value={m}>
                     {t(MODEL_LABEL_KEYS[m])}
@@ -684,7 +694,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 onChange={(e) => setCompanySize(e.target.value)}
                 className={SELECT_CLASS}
               >
-                <option value="">-- Chọn quy mô --</option>
+                <option value="">{t("wsFull.companySettings.selectSizePlaceholder")}</option>
                 {COMPANY_SIZES.map((s) => (
                   <option key={s} value={s}>
                     {t(SIZE_LABEL_KEYS[s])}
@@ -701,7 +711,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 maxLength={160}
                 value={workingTime}
                 onChange={(e) => setWorkingTime(e.target.value)}
-                placeholder="Thứ 2 – Thứ 6 (8:30 – 17:30)"
+                placeholder={t("wsFull.companySettings.workingTimePlaceholder")}
               />
             </div>
 
@@ -713,17 +723,16 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 maxLength={300}
                 value={overtimePolicy}
                 onChange={(e) => setOvertimePolicy(e.target.value)}
-                placeholder="Không OT / Có phụ cấp OT theo luật"
+                placeholder={t("wsFull.companySettings.overtimePlaceholder")}
               />
             </div>
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label htmlFor="company-maps">
-                Liên kết Google Maps hoặc mã nhúng iframe (không bắt buộc)
+                {t("wsFull.companySettings.mapsLabel")}
               </Label>
               <p id="company-maps-hint" className="text-xs text-[var(--text-muted)]">
-                Hỗ trợ dán link chia sẻ Google Maps (maps.google.com, maps.app.goo.gl) hoặc nguyên
-                thẻ &lt;iframe src=&quot;...&quot;&gt; từ mục Nhúng bản đồ của Google Maps.
+                {t("wsFull.companySettings.mapsHint")}
               </p>
               <Input
                 id="company-maps"
@@ -731,7 +740,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 type="text"
                 value={googleMapsUrl}
                 onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                placeholder='https://maps.app.goo.gl/... hoặc <iframe src="https://www.google.com/maps/embed?pb=..." ...></iframe>'
+                placeholder={t("wsFull.companySettings.mapsPlaceholder")}
                 spellCheck={false}
                 aria-invalid={mapsValidation && !mapsValidation.ok ? true : undefined}
                 aria-describedby={
@@ -755,7 +764,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                   <CompanyMapCard
                     organizationName={name.trim() || organization.name}
                     location={previewMapLocation}
-                    title="Xem trước bản đồ trên hồ sơ công ty"
+                    title={t("wsFull.companySettings.mapsPreviewTitle")}
                     allowReport={false}
                   />
                 </div>
@@ -763,14 +772,16 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
             </div>
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label htmlFor="company-description">Giới thiệu công ty</Label>
+              <Label htmlFor="company-description">
+                {t("wsFull.companySettings.descriptionLabel")}
+              </Label>
               <RichTextToolbarTextarea
                 id="company-description"
                 name="descriptionHtml"
                 rows={6}
                 value={descriptionHtml}
                 onChange={setDescriptionHtml}
-                placeholder={"## Về chúng tôi\nGiới thiệu sản phẩm, đội ngũ kỹ thuật và văn hóa công ty...\n\n## Môi trường làm việc\n- Đội ngũ kỹ sư nhiệt huyết..."}
+                placeholder={t("wsFull.companySettings.descriptionPlaceholder")}
               />
             </div>
           </div>
@@ -778,7 +789,7 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
           <div className="flex justify-end pt-2">
             <Button type="submit" disabled={isSaving}>
               <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>{isSaving ? "Đang lưu..." : t("common.save")}</span>
+              <span>{isSaving ? t("wsFull.common.saving") : t("common.save")}</span>
             </Button>
           </div>
         </form>
@@ -793,14 +804,13 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Xác nhận gỡ logo công ty?</DialogTitle>
+              <DialogTitle>{t("wsFull.companySettings.removeLogoDialogTitle")}</DialogTitle>
               <DialogDescription>
-                Logo hiện tại của{" "}
+                {t("wsFull.companySettings.removeLogoDialogDescPrefix")}{" "}
                 <span className="font-semibold text-[var(--text-primary)]">
                   {name || organization.name}
                 </span>{" "}
-                sẽ bị gỡ và thay bằng biểu tượng chữ viết tắt mặc định cho tới khi bạn tải logo
-                mới lên.
+                {t("wsFull.companySettings.removeLogoDialogDescSuffix")}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -819,7 +829,9 @@ export function CompanySettingsForm({ orgSlug, organization }: CompanySettingsFo
                 disabled={isRemovingLogo}
                 onClick={() => void handleRemoveLogo()}
               >
-                {isRemovingLogo ? "Đang gỡ..." : "Xác nhận gỡ logo"}
+                {isRemovingLogo
+                  ? t("wsFull.common.removing")
+                  : t("wsFull.companySettings.confirmRemoveLogoButton")}
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -33,13 +33,23 @@ import type {
 import {
   MAX_BULK_ATS_APPLICATIONS,
   REJECTION_REASON_CODES,
-  REJECTION_REASON_LABELS,
   type RejectionReasonCode,
 } from "@/lib/constants";
 import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const MAX_REJECTION_NOTE_LENGTH = 1000;
+
+const REJECTION_REASON_LABEL_KEYS: Record<RejectionReasonCode, MessageKey> = {
+  skills_mismatch: "wsFull.rejectionReasons.skills_mismatch",
+  experience_gap: "wsFull.rejectionReasons.experience_gap",
+  culture_fit: "wsFull.rejectionReasons.culture_fit",
+  salary_mismatch: "wsFull.rejectionReasons.salary_mismatch",
+  position_filled: "wsFull.rejectionReasons.position_filled",
+  knockout_failed: "wsFull.rejectionReasons.knockout_failed",
+  other: "wsFull.rejectionReasons.other",
+};
 
 export interface AtsBulkActionBarProps {
   orgSlug: string;
@@ -133,7 +143,7 @@ export function AtsBulkActionBar({
     } catch {
       setFeedback({
         type: "error",
-        message: "Không thể chuyển vòng hàng loạt lúc này. Vui lòng thử lại.",
+        message: t("wsFull.rejectionReasons.bulkMoveError"),
       });
     } finally {
       setBusy(false);
@@ -158,11 +168,11 @@ export function AtsBulkActionBar({
     setRejectError(null);
 
     if (!rejectReason) {
-      setRejectError("Vui lòng chọn lý do từ chối.");
+      setRejectError(t("wsFull.rejectionReasons.selectRequired"));
       return;
     }
     if (rejectNote.trim().length > MAX_REJECTION_NOTE_LENGTH) {
-      setRejectError("Ghi chú từ chối gửi ứng viên tối đa 1.000 ký tự.");
+      setRejectError(t("wsFull.rejectionReasons.noteMaxLength"));
       return;
     }
 
@@ -196,7 +206,7 @@ export function AtsBulkActionBar({
       onClearSelection();
       await onCompleted();
     } catch {
-      setRejectError("Không thể từ chối hàng loạt lúc này. Vui lòng thử lại.");
+      setRejectError(t("wsFull.rejectionReasons.bulkRejectError"));
     } finally {
       setBusy(false);
     }
@@ -350,10 +360,10 @@ export function AtsBulkActionBar({
                 }
                 className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               >
-                <option value="">-- Chọn lý do từ chối --</option>
+                <option value="">{t("wsFull.rejectionReasons.selectPlaceholder")}</option>
                 {REJECTION_REASON_CODES.map((code) => (
                   <option key={code} value={code}>
-                    {REJECTION_REASON_LABELS[code]}
+                    {t(REJECTION_REASON_LABEL_KEYS[code])}
                   </option>
                 ))}
               </select>

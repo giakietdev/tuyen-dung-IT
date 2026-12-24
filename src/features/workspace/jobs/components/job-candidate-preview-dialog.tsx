@@ -204,21 +204,24 @@ export function JobCandidatePreviewDialog({
   errorMessage = null,
   usdToVndRate = DEFAULT_USD_TO_VND_RATE,
 }: JobCandidatePreviewDialogProps) {
-  const { t, intlLocale } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const numberFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
 
   const salaryDisplay = React.useMemo(() => {
     if (!preview) {
       return null;
     }
-    return formatSalaryDisplay({
-      salaryCurrency: preview.salaryCurrency,
-      salaryType: preview.salaryType,
-      salaryMin: preview.salaryMin,
-      salaryMax: preview.salaryMax,
-      isNegotiable: preview.isNegotiable,
-    });
-  }, [preview]);
+    return formatSalaryDisplay(
+      {
+        salaryCurrency: preview.salaryCurrency,
+        salaryType: preview.salaryType,
+        salaryMin: preview.salaryMin,
+        salaryMax: preview.salaryMax,
+        isNegotiable: preview.isNegotiable,
+      },
+      locale
+    );
+  }, [preview, locale]);
 
   const salary2026Estimate = React.useMemo(() => {
     if (!preview || preview.isNegotiable || (preview.salaryMin == null && preview.salaryMax == null)) {
@@ -314,7 +317,7 @@ export function JobCandidatePreviewDialog({
                   <Badge variant="outline">{t(WORKING_FORM_LABEL_KEYS[preview.workingForm])}</Badge>
                   <Badge variant="outline" className="gap-1">
                     <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{formatCityLabel(preview.citySlug)}</span>
+                    <span>{formatCityLabel(preview.citySlug, locale)}</span>
                   </Badge>
                   <Badge variant="outline" className="gap-1 tabular-nums">
                     <Users className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />

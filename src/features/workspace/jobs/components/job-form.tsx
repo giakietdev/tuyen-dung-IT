@@ -87,7 +87,7 @@ import { formatSalaryInput, parseSalaryInput } from "@/features/workspace/salary
 import { DEFAULT_USD_TO_VND_RATE } from "@/lib/constants";
 import { useI18n } from "@/components/i18n/locale-provider";
 import type { MessageKey } from "@/lib/i18n";
-import { getLocationBySlug, VN_LOCATIONS } from "@/lib/locations";
+import { formatCityLabel, getLocationBySlug, VN_LOCATIONS } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
 export interface SkillOption {
@@ -134,11 +134,11 @@ const WORKING_FORM_LABEL_KEYS: Record<WorkingForm, MessageKey> = {
   remote: "jobs.workingForms.remote",
 };
 
-const SCREENING_TYPE_LABELS: Record<ScreeningAnswerType, string> = {
-  yes_no: "Có / Không",
-  single_choice: "Chọn 1 đáp án",
-  short_text: "Văn bản ngắn",
-  number: "Số",
+const SCREENING_TYPE_LABEL_KEYS: Record<ScreeningAnswerType, MessageKey> = {
+  yes_no: "wsFull.jobForm.screeningTypes.yes_no",
+  single_choice: "wsFull.jobForm.screeningTypes.single_choice",
+  short_text: "wsFull.jobForm.screeningTypes.short_text",
+  number: "wsFull.jobForm.screeningTypes.number",
 };
 
 const SELECT_CLASS =
@@ -289,7 +289,7 @@ export function JobForm({
   orgLogoUrl = null,
   hasVerifiedDomain = false,
 }: JobFormProps) {
-  const { t, intlLocale } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const vndFormatter = React.useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
   const formatVnd = React.useCallback(
     (amount: number) => `${vndFormatter.format(Math.round(amount))} ₫`,
@@ -730,17 +730,17 @@ export function JobForm({
           const published = await publishWorkspaceJobAction(orgSlug, created.job.id);
           if (!published.ok) {
             setErrorMessage(
-              `Đã lưu bản nháp nhưng chưa thể xuất bản: ${published.error}`
+              t("wsFull.jobForm.draftSavedPublishError", { error: published.error })
             );
             return;
           }
           setSuccessMessage(
             published.result.status === "published"
-              ? "Đã tạo và xuất bản tin tuyển dụng thành công."
-              : "Đã tạo tin và chuyển sang hàng đợi kiểm duyệt Admin."
+              ? t("wsFull.jobForm.createdPublishedSuccess")
+              : t("wsFull.jobForm.createdModerationSuccess")
           );
         } else {
-          setSuccessMessage("Đã lưu bản nháp tin tuyển dụng.");
+          setSuccessMessage(t("wsFull.jobForm.draftSavedSuccess"));
         }
         router.push(`/workspace/${orgSlug}/jobs`);
         router.refresh();
@@ -748,7 +748,7 @@ export function JobForm({
       }
 
       if (!initialJob) {
-        setErrorMessage("Không tìm thấy dữ liệu tin tuyển dụng để cập nhật.");
+        setErrorMessage(t("wsFull.jobForm.missingJobDataError"));
         return;
       }
 
@@ -800,20 +800,22 @@ export function JobForm({
       if (shouldPublish) {
         const published = await publishWorkspaceJobAction(orgSlug, initialJob.id);
         if (!published.ok) {
-          setErrorMessage(`Đã lưu thay đổi nhưng chưa thể xuất bản: ${published.error}`);
+          setErrorMessage(
+            t("wsFull.jobForm.changesSavedPublishError", { error: published.error })
+          );
           return;
         }
         setSuccessMessage(
           published.result.status === "published"
-            ? "Đã lưu và xuất bản tin tuyển dụng thành công."
-            : "Đã lưu và chuyển tin sang hàng đợi kiểm duyệt Admin."
+            ? t("wsFull.jobForm.savedPublishedSuccess")
+            : t("wsFull.jobForm.savedModerationSuccess")
         );
         router.push(`/workspace/${orgSlug}/jobs`);
         router.refresh();
         return;
       }
 
-      setSuccessMessage("Đã cập nhật tin tuyển dụng thành công.");
+      setSuccessMessage(t("wsFull.jobForm.updatedSuccess"));
       router.refresh();
     } finally {
       setSubmitIntent(null);
@@ -844,7 +846,7 @@ export function JobForm({
         >
           <Lock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <div>
-            <p className="font-semibold">Tiêu đề và cấp bậc đã được khóa</p>
+            <p className="font-semibold">{t("wsFull.jobForm.roleLockedTitle")}</p>
             <p className="mt-0.5 leading-relaxed">{t("jobs.roleLockNotice")}</p>
           </div>
         </div>
@@ -872,14 +874,14 @@ export function JobForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Thông tin vị trí tuyển dụng</CardTitle>
+          <CardTitle>{t("wsFull.jobForm.basicInfoTitle")}</CardTitle>
           <CardDescription>
-            Cung cấp tiêu đề rõ ràng, cấp bậc và địa điểm để ứng viên lọc tìm chính xác.
+            {t("wsFull.jobForm.basicInfoDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="job-title">Tiêu đề công việc *</Label>
+            <Label htmlFor="job-title">{t("wsFull.jobForm.jobTitleLabel")}</Label>
             <Input
               id="job-title"
               name="title"
@@ -891,13 +893,13 @@ export function JobForm({
               onChange={(e) => setTitle(e.target.value)}
               onBlur={() => markTouched("title")}
               aria-invalid={titleInvalid}
-              placeholder="VD: Senior Full-stack Engineer (TypeScript / Next.js)"
+              placeholder={t("wsFull.jobForm.jobTitlePlaceholder")}
               className="user-invalid:border-[var(--status-danger)]"
             />
             {titleInvalid ? (
               <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>Tiêu đề công việc cần tối thiểu 5 ký tự.</span>
+                <span>{t("wsFull.jobForm.jobTitleMinError")}</span>
               </p>
             ) : null}
           </div>
@@ -948,21 +950,21 @@ export function JobForm({
             >
               {VN_LOCATIONS.map((loc) => (
                 <option key={loc.slug} value={loc.slug}>
-                  {loc.name}
+                  {formatCityLabel(loc.slug, locale)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="job-address">Địa chỉ văn phòng (không bắt buộc)</Label>
+            <Label htmlFor="job-address">{t("wsFull.jobForm.officeAddressLabel")}</Label>
             <Input
               id="job-address"
               name="address"
               maxLength={240}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="VD: Quận 1, TP. Hồ Chí Minh"
+              placeholder={t("wsFull.jobForm.officeAddressPlaceholder")}
             />
           </div>
 
@@ -996,10 +998,9 @@ export function JobForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Mức lương &amp; Quy đổi Gross ↔ Net 2026</CardTitle>
+          <CardTitle>{t("wsFull.jobForm.salaryCardTitle")}</CardTitle>
           <CardDescription>
-            Công khai khoảng lương giúp tăng tỷ lệ ứng tuyển phù hợp. Hệ thống tự động quy đổi chuẩn
-            Luật Thuế TNCN 2026.
+            {t("wsFull.jobForm.salaryCardDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -1010,13 +1011,15 @@ export function JobForm({
               onChange={(e) => setIsNegotiable(e.target.checked)}
               className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
             />
-            <span>{t("jobs.salaryNegotiable")} (không công khai con số cụ thể)</span>
+            <span>
+              {t("jobs.salaryNegotiable")} {t("wsFull.jobForm.negotiableSuffix")}
+            </span>
           </label>
 
           {!isNegotiable ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="salary-currency">Đơn vị tiền tệ</Label>
+                <Label htmlFor="salary-currency">{t("wsFull.jobForm.currencyLabel")}</Label>
                 <select
                   id="salary-currency"
                   name="salaryCurrency"
@@ -1033,7 +1036,7 @@ export function JobForm({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="salary-type">Loại lương</Label>
+                <Label htmlFor="salary-type">{t("wsFull.jobForm.salaryTypeLabel")}</Label>
                 <select
                   id="salary-type"
                   name="salaryType"
@@ -1043,14 +1046,18 @@ export function JobForm({
                 >
                   {SALARY_TYPES.map((st) => (
                     <option key={st} value={st}>
-                      {st === "gross" ? "Gross (Trước thuế)" : "Net (Thực nhận)"}
+                      {st === "gross"
+                        ? t("wsFull.jobForm.salaryTypeGross")
+                        : t("wsFull.jobForm.salaryTypeNet")}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="salary-min">Lương tối thiểu ({salaryCurrency})</Label>
+                <Label htmlFor="salary-min">
+                  {t("wsFull.jobForm.salaryMinLabel", { currency: salaryCurrency })}
+                </Label>
                 <Input
                   id="salary-min"
                   name="salaryMin"
@@ -1063,7 +1070,9 @@ export function JobForm({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="salary-max">Lương tối đa ({salaryCurrency})</Label>
+                <Label htmlFor="salary-max">
+                  {t("wsFull.jobForm.salaryMaxLabel", { currency: salaryCurrency })}
+                </Label>
                 <Input
                   id="salary-max"
                   name="salaryMax"
@@ -1077,7 +1086,7 @@ export function JobForm({
                 {salaryRangeInvalid ? (
                   <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Lương tối đa phải lớn hơn hoặc bằng lương tối thiểu.</span>
+                    <span>{t("wsFull.jobForm.salaryRangeError")}</span>
                   </p>
                 ) : null}
               </div>
@@ -1097,41 +1106,49 @@ export function JobForm({
                 />
                 <span>
                   {salaryType === "gross"
-                    ? "Ước tính thực nhận (Net 2026)"
-                    : "Ước tính Gross tương đương (2026)"}
+                    ? t("wsFull.jobForm.estimateNetTitle")
+                    : t("wsFull.jobForm.estimateGrossTitle")}
                 </span>
                 <Badge variant="outline" className="ml-auto">
-                  Vùng {salaryPreview.region}
+                  {t("wsFull.jobForm.regionBadge", { region: salaryPreview.region })}
                 </Badge>
               </div>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {salaryPreview.minBreakdown ? (
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
-                    <p className="text-xs text-[var(--text-muted)]">Mức tối thiểu</p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {t("wsFull.jobForm.minLevelLabel")}
+                    </p>
                     <p className="mt-1 text-base font-semibold text-[var(--status-success-text)] tabular-nums">
                       {salaryType === "gross"
                         ? formatVnd(salaryPreview.minBreakdown.netVnd)
                         : formatVnd(salaryPreview.minBreakdown.grossVnd)}
                     </p>
                     <p className="mt-1 text-[11px] text-[var(--text-muted)] tabular-nums">
-                      BH: {formatVnd(salaryPreview.minBreakdown.totalInsuranceVnd)} · TNCN:{" "}
-                      {formatVnd(salaryPreview.minBreakdown.pitVnd)}
+                      {t("wsFull.jobForm.insuranceAndPit", {
+                        insurance: formatVnd(salaryPreview.minBreakdown.totalInsuranceVnd),
+                        pit: formatVnd(salaryPreview.minBreakdown.pitVnd),
+                      })}
                     </p>
                   </div>
                 ) : null}
 
                 {salaryPreview.maxBreakdown ? (
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
-                    <p className="text-xs text-[var(--text-muted)]">Mức tối đa</p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {t("wsFull.jobForm.maxLevelLabel")}
+                    </p>
                     <p className="mt-1 text-base font-semibold text-[var(--status-success-text)] tabular-nums">
                       {salaryType === "gross"
                         ? formatVnd(salaryPreview.maxBreakdown.netVnd)
                         : formatVnd(salaryPreview.maxBreakdown.grossVnd)}
                     </p>
                     <p className="mt-1 text-[11px] text-[var(--text-muted)] tabular-nums">
-                      BH: {formatVnd(salaryPreview.maxBreakdown.totalInsuranceVnd)} · TNCN:{" "}
-                      {formatVnd(salaryPreview.maxBreakdown.pitVnd)}
+                      {t("wsFull.jobForm.insuranceAndPit", {
+                        insurance: formatVnd(salaryPreview.maxBreakdown.totalInsuranceVnd),
+                        pit: formatVnd(salaryPreview.maxBreakdown.pitVnd),
+                      })}
                     </p>
                   </div>
                 ) : null}
@@ -1141,7 +1158,9 @@ export function JobForm({
               (salaryPreview.normalizedGross.minVndGrossEquiv !== null ||
                 salaryPreview.normalizedGross.maxVndGrossEquiv !== null) ? (
                 <p className="mt-2.5 text-xs text-[var(--text-secondary)] tabular-nums">
-                  Chuẩn lọc tìm kiếm (VND Gross, tỷ giá {vndFormatter.format(usdToVndRate)}):{" "}
+                  {t("wsFull.jobForm.usdFilterEquiv", {
+                    rate: vndFormatter.format(usdToVndRate),
+                  })}{" "}
                   {salaryPreview.normalizedGross.minVndGrossEquiv !== null
                     ? formatVnd(salaryPreview.normalizedGross.minVndGrossEquiv)
                     : "—"}
@@ -1170,9 +1189,9 @@ export function JobForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Kỹ năng yêu cầu (Must-have &amp; Nice-to-have)</CardTitle>
+          <CardTitle>{t("wsFull.jobForm.skillsCardTitle")}</CardTitle>
           <CardDescription>
-            Một kỹ năng chỉ thuộc một trong hai nhóm. Tối đa 15 kỹ năng mỗi nhóm.
+            {t("wsFull.jobForm.skillsCardDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -1186,7 +1205,9 @@ export function JobForm({
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {mustHaveSkillIds.length === 0 ? (
-                  <span className="text-xs text-[var(--text-muted)]">Chưa chọn kỹ năng bắt buộc.</span>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {t("wsFull.jobForm.noMustHaveSkills")}
+                  </span>
                 ) : (
                   mustHaveSkillIds.map((id) => {
                     const skill = skillById.get(id);
@@ -1197,7 +1218,9 @@ export function JobForm({
                         <button
                           type="button"
                           onClick={() => toggleMustHaveSkill(id)}
-                          aria-label={`Bỏ kỹ năng bắt buộc ${skill.name}`}
+                          aria-label={t("wsFull.jobForm.removeMustHaveAria", {
+                            name: skill.name,
+                          })}
                           className="rounded-full p-0.5 hover:bg-[var(--accent-primary)]/15"
                         >
                           <X className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
@@ -1218,7 +1241,9 @@ export function JobForm({
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {niceToHaveSkillIds.length === 0 ? (
-                  <span className="text-xs text-[var(--text-muted)]">Chưa chọn kỹ năng ưu tiên.</span>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {t("wsFull.jobForm.noNiceToHaveSkills")}
+                  </span>
                 ) : (
                   niceToHaveSkillIds.map((id) => {
                     const skill = skillById.get(id);
@@ -1229,7 +1254,9 @@ export function JobForm({
                         <button
                           type="button"
                           onClick={() => toggleNiceToHaveSkill(id)}
-                          aria-label={`Bỏ kỹ năng ưu tiên ${skill.name}`}
+                          aria-label={t("wsFull.jobForm.removeNiceToHaveAria", {
+                            name: skill.name,
+                          })}
                           className="rounded-full p-0.5 hover:bg-[var(--border-default)]"
                         >
                           <X className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
@@ -1249,10 +1276,10 @@ export function JobForm({
               aria-hidden="true"
             />
             <Input
-              aria-label="Tìm kỹ năng trong danh mục"
+              aria-label={t("wsFull.jobForm.searchSkillsAria")}
               value={skillQuery}
               onChange={(e) => setSkillQuery(e.target.value)}
-              placeholder="Lọc nhanh kỹ năng (TypeScript, Go, PostgreSQL, AWS...)"
+              placeholder={t("wsFull.jobForm.searchSkillsPlaceholder")}
               className="pl-9"
             />
           </div>
@@ -1260,7 +1287,7 @@ export function JobForm({
           <div className="grid max-h-56 gap-2 overflow-y-auto rounded-lg border border-[var(--border-default)] p-2 sm:grid-cols-2 lg:grid-cols-3">
             {filteredSkills.length === 0 ? (
               <p className="col-span-full py-4 text-center text-xs text-[var(--text-muted)]">
-                Không tìm thấy kỹ năng phù hợp.
+                {t("wsFull.jobForm.noMatchingSkills")}
               </p>
             ) : (
               filteredSkills.map((skill) => {
@@ -1296,10 +1323,10 @@ export function JobForm({
                         {isMust ? (
                           <span className="inline-flex items-center gap-1">
                             <Check className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                            Bắt buộc
+                            {t("wsFull.jobForm.mustHaveButton")}
                           </span>
                         ) : (
-                          "Bắt buộc"
+                          t("wsFull.jobForm.mustHaveButton")
                         )}
                       </button>
                       <button
@@ -1313,7 +1340,7 @@ export function JobForm({
                             : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--border-default)]"
                         )}
                       >
-                        Ưu tiên
+                        {t("wsFull.jobForm.niceToHaveButton")}
                       </button>
                     </div>
                   </div>
@@ -1353,10 +1380,9 @@ export function JobForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Mô tả công việc &amp; Phúc lợi</CardTitle>
+          <CardTitle>{t("wsFull.jobForm.descriptionCardTitle")}</CardTitle>
           <CardDescription>
-            Nhập văn bản tự nhiên bằng thanh công cụ định dạng (hoặc dán HTML có sẵn). Hệ thống tự
-            động chuyển đoạn văn và danh sách sang HTML an toàn trước khi xuất bản.
+            {t("wsFull.jobForm.descriptionCardDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -1372,25 +1398,27 @@ export function JobForm({
               onChange={setDescriptionHtml}
               onBlur={() => markTouched("descriptionHtml")}
               ariaInvalid={descriptionInvalid}
-              placeholder={"## Trách nhiệm công việc\n- Thiết kế và vận hành hệ thống backend...\n\n## Yêu cầu kỹ thuật\n- Từ 3 năm kinh nghiệm TypeScript/PostgreSQL..."}
+              placeholder={t("wsFull.jobForm.descriptionPlaceholder")}
             />
             {descriptionInvalid ? (
               <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>Mô tả công việc cần tối thiểu 10 ký tự.</span>
+                <span>{t("wsFull.jobForm.descriptionMinError")}</span>
               </p>
             ) : null}
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="job-benefits">{t("jobs.benefitsTitle")} (mỗi dòng 1 mục)</Label>
+            <Label htmlFor="job-benefits">
+              {t("jobs.benefitsTitle")} {t("wsFull.jobForm.benefitsPerLineHint")}
+            </Label>
             <textarea
               id="job-benefits"
               name="benefits"
               rows={4}
               value={benefitsText}
               onChange={(e) => setBenefitsText(e.target.value)}
-              placeholder={"Thưởng tháng 13 & hiệu suất\nMacBook Pro cấp phát riêng\nBảo hiểm sức khỏe PVI"}
+              placeholder={t("wsFull.jobForm.benefitsPlaceholder")}
               className={TEXTAREA_CLASS}
             />
           </div>
@@ -1414,8 +1442,7 @@ export function JobForm({
               ) : null}
             </div>
             <CardDescription>
-              Thiết lập câu hỏi sàng lọc nhanh khi ứng viên nộp CV. Bật Knockout để đánh dấu tiêu
-              chí loại trực tiếp.
+              {t("wsFull.jobForm.screeningDescription")}
             </CardDescription>
           </div>
           <Button
@@ -1449,7 +1476,7 @@ export function JobForm({
           ) : null}
           {questions.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--text-muted)]">
-              Chưa có câu hỏi sàng lọc nào. Nhấn &ldquo;{t("jobs.addQuestion")}&rdquo; để bắt đầu.
+              {t("wsFull.jobForm.screeningEmpty", { addAction: t("jobs.addQuestion") })}
             </div>
           ) : (
             questions.map((question, index) => {
@@ -1462,7 +1489,7 @@ export function JobForm({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
-                        Câu hỏi #{index + 1}
+                        {t("wsFull.jobForm.questionNumber", { index: index + 1 })}
                       </span>
                       {question.isKnockout ? (
                         <Badge variant="danger" className="gap-1">
@@ -1477,17 +1504,19 @@ export function JobForm({
                       size="sm"
                       disabled={screeningLocked}
                       onClick={() => removeQuestion(question.clientId)}
-                      aria-label={`Xóa câu hỏi ${index + 1}`}
+                      aria-label={t("wsFull.jobForm.deleteQuestionAria", { index: index + 1 })}
                       className="text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger-text)]"
                     >
                       <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Xóa</span>
+                      <span>{t("wsFull.common.delete")}</span>
                     </Button>
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="flex flex-col gap-1.5 sm:col-span-2">
-                      <Label htmlFor={`q-text-${question.clientId}`}>Nội dung câu hỏi *</Label>
+                      <Label htmlFor={`q-text-${question.clientId}`}>
+                        {t("wsFull.jobForm.questionTextLabel")}
+                      </Label>
                       <Input
                         id={`q-text-${question.clientId}`}
                         disabled={screeningLocked}
@@ -1495,12 +1524,14 @@ export function JobForm({
                         onChange={(e) =>
                           updateQuestion(question.clientId, { questionText: e.target.value })
                         }
-                        placeholder="VD: Bạn có tối thiểu 3 năm kinh nghiệm TypeScript production không?"
+                        placeholder={t("wsFull.jobForm.questionTextPlaceholder")}
                       />
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor={`q-type-${question.clientId}`}>Loại câu trả lời</Label>
+                      <Label htmlFor={`q-type-${question.clientId}`}>
+                        {t("wsFull.jobForm.answerTypeLabel")}
+                      </Label>
                       <select
                         id={`q-type-${question.clientId}`}
                         disabled={screeningLocked}
@@ -1514,7 +1545,7 @@ export function JobForm({
                       >
                         {SCREENING_ANSWER_TYPES.map((typeOption) => (
                           <option key={typeOption} value={typeOption}>
-                            {SCREENING_TYPE_LABELS[typeOption]}
+                            {t(SCREENING_TYPE_LABEL_KEYS[typeOption])}
                           </option>
                         ))}
                       </select>
@@ -1524,7 +1555,7 @@ export function JobForm({
                   {question.answerType === "single_choice" ? (
                     <div className="flex flex-col gap-1.5">
                       <Label htmlFor={`q-options-${question.clientId}`}>
-                        Danh sách lựa chọn (mỗi dòng 1 phương án, tối thiểu 2)
+                        {t("wsFull.jobForm.optionsListLabel")}
                       </Label>
                       <textarea
                         id={`q-options-${question.clientId}`}
@@ -1534,7 +1565,7 @@ export function JobForm({
                         onChange={(e) =>
                           updateQuestion(question.clientId, { optionsText: e.target.value })
                         }
-                        placeholder={"Dưới 1 năm\n1 - 3 năm\nTrên 3 năm"}
+                        placeholder={t("wsFull.jobForm.optionsListPlaceholder")}
                         className={TEXTAREA_CLASS}
                       />
                     </div>
@@ -1551,7 +1582,7 @@ export function JobForm({
                         }
                         className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
                       />
-                      <span>Bắt buộc trả lời</span>
+                      <span>{t("wsFull.jobForm.requiredAnswerLabel")}</span>
                     </label>
 
                     <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]">
@@ -1564,14 +1595,14 @@ export function JobForm({
                         }
                         className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--status-danger)]"
                       />
-                      <span>Bật Knockout (loại nếu không khớp)</span>
+                      <span>{t("wsFull.jobForm.enableKnockoutLabel")}</span>
                     </label>
                   </div>
 
                   {question.isKnockout ? (
                     <div className="flex flex-col gap-1.5 rounded-lg border border-[var(--status-danger)]/20 bg-[var(--bg-surface)] p-3">
                       <Label htmlFor={`q-knockout-${question.clientId}`}>
-                        Đáp án kỳ vọng (Knockout) *
+                        {t("wsFull.jobForm.knockoutExpectedLabel")}
                       </Label>
                       {question.answerType === "yes_no" ? (
                         <select
@@ -1585,8 +1616,8 @@ export function JobForm({
                           }
                           className={SELECT_CLASS}
                         >
-                          <option value="yes">Có (yes)</option>
-                          <option value="no">Không (no)</option>
+                          <option value="yes">{t("wsFull.common.yesOption")}</option>
+                          <option value="no">{t("wsFull.common.noOption")}</option>
                         </select>
                       ) : question.answerType === "single_choice" && parsedOptions.length > 0 ? (
                         <select
@@ -1600,7 +1631,7 @@ export function JobForm({
                           }
                           className={SELECT_CLASS}
                         >
-                          <option value="">-- Chọn đáp án kỳ vọng --</option>
+                          <option value="">{t("wsFull.jobForm.selectExpectedPlaceholder")}</option>
                           {parsedOptions.map((opt) => (
                             <option key={opt} value={opt}>
                               {opt}
@@ -1619,8 +1650,8 @@ export function JobForm({
                           }
                           placeholder={
                             question.answerType === "number"
-                              ? "VD: 3"
-                              : "Nhập đáp án kỳ vọng để vượt qua sàng lọc"
+                              ? t("wsFull.jobForm.knockoutNumberPlaceholder")
+                              : t("wsFull.jobForm.knockoutTextPlaceholder")
                           }
                         />
                       )}
@@ -1639,7 +1670,7 @@ export function JobForm({
           className={buttonVariants({ variant: "outline" })}
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Quay lại danh sách tin</span>
+          <span>{t("wsFull.jobForm.backToJobsList")}</span>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -1657,9 +1688,9 @@ export function JobForm({
             <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>
               {submitIntent === "save"
-                ? "Đang lưu..."
+                ? t("wsFull.common.saving")
                 : mode === "create"
-                  ? "Lưu bản nháp"
+                  ? t("wsFull.jobForm.saveDraftButton")
                   : t("common.save")}
             </span>
           </Button>
@@ -1675,8 +1706,8 @@ export function JobForm({
                 {checkingDuplicate
                   ? t("jobQuality.duplicateChecking")
                   : submitIntent === "publish"
-                    ? "Đang xuất bản..."
-                    : "Lưu & Xuất bản"}
+                    ? t("wsFull.jobForm.publishing")
+                    : t("wsFull.jobForm.saveAndPublishButton")}
               </span>
             </Button>
           ) : null}

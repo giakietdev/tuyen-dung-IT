@@ -27,7 +27,7 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n, useT } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,8 +42,8 @@ import {
   suggestTailoredCvLabel,
 } from "@/features/candidate/cvs/builder-model";
 import {
-  cvBuilderExportSchema,
-  cvBuilderSaveSchema,
+  createCvBuilderExportSchema,
+  createCvBuilderSaveSchema,
   type CvBuilderDraft,
   type CvBuilderInitialData,
   type CvBuilderSaveInput,
@@ -206,7 +206,7 @@ function ItemToolbar({
 }
 
 export function CvBuilderStudio({ initialData, onSaveToVault }: CvBuilderStudioProps) {
-  const t = useT();
+  const { locale, t } = useI18n();
   const [draft, setDraft] = React.useState<CvBuilderDraft>(initialData.initialDraft);
   const [selectedJobSlug, setSelectedJobSlug] = React.useState<string | null>(
     initialData.initialJobSlug
@@ -339,7 +339,7 @@ export function CvBuilderStudio({ initialData, onSaveToVault }: CvBuilderStudioP
       languages: draft.languages,
     };
 
-    const parsed = cvBuilderExportSchema.safeParse(exportInput);
+    const parsed = createCvBuilderExportSchema(locale).safeParse(exportInput);
     if (!parsed.success) {
       setFeedback({
         type: "error",
@@ -403,7 +403,7 @@ export function CvBuilderStudio({ initialData, onSaveToVault }: CvBuilderStudioP
     }
     setFeedback(null);
 
-    const parsed = cvBuilderSaveSchema.safeParse(draft);
+    const parsed = createCvBuilderSaveSchema(locale).safeParse(draft);
     if (!parsed.success) {
       setFeedback({
         type: "error",

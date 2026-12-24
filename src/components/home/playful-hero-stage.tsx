@@ -35,7 +35,10 @@ export interface HeroDeckJob {
   skills: Array<{ name: string; category?: string }>;
 }
 
-const DEFAULT_HERO_JOB: HeroDeckJob = {
+const DEFAULT_HERO_JOB_BASE: Omit<
+  HeroDeckJob,
+  "locationLabel" | "salaryPrimary" | "salarySubtext"
+> = {
   id: "demo-vng-fullstack",
   href: "/search?q=Next.js",
   title: "Senior Fullstack Engineer (Next.js / TypeScript)",
@@ -44,9 +47,6 @@ const DEFAULT_HERO_JOB: HeroDeckJob = {
   companyLogoUrl: "/logos/companies/vng-corporation.svg",
   hasVerifiedDomain: true,
   isPortfolioDemo: true,
-  locationLabel: "TP. Hồ Chí Minh · Hybrid",
-  salaryPrimary: "45 – 65 triệu",
-  salarySubtext: "Gross / tháng · Chuẩn Luật Thuế 2026",
   skills: [
     { name: "TypeScript", category: "language" },
     { name: "Next.js 16", category: "framework" },
@@ -77,7 +77,7 @@ export function PlayfulHeroStage({ jobs }: { jobs?: HeroDeckJob[] }) {
 
   const defaultJob = React.useMemo<HeroDeckJob>(
     () => ({
-      ...DEFAULT_HERO_JOB,
+      ...DEFAULT_HERO_JOB_BASE,
       locationLabel: t("homeUi.heroDefaultLocation"),
       salaryPrimary: t("homeUi.heroDefaultSalary"),
       salarySubtext: t("homeUi.heroDefaultSalarySub"),

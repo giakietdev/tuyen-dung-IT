@@ -46,11 +46,15 @@ import type { WorkspaceApplicationDetail } from "@/features/ats/applicants/queri
 import { AtsAiScreeningCard } from "@/features/ats/components/ats-ai-screening-card";
 import {
   REJECTION_REASON_CODES,
-  REJECTION_REASON_LABELS,
   type RejectionReasonCode,
 } from "@/lib/constants";
 import { useT } from "@/components/i18n/locale-provider";
-import type { MessageKey } from "@/lib/i18n";
+import {
+  createTranslator,
+  DEFAULT_LOCALE,
+  type MessageKey,
+  type Translator,
+} from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AtsCvPaneProps {
@@ -88,24 +92,37 @@ const LIFECYCLE_LABEL_KEY: Record<ApplicationLifecycleState, MessageKey> = {
   offer_declined: "applications.lifecycle.offer_declined",
 };
 
+const REJECTION_REASON_LABEL_KEYS: Record<RejectionReasonCode, MessageKey> = {
+  skills_mismatch: "wsFull.rejectionReasons.skills_mismatch",
+  experience_gap: "wsFull.rejectionReasons.experience_gap",
+  culture_fit: "wsFull.rejectionReasons.culture_fit",
+  salary_mismatch: "wsFull.rejectionReasons.salary_mismatch",
+  position_filled: "wsFull.rejectionReasons.position_filled",
+  knockout_failed: "wsFull.rejectionReasons.knockout_failed",
+  other: "wsFull.rejectionReasons.other",
+};
+
+const DEFAULT_TRANSLATOR = createTranslator(DEFAULT_LOCALE);
+
 export function formatScreeningAnswer(
   answer: string | number | boolean | null | undefined,
+  t: Translator = DEFAULT_TRANSLATOR,
 ): string {
   if (answer === null || answer === undefined) {
-    return "Chưa trả lời";
+    return t("wsFull.common.unanswered");
   }
   if (typeof answer === "boolean") {
-    return answer ? "Có" : "Không";
+    return answer ? t("wsFull.common.yes") : t("wsFull.common.no");
   }
   if (typeof answer === "string") {
     const normalized = answer.trim().toLowerCase();
     if (normalized === "yes" || normalized === "true") {
-      return "Có";
+      return t("wsFull.common.yes");
     }
     if (normalized === "no" || normalized === "false") {
-      return "Không";
+      return t("wsFull.common.no");
     }
-    return answer.trim() || "Chưa trả lời";
+    return answer.trim() || t("wsFull.common.unanswered");
   }
   return String(answer);
 }
@@ -181,7 +198,7 @@ export function AtsCvPane({
   if (!application) {
     return (
       <section
-        aria-label="Chi tiết hồ sơ ứng viên"
+        aria-label={t("wsFull.cvPane.sectionAria")}
         className="flex h-full flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)] p-8 text-center"
       >
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)]">
@@ -189,10 +206,10 @@ export function AtsCvPane({
         </div>
         <div>
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            Chọn một ứng viên để xem hồ sơ chi tiết
+            {t("wsFull.cvPane.emptyTitle")}
           </h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Xem trực tiếp CV PDF bất biến, câu trả lời sàng lọc và thao tác tuyển dụng tại đây.
+            {t("wsFull.cvPane.emptyDescription")}
           </p>
         </div>
       </section>
@@ -226,7 +243,7 @@ export function AtsCvPane({
       }
       setFeedback({
         type: "success",
-        message: `Đã chuyển ứng viên sang vòng "${res.data.toStageName}".`,
+        message: t("wsFull.cvPane.stageMovedSuccess", { stageName: res.data.toStageName }),
       });
       await onApplicationMutated();
     } finally {
@@ -285,7 +302,7 @@ export function AtsCvPane({
       setRejectNote(res.data.messagePlain);
       setRejectDraftSource(res.data.source);
     } catch {
-      setRejectError("Không thể soạn nháp ghi chú từ chối lúc này. Vui lòng thử lại.");
+      setRejectError(t("wsFull.rejectionReasons.draftError"));
     } finally {
       setRejectDrafting(false);
     }
@@ -305,11 +322,11 @@ export function AtsCvPane({
     setRejectError(null);
 
     if (!rejectReason) {
-      setRejectError("Vui lòng chọn lý do từ chối.");
+      setRejectError(t("wsFull.rejectionReasons.selectRequired"));
       return;
     }
     if (rejectNote.trim().length > MAX_REJECTION_NOTE_LENGTH) {
-      setRejectError("Ghi chú từ chối gửi ứng viên tối đa 1.000 ký tự.");
+      setRejectError(t("wsFull.rejectionReasons.noteMaxLength"));
       return;
     }
 
@@ -327,7 +344,7 @@ export function AtsCvPane({
       handleRejectOpenChange(false);
       setFeedback({
         type: "success",
-        message: "Đã từ chối hồ sơ ứng viên và cập nhật tiến trình.",
+        message: t("wsFull.cvPane.rejectedSuccess"),
       });
       await onApplicationMutated();
     } finally {
@@ -337,7 +354,7 @@ export function AtsCvPane({
 
   return (
     <section
-      aria-label="Chi tiết hồ sơ ứng viên"
+      aria-label={t("wsFull.cvPane.sectionAria")}
       className="flex h-full min-h-0 flex-col bg-[var(--bg-canvas)]"
     >
       {/* Candidate Header & Quick Actions */}
@@ -393,7 +410,9 @@ export function AtsCvPane({
               ) : null}
               {application.candidate.yearsOfExperience !== null ? (
                 <span className="tabular-nums">
-                  {application.candidate.yearsOfExperience} năm kinh nghiệm
+                  {t("wsFull.cvPane.yearsExperience", {
+                    years: application.candidate.yearsOfExperience,
+                  })}
                 </span>
               ) : null}
               {application.candidate.githubUrl ? (
@@ -516,7 +535,9 @@ export function AtsCvPane({
           {application.lifecycleState === "rejected" && application.rejectionReasonLabel ? (
             <div className="rounded-xl border border-[var(--status-danger)]/30 bg-[var(--status-danger-soft)] p-3.5 text-sm text-[var(--status-danger-text)]">
               <p className="font-semibold">
-                Hồ sơ đã bị từ chối — {application.rejectionReasonLabel}
+                {t("wsFull.cvPane.rejectedBanner", {
+                  reason: application.rejectionReasonLabel,
+                })}
               </p>
               {application.rejectionNotePlain ? (
                 <p className="mt-1 whitespace-pre-wrap text-xs">{application.rejectionNotePlain}</p>
@@ -554,10 +575,10 @@ export function AtsCvPane({
                     href={cvUrl}
                     download={application.cvSnapshotFilename ?? `cv-v${application.cvVersionNo}.pdf`}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
-                    aria-label="Tải xuống CV PDF"
+                    aria-label={t("wsFull.cvPane.downloadPdfAria")}
                   >
                     <Download className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-                    <span className="hidden sm:inline">Tải PDF</span>
+                    <span className="hidden sm:inline">{t("wsFull.cvPane.downloadPdfShort")}</span>
                   </a>
                 </div>
               ) : null}
@@ -576,10 +597,10 @@ export function AtsCvPane({
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-[var(--text-primary)]">
-                        Xem CV PDF trên thiết bị di động
+                        {t("wsFull.cvPane.mobilePdfTitle")}
                       </p>
                       <p className="mt-1 text-xs text-[var(--text-muted)]">
-                        Mở CV trong tab mới hoặc tải xuống PDF để xem sắc nét toàn màn hình.
+                        {t("wsFull.cvPane.mobilePdfHint")}
                       </p>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -604,7 +625,7 @@ export function AtsCvPane({
                         )}
                       >
                         <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Tải xuống PDF</span>
+                        <span>{t("wsFull.cvPane.downloadPdfFull")}</span>
                       </a>
                     </div>
                   </div>
@@ -625,10 +646,13 @@ export function AtsCvPane({
                           />
                         </div>
                         <p className="text-sm font-medium text-[var(--text-primary)]">
-                          Đang tải bản xem trước CV PDF…
+                          {t("wsFull.cvPane.pdfLoadingTitle")}
                         </p>
                         <p className="max-w-xs text-xs text-[var(--text-muted)]">
-                          Nếu trình duyệt không hiển thị PDF nhúng, hãy bấm &ldquo;{t("ats.openCvNewTab")}&rdquo; hoặc &ldquo;Tải PDF&rdquo; ở thanh trên.
+                          {t("wsFull.cvPane.pdfLoadingHint", {
+                            openAction: t("ats.openCvNewTab"),
+                            downloadAction: t("wsFull.cvPane.downloadPdfShort"),
+                          })}
                         </p>
                       </div>
                     ) : null}
@@ -640,10 +664,10 @@ export function AtsCvPane({
                         </div>
                         <div>
                           <p className="text-sm font-semibold text-[var(--text-primary)]">
-                            Trình duyệt không thể xem trực tiếp tệp PDF này
+                            {t("wsFull.cvPane.pdfErrorTitle")}
                           </p>
                           <p className="mt-1 text-xs text-[var(--text-muted)]">
-                            Mở CV trong tab mới hoặc tải về máy để xem đầy đủ nội dung.
+                            {t("wsFull.cvPane.pdfErrorHint")}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -662,7 +686,7 @@ export function AtsCvPane({
                             className={buttonVariants({ variant: "outline", size: "sm" })}
                           >
                             <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Tải xuống PDF</span>
+                            <span>{t("wsFull.cvPane.downloadPdfFull")}</span>
                           </a>
                         </div>
                       </div>
@@ -681,7 +705,7 @@ export function AtsCvPane({
                     <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
                       {application.cvSnapshotFilename ?? `cv-v${application.cvVersionNo}.pdf`}
                     </span>
-                    <span className="shrink-0">Bản chụp bất biến tại thời điểm ứng tuyển</span>
+                    <span className="shrink-0">{t("wsFull.cvPane.immutableSnapshotNote")}</span>
                   </div>
                 </div>
               ) : (
@@ -690,10 +714,10 @@ export function AtsCvPane({
                     <FileText className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
                   </div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">
-                    Bản CV snapshot không còn khả dụng
+                    {t("wsFull.cvPane.snapshotUnavailableTitle")}
                   </p>
                   <p className="max-w-sm text-xs text-[var(--text-muted)]">
-                    Tệp CV có thể đã được dọn tự động sau thời hạn lưu trữ theo Luật 91/2025/QH15.
+                    {t("wsFull.cvPane.snapshotUnavailableHint")}
                   </p>
                 </div>
               )}
@@ -731,14 +755,15 @@ export function AtsCvPane({
                       ) : null}
                     </div>
                     <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                      Trả lời:{" "}
+                      {t("wsFull.cvPane.answerLabel")}{" "}
                       <span className="font-medium text-[var(--text-primary)]">
-                        {formatScreeningAnswer(item.answer)}
+                        {formatScreeningAnswer(item.answer, t)}
                       </span>
                     </p>
                     {item.isKnockout && item.knockoutExpectedAnswer ? (
                       <p className="mt-1 text-xs text-[var(--text-muted)]">
-                        Đáp án kỳ vọng: {formatScreeningAnswer(item.knockoutExpectedAnswer)}
+                        {t("wsFull.cvPane.expectedAnswerLabel")}{" "}
+                        {formatScreeningAnswer(item.knockoutExpectedAnswer, t)}
                       </p>
                     ) : null}
                   </div>
@@ -792,10 +817,10 @@ export function AtsCvPane({
                 }}
                 className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               >
-                <option value="">-- Chọn lý do từ chối --</option>
+                <option value="">{t("wsFull.rejectionReasons.selectPlaceholder")}</option>
                 {REJECTION_REASON_CODES.map((code) => (
                   <option key={code} value={code}>
-                    {REJECTION_REASON_LABELS[code]}
+                    {t(REJECTION_REASON_LABEL_KEYS[code])}
                   </option>
                 ))}
               </select>
@@ -821,7 +846,7 @@ export function AtsCvPane({
                 className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-2"
               >
                 <select
-                  aria-label="Giọng văn soạn nháp từ chối"
+                  aria-label={t("wsFull.cvPane.rejectToneAria")}
                   value={rejectTone}
                   disabled={rejectDrafting || rejectBusy}
                   onChange={(e) => setRejectTone(e.target.value as RejectionDraftTone)}

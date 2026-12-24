@@ -6,7 +6,7 @@ import {
   DEFAULT_CV_TEMPLATE_ID,
   type CvTemplateId,
 } from "@/lib/constants";
-import type { MessageKey } from "@/lib/i18n";
+import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 import type { ProfilePdfInput, ProfilePdfProject } from "@/lib/pdf-generator";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 
@@ -31,11 +31,16 @@ export interface CvTemplateMetadata {
   accentHex: string;
 }
 
-const optionalNullableText = (maxLength: number, fieldLabel: string) =>
+const optionalNullableText = (maxLength: number, fieldLabel: string, locale: Locale = "vi") =>
   z
     .string()
     .trim()
-    .max(maxLength, `${fieldLabel} tối đa ${maxLength} ký tự.`)
+    .max(
+      maxLength,
+      locale === "en"
+        ? `${fieldLabel} must be at most ${maxLength} characters.`
+        : `${fieldLabel} tối đa ${maxLength} ký tự.`
+    )
     .nullable()
     .optional()
     .transform((val) => {
@@ -45,11 +50,16 @@ const optionalNullableText = (maxLength: number, fieldLabel: string) =>
       return val;
     });
 
-const optionalSafeHttpUrl = (fieldLabel: string) =>
+const optionalSafeHttpUrl = (fieldLabel: string, locale: Locale = "vi") =>
   z
     .string()
     .trim()
-    .max(500, `${fieldLabel} tối đa 500 ký tự.`)
+    .max(
+      500,
+      locale === "en"
+        ? `${fieldLabel} must be at most 500 characters.`
+        : `${fieldLabel} tối đa 500 ký tự.`
+    )
     .nullable()
     .optional()
     .refine(
@@ -59,7 +69,12 @@ const optionalSafeHttpUrl = (fieldLabel: string) =>
         }
         return toSafeHttpUrl(val) !== null;
       },
-      { message: `${fieldLabel} phải là đường dẫn HTTP/HTTPS hợp lệ.` }
+      {
+        message:
+          locale === "en"
+            ? `${fieldLabel} must be a valid HTTP/HTTPS URL.`
+            : `${fieldLabel} phải là đường dẫn HTTP/HTTPS hợp lệ.`,
+      }
     )
     .transform((val) => {
       if (!val || val.length === 0) {
@@ -78,160 +93,216 @@ export const cvBuilderSectionsSchema = z.object({
   languages: z.boolean().default(true),
 });
 
-export const cvBuilderContactSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(1, "Họ và tên không được để trống.")
-    .max(120, "Họ và tên tối đa 120 ký tự."),
-  headline: optionalNullableText(180, "Chức danh chuyên môn"),
-  email: optionalNullableText(160, "Email liên hệ"),
-  phone: optionalNullableText(30, "Số điện thoại"),
-  location: optionalNullableText(100, "Địa điểm"),
-  githubUrl: optionalSafeHttpUrl("Liên kết GitHub"),
-  linkedinUrl: optionalSafeHttpUrl("Liên kết LinkedIn"),
-  portfolioUrl: optionalSafeHttpUrl("Liên kết Portfolio"),
-});
+export function createCvBuilderContactSchema(locale: Locale = "vi") {
+  const isEn = locale === "en";
+  return z.object({
+    fullName: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Full name is required." : "Họ và tên không được để trống.")
+      .max(120, isEn ? "Full name must be at most 120 characters." : "Họ và tên tối đa 120 ký tự."),
+    headline: optionalNullableText(180, isEn ? "Professional headline" : "Chức danh chuyên môn", locale),
+    email: optionalNullableText(160, isEn ? "Contact email" : "Email liên hệ", locale),
+    phone: optionalNullableText(30, isEn ? "Phone number" : "Số điện thoại", locale),
+    location: optionalNullableText(100, isEn ? "Location" : "Địa điểm", locale),
+    githubUrl: optionalSafeHttpUrl(isEn ? "GitHub URL" : "Liên kết GitHub", locale),
+    linkedinUrl: optionalSafeHttpUrl(isEn ? "LinkedIn URL" : "Liên kết LinkedIn", locale),
+    portfolioUrl: optionalSafeHttpUrl(isEn ? "Portfolio URL" : "Liên kết Portfolio", locale),
+  });
+}
 
-export const cvBuilderSkillItemSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(1, "Mã kỹ năng không được để trống.")
-    .max(64, "Mã kỹ năng tối đa 64 ký tự."),
-  label: z
-    .string()
-    .trim()
-    .min(1, "Tên kỹ năng không được để trống.")
-    .max(80, "Tên kỹ năng tối đa 80 ký tự."),
-  years: z
-    .number({ error: "Số năm kinh nghiệm phải là số hợp lệ." })
-    .min(0, "Số năm kinh nghiệm không được âm.")
-    .max(50, "Số năm kinh nghiệm tối đa 50 năm.")
-    .nullable()
-    .optional()
-    .transform((val) => (val === undefined ? null : val)),
-  included: z.boolean().default(true),
-});
+export function createCvBuilderSkillItemSchema(locale: Locale = "vi") {
+  const isEn = locale === "en";
+  return z.object({
+    id: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Skill ID is required." : "Mã kỹ năng không được để trống.")
+      .max(64, isEn ? "Skill ID must be at most 64 characters." : "Mã kỹ năng tối đa 64 ký tự."),
+    label: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Skill name is required." : "Tên kỹ năng không được để trống.")
+      .max(80, isEn ? "Skill name must be at most 80 characters." : "Tên kỹ năng tối đa 80 ký tự."),
+    years: z
+      .number({
+        error: isEn
+          ? "Years of experience must be a valid number."
+          : "Số năm kinh nghiệm phải là số hợp lệ.",
+      })
+      .min(0, isEn ? "Years of experience cannot be negative." : "Số năm kinh nghiệm không được âm.")
+      .max(50, isEn ? "Years of experience must be at most 50." : "Số năm kinh nghiệm tối đa 50 năm.")
+      .nullable()
+      .optional()
+      .transform((val) => (val === undefined ? null : val)),
+    included: z.boolean().default(true),
+  });
+}
 
-export const cvBuilderWorkItemSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(1, "Mã mục kinh nghiệm không được để trống.")
-    .max(64, "Mã mục kinh nghiệm tối đa 64 ký tự."),
-  company: z
-    .string()
-    .trim()
-    .min(1, "Tên công ty không được để trống.")
-    .max(140, "Tên công ty tối đa 140 ký tự."),
-  role: z
-    .string()
-    .trim()
-    .min(1, "Vị trí công việc không được để trống.")
-    .max(140, "Vị trí công việc tối đa 140 ký tự."),
-  period: optionalNullableText(80, "Thời gian làm việc"),
-  summary: optionalNullableText(1200, "Mô tả kinh nghiệm"),
-  included: z.boolean().default(true),
-});
+export function createCvBuilderWorkItemSchema(locale: Locale = "vi") {
+  const isEn = locale === "en";
+  return z.object({
+    id: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Experience item ID is required." : "Mã mục kinh nghiệm không được để trống.")
+      .max(
+        64,
+        isEn
+          ? "Experience item ID must be at most 64 characters."
+          : "Mã mục kinh nghiệm tối đa 64 ký tự."
+      ),
+    company: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Company name is required." : "Tên công ty không được để trống.")
+      .max(
+        140,
+        isEn ? "Company name must be at most 140 characters." : "Tên công ty tối đa 140 ký tự."
+      ),
+    role: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Job role is required." : "Vị trí công việc không được để trống.")
+      .max(
+        140,
+        isEn ? "Job role must be at most 140 characters." : "Vị trí công việc tối đa 140 ký tự."
+      ),
+    period: optionalNullableText(80, isEn ? "Employment period" : "Thời gian làm việc", locale),
+    summary: optionalNullableText(1200, isEn ? "Experience summary" : "Mô tả kinh nghiệm", locale),
+    included: z.boolean().default(true),
+  });
+}
 
-export const cvBuilderProjectItemSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(1, "Mã dự án không được để trống.")
-    .max(64, "Mã dự án tối đa 64 ký tự."),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Tên dự án không được để trống.")
-    .max(140, "Tên dự án tối đa 140 ký tự."),
-  role: optionalNullableText(100, "Vai trò trong dự án"),
-  techStack: optionalNullableText(300, "Công nghệ sử dụng"),
-  summary: optionalNullableText(1200, "Mô tả dự án"),
-  url: optionalSafeHttpUrl("Liên kết dự án"),
-  included: z.boolean().default(true),
-});
+export function createCvBuilderProjectItemSchema(locale: Locale = "vi") {
+  const isEn = locale === "en";
+  return z.object({
+    id: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Project ID is required." : "Mã dự án không được để trống.")
+      .max(64, isEn ? "Project ID must be at most 64 characters." : "Mã dự án tối đa 64 ký tự."),
+    name: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Project name is required." : "Tên dự án không được để trống.")
+      .max(140, isEn ? "Project name must be at most 140 characters." : "Tên dự án tối đa 140 ký tự."),
+    role: optionalNullableText(100, isEn ? "Project role" : "Vai trò trong dự án", locale),
+    techStack: optionalNullableText(300, isEn ? "Tech stack" : "Công nghệ sử dụng", locale),
+    summary: optionalNullableText(1200, isEn ? "Project summary" : "Mô tả dự án", locale),
+    url: optionalSafeHttpUrl(isEn ? "Project URL" : "Liên kết dự án", locale),
+    included: z.boolean().default(true),
+  });
+}
 
-export const cvBuilderEducationItemSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(1, "Mã học vấn không được để trống.")
-    .max(64, "Mã học vấn tối đa 64 ký tự."),
-  school: z
-    .string()
-    .trim()
-    .min(1, "Tên trường không được để trống.")
-    .max(160, "Tên trường tối đa 160 ký tự."),
-  degree: optionalNullableText(160, "Chuyên ngành / Bằng cấp"),
-  period: optionalNullableText(80, "Thời gian học"),
-  included: z.boolean().default(true),
-});
+export function createCvBuilderEducationItemSchema(locale: Locale = "vi") {
+  const isEn = locale === "en";
+  return z.object({
+    id: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Education item ID is required." : "Mã học vấn không được để trống.")
+      .max(
+        64,
+        isEn ? "Education item ID must be at most 64 characters." : "Mã học vấn tối đa 64 ký tự."
+      ),
+    school: z
+      .string()
+      .trim()
+      .min(1, isEn ? "School name is required." : "Tên trường không được để trống.")
+      .max(160, isEn ? "School name must be at most 160 characters." : "Tên trường tối đa 160 ký tự."),
+    degree: optionalNullableText(160, isEn ? "Major / Degree" : "Chuyên ngành / Bằng cấp", locale),
+    period: optionalNullableText(80, isEn ? "Study period" : "Thời gian học", locale),
+    included: z.boolean().default(true),
+  });
+}
 
-export const cvBuilderTextItemSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(1, "Mã mục không được để trống.")
-    .max(64, "Mã mục tối đa 64 ký tự."),
-  text: z
-    .string()
-    .trim()
-    .min(1, "Nội dung không được để trống.")
-    .max(200, "Nội dung tối đa 200 ký tự."),
-  included: z.boolean().default(true),
-});
+export function createCvBuilderTextItemSchema(locale: Locale = "vi") {
+  const isEn = locale === "en";
+  return z.object({
+    id: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Item ID is required." : "Mã mục không được để trống.")
+      .max(64, isEn ? "Item ID must be at most 64 characters." : "Mã mục tối đa 64 ký tự."),
+    text: z
+      .string()
+      .trim()
+      .min(1, isEn ? "Content is required." : "Nội dung không được để trống.")
+      .max(200, isEn ? "Content must be at most 200 characters." : "Nội dung tối đa 200 ký tự."),
+    included: z.boolean().default(true),
+  });
+}
 
-export const cvBuilderDraftSchema = z.object({
-  templateId: z
-    .enum(CV_TEMPLATE_IDS, { error: "Mẫu bố cục CV không hợp lệ." })
-    .default(DEFAULT_CV_TEMPLATE_ID),
-  label: z
-    .string()
-    .trim()
-    .min(1, "Tên CV không được để trống.")
-    .max(120, "Tên CV tối đa 120 ký tự."),
-  setAsDefault: z.boolean().default(false),
-  sections: cvBuilderSectionsSchema.default({
-    summary: true,
-    skills: true,
-    workExperience: true,
-    projects: true,
-    education: true,
-    certificates: true,
-    languages: true,
-  }),
-  contact: cvBuilderContactSchema,
-  summary: optionalNullableText(2000, "Giới thiệu bản thân"),
-  skills: z
-    .array(cvBuilderSkillItemSchema)
-    .max(40, "Tối đa 40 kỹ năng trong một CV.")
-    .default([]),
-  workExperience: z
-    .array(cvBuilderWorkItemSchema)
-    .max(20, "Tối đa 20 mục kinh nghiệm làm việc.")
-    .default([]),
-  projects: z
-    .array(cvBuilderProjectItemSchema)
-    .max(20, "Tối đa 20 dự án nổi bật.")
-    .default([]),
-  education: z
-    .array(cvBuilderEducationItemSchema)
-    .max(10, "Tối đa 10 mục học vấn.")
-    .default([]),
-  certificates: z
-    .array(cvBuilderTextItemSchema)
-    .max(20, "Tối đa 20 chứng chỉ.")
-    .default([]),
-  languages: z
-    .array(cvBuilderTextItemSchema)
-    .max(10, "Tối đa 10 ngoại ngữ.")
-    .default([]),
-});
+export function createCvBuilderDraftSchema(locale: Locale = "vi") {
+  const isEn = locale === "en";
+  return z.object({
+    templateId: z
+      .enum(CV_TEMPLATE_IDS, {
+        error: isEn ? "Invalid CV layout template." : "Mẫu bố cục CV không hợp lệ.",
+      })
+      .default(DEFAULT_CV_TEMPLATE_ID),
+    label: z
+      .string()
+      .trim()
+      .min(1, isEn ? "CV title is required." : "Tên CV không được để trống.")
+      .max(120, isEn ? "CV title must be at most 120 characters." : "Tên CV tối đa 120 ký tự."),
+    setAsDefault: z.boolean().default(false),
+    sections: cvBuilderSectionsSchema.default({
+      summary: true,
+      skills: true,
+      workExperience: true,
+      projects: true,
+      education: true,
+      certificates: true,
+      languages: true,
+    }),
+    contact: createCvBuilderContactSchema(locale),
+    summary: optionalNullableText(2000, isEn ? "Professional summary" : "Giới thiệu bản thân", locale),
+    skills: z
+      .array(createCvBuilderSkillItemSchema(locale))
+      .max(40, isEn ? "Maximum 40 skills per CV." : "Tối đa 40 kỹ năng trong một CV.")
+      .default([]),
+    workExperience: z
+      .array(createCvBuilderWorkItemSchema(locale))
+      .max(20, isEn ? "Maximum 20 work experience entries." : "Tối đa 20 mục kinh nghiệm làm việc.")
+      .default([]),
+    projects: z
+      .array(createCvBuilderProjectItemSchema(locale))
+      .max(20, isEn ? "Maximum 20 featured projects." : "Tối đa 20 dự án nổi bật.")
+      .default([]),
+    education: z
+      .array(createCvBuilderEducationItemSchema(locale))
+      .max(10, isEn ? "Maximum 10 education entries." : "Tối đa 10 mục học vấn.")
+      .default([]),
+    certificates: z
+      .array(createCvBuilderTextItemSchema(locale))
+      .max(20, isEn ? "Maximum 20 certificates." : "Tối đa 20 chứng chỉ.")
+      .default([]),
+    languages: z
+      .array(createCvBuilderTextItemSchema(locale))
+      .max(10, isEn ? "Maximum 10 languages." : "Tối đa 10 ngoại ngữ.")
+      .default([]),
+  });
+}
 
+export function createCvBuilderSaveSchema(locale: Locale = "vi") {
+  return createCvBuilderDraftSchema(locale);
+}
+
+export function createCvBuilderExportSchema(locale: Locale = "vi") {
+  return createCvBuilderDraftSchema(locale).omit({ setAsDefault: true });
+}
+
+export const cvBuilderContactSchema = createCvBuilderContactSchema("vi");
+export const cvBuilderSkillItemSchema = createCvBuilderSkillItemSchema("vi");
+export const cvBuilderWorkItemSchema = createCvBuilderWorkItemSchema("vi");
+export const cvBuilderProjectItemSchema = createCvBuilderProjectItemSchema("vi");
+export const cvBuilderEducationItemSchema = createCvBuilderEducationItemSchema("vi");
+export const cvBuilderTextItemSchema = createCvBuilderTextItemSchema("vi");
+export const cvBuilderDraftSchema = createCvBuilderDraftSchema("vi");
 export const cvBuilderSaveSchema = cvBuilderDraftSchema;
-export const cvBuilderExportSchema = cvBuilderDraftSchema.omit({ setAsDefault: true });
+export const cvBuilderExportSchema = createCvBuilderExportSchema("vi");
 
 export type CvBuilderSections = z.output<typeof cvBuilderSectionsSchema>;
 export type CvBuilderContact = z.output<typeof cvBuilderContactSchema>;
@@ -321,4 +392,38 @@ export interface CvBuilderInitialData {
   initialJobSlug: string | null;
   requestedJobUnavailable: boolean;
   hasProfileContent: boolean;
+}
+
+export interface CvTemplateLocalizedLabels {
+  name: string;
+  subtitle: string;
+  bestFor: string;
+}
+
+export function getCvTemplateLabels(
+  templateId: CvTemplateId,
+  locale: Locale = "vi"
+): CvTemplateLocalizedLabels {
+  return {
+    name: translate(locale, `cvBuilder.templates.${templateId}.name` as MessageKey),
+    subtitle: translate(locale, `cvBuilder.templates.${templateId}.subtitle` as MessageKey),
+    bestFor: translate(locale, `cvBuilder.templates.${templateId}.bestFor` as MessageKey),
+  };
+}
+
+export function getAtsPageFitLabel(
+  status: AtsPageFitStatus,
+  locale: Locale = "vi"
+): string {
+  return translate(locale, `cvBuilder.ats.status.${status}` as MessageKey);
+}
+
+export function getAtsCheckLabels(
+  key: AtsCheckKey,
+  locale: Locale = "vi"
+): { label: string; hint: string } {
+  return {
+    label: translate(locale, `cvBuilder.ats.checks.${key}.label` as MessageKey),
+    hint: translate(locale, `cvBuilder.ats.checks.${key}.hint` as MessageKey),
+  };
 }

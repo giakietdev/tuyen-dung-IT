@@ -44,7 +44,7 @@ import {
   FREE_MONTHLY_PUBLISH_CAP,
 } from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
@@ -151,7 +151,7 @@ export function OrgModerationList({
   page = 1,
   pageSize = 20,
 }: OrgModerationListProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const orgFilterTabs = React.useMemo<
     ReadonlyArray<{ value: NonNullable<OrgStatusFilter>; label: string }>
@@ -325,7 +325,7 @@ export function OrgModerationList({
               executeAction(
                 org.id,
                 () => approveOrganizationAction({ organizationId: org.id }),
-                "Đã phê duyệt doanh nghiệp thành công."
+                t("adminFull.org.approveSuccess")
               )
             }
           >
@@ -378,7 +378,7 @@ export function OrgModerationList({
       <AdminQueueFilterBar
         tabs={
           <nav
-            aria-label="Lọc trạng thái doanh nghiệp"
+            aria-label={t("adminFull.org.statusFilterAria")}
             className="flex flex-wrap items-center gap-2"
           >
             {orgFilterTabs.map((tab) => {
@@ -424,12 +424,12 @@ export function OrgModerationList({
               />
             </div>
             <Button type="submit" size="sm">
-              <span>Tìm kiếm</span>
+              <span>{t("adminFull.common.search")}</span>
             </Button>
             {query ? (
               <Button type="button" size="sm" variant="ghost" onClick={handleResetSearch}>
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Đặt lại</span>
+                <span>{t("adminFull.common.reset")}</span>
               </Button>
             ) : null}
           </form>
@@ -460,14 +460,14 @@ export function OrgModerationList({
               {t("moderation.emptyQueue")}
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Chuyển sang tab trạng thái khác để xem toàn bộ danh sách doanh nghiệp.
+              {t("adminFull.org.emptyHint")}
             </p>
           </CardContent>
         </Card>
       ) : (
         <>
           <AdminQueueTableRegion
-            ariaLabel="Danh sách doanh nghiệp kiểm duyệt"
+            ariaLabel={t("adminFull.org.tableAria")}
             headers={orgTableHeaders}
           >
             {organizations.map((org) => {
@@ -521,7 +521,7 @@ export function OrgModerationList({
                             </Badge>
                           ) : (
                             <span className="text-xs text-[var(--text-muted)]">
-                              Chưa xác minh domain
+                              {t("adminFull.org.domainUnverifiedCompact")}
                             </span>
                           )}
                         </div>
@@ -539,11 +539,15 @@ export function OrgModerationList({
                   <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
                     <div className="flex flex-col gap-1">
                       <span className="font-medium text-[var(--text-primary)] tabular-nums">
-                        MST: {org.taxCode ?? "Chưa cung cấp"}
+                        {t("adminFull.org.taxCodeShort")}:{" "}
+                        {org.taxCode ?? t("adminFull.common.notProvided")}
                       </span>
                       <span className="tabular-nums">
-                        {org.citySlug ? `${formatCityLabel(org.citySlug)} · ` : ""}
-                        {org.membersCount} TV · {org.jobsCount} tin
+                        {org.citySlug ? `${formatCityLabel(org.citySlug, locale)} · ` : ""}
+                        {t("adminFull.org.membersAndJobsCount", {
+                          members: org.membersCount,
+                          jobs: org.jobsCount,
+                        })}
                       </span>
                       {customQuota ? (
                         <div>
@@ -621,10 +625,16 @@ export function OrgModerationList({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)] tabular-nums">
-                    <span>MST: {org.taxCode ?? "Chưa cung cấp"}</span>
+                    <span>
+                      {t("adminFull.org.taxCodeShort")}:{" "}
+                      {org.taxCode ?? t("adminFull.common.notProvided")}
+                    </span>
                     <span>·</span>
                     <span>
-                      {org.membersCount} TV · {org.jobsCount} tin
+                      {t("adminFull.org.membersAndJobsCount", {
+                        members: org.membersCount,
+                        jobs: org.jobsCount,
+                      })}
                     </span>
                     {customQuota ? (
                       <Badge variant="secondary" className="text-[11px]">
@@ -655,7 +665,7 @@ export function OrgModerationList({
       )}
 
       <AdminQueuePagination
-        ariaLabel="Phân trang doanh nghiệp"
+        ariaLabel={t("adminFull.org.paginationAria")}
         page={page}
         totalPages={totalPages}
         total={effectiveTotal}

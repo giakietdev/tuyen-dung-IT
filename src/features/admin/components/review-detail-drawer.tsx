@@ -32,11 +32,17 @@ import {
   AdminFeedbackBanner,
 } from "@/features/admin/components/admin-queue-primitives";
 import { AdminReasonAssistBar } from "@/features/admin/components/admin-reason-assist-bar";
+import {
+  getReviewModerationCategoryLabel,
+  getReviewModerationDecisionLabel,
+  getReviewRiskFlagLabel,
+} from "@/features/admin/ai-types";
 import type { AdminReviewDecision } from "@/features/admin/reviews-service";
 import type { AdminCompanyReviewItem } from "@/features/reviews/types";
 import { REVIEW_STRIKE_COOLDOWN_DAYS, REVIEW_STRIKE_LOCK_THRESHOLD } from "@/lib/constants";
 import { formatVnDate, formatVnDateTime } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
+import type { Locale, Translator } from "@/lib/i18n";
 
 export interface ReviewRescanOverride {
   riskFlags: string[];
@@ -64,121 +70,67 @@ interface ParsedModerationSummary {
   reasons: string[];
 }
 
-export const RISK_FLAG_LABELS: Record<string, string> = {
-  ai_flagged: "AI gắn cờ kiểm duyệt",
-  ai_unavailable_quarantine: "Cách ly do AI tạm gián đoạn",
-  self_hr_ip_overlap: "Trùng IP HR nội bộ",
-  competitor_hr_ip_overlap: "Trùng IP HR đối thủ",
-  trigram_duplicate: "Trùng lặp nội dung (Trigram)",
-  burst_quarantine: "Đột biến bất thường (Burst)",
-  static_doxxing_or_legal: "Phát hiện từ khóa pháp lý / lộ PII",
-  legal_allegation: "Cáo buộc pháp lý nhạy cảm",
-  profanity_harassment: "Ngôn từ công kích / tục tĩu",
-  doxxing_pii: "Nguy cơ lộ thông tin cá nhân",
-  coordinated_spam: "Nghi vấn spam có tổ chức",
-  gemini_pending_moderation: "AI đề nghị kiểm duyệt thủ công",
-  prompt_injection_suspected: "Nghi vấn thao túng AI (Prompt Injection)",
-};
-
-const MODERATION_CATEGORY_LABELS: Record<string, string> = {
-  clean: "Nội dung hợp lệ",
-  constructive_criticism: "Góp ý xây dựng",
-  legal_allegation: "Cáo buộc pháp lý",
-  doxxing_pii: "Lộ thông tin cá nhân (PII)",
-  abusive_profanity: "Ngôn từ công kích / tục tĩu",
-  profanity_harassment: "Ngôn từ công kích / quấy rối",
-  coordinated_spam: "Nghi vấn spam có tổ chức",
-  off_topic_spam: "Nội dung rác / lạc đề",
-};
-
-const MODERATION_DECISION_LABELS: Record<string, string> = {
-  allow: "Cho phép xuất bản",
-  pending_moderation: "Cần kiểm duyệt thủ công",
-  block: "Chặn xuất bản",
-  reject_inline: "Từ chối trực tiếp",
-};
-
-export const PROOF_TIER_BADGES: Record<
-  ReviewProofTier,
-  { label: string; shortLabel: string; variant: "success" | "sky" | "outline" }
-> = {
-  verified_employee: {
-    label: "Nhân viên / Cựu NV xác thực",
-    shortLabel: "NV xác thực",
-    variant: "success",
-  },
-  verified_interviewee: {
-    label: "Ứng viên phỏng vấn xác thực",
-    shortLabel: "Ứng viên PV",
-    variant: "sky",
-  },
-  community_declared: {
-    label: "Đóng góp cộng đồng",
-    shortLabel: "Cộng đồng",
-    variant: "outline",
-  },
-};
-
-export const TRACK_LABELS: Record<ReviewTrack, { label: string; shortLabel: string }> = {
-  workplace: { label: "Môi trường làm việc", shortLabel: "Môi trường" },
-  interview: { label: "Trải nghiệm phỏng vấn", shortLabel: "Phỏng vấn" },
-};
-
-export const STATUS_BADGES: Record<
-  ReviewStatus,
-  { label: string; variant: "warning" | "success" | "danger" | "outline" | "secondary" }
-> = {
-  pending_moderation: { label: "Chờ kiểm duyệt", variant: "warning" },
-  published: { label: "Đã xuất bản", variant: "success" },
-  hidden: { label: "Đang tạm ẩn", variant: "outline" },
-  rejected: { label: "Bị từ chối", variant: "danger" },
-  withdrawn: { label: "Tác giả đã rút (24h)", variant: "secondary" },
-  retracted_by_author: { label: "Tác giả tự gỡ", variant: "secondary" },
-};
-
-export const DECISION_LABELS: Record<
-  AdminReviewDecision,
-  { title: string; confirmLabel: string; successMessage: string; placeholder: string }
-> = {
-  approve: {
-    title: "Phê duyệt đánh giá công ty",
-    confirmLabel: "Xác nhận phê duyệt",
-    successMessage: "Đã phê duyệt đánh giá và đưa vào hàng đợi xuất bản theo lô.",
-    placeholder: "Ví dụ: Nội dung khách quan, không vi phạm tiêu chuẩn cộng đồng.",
-  },
-  reject: {
-    title: "Từ chối đánh giá công ty",
-    confirmLabel: "Xác nhận từ chối",
-    successMessage: "Đã từ chối đánh giá và xóa token escrow kiểm duyệt.",
-    placeholder: "Ví dụ: Nghi vấn spam có tổ chức / nội dung sai sự thật hoặc chứa PII.",
-  },
-  hide: {
-    title: "Tạm ẩn đánh giá đang hiển thị",
-    confirmLabel: "Xác nhận tạm ẩn",
-    successMessage: "Đã tạm ẩn đánh giá khỏi trang công khai.",
-    placeholder: "Ví dụ: Tạm ẩn để xác minh khiếu nại báo cáo vi phạm.",
-  },
-  restore: {
-    title: "Khôi phục đánh giá đã tạm ẩn",
-    confirmLabel: "Xác nhận khôi phục",
-    successMessage: "Đã khôi phục đánh giá về trạng thái xuất bản.",
-    placeholder: "Ví dụ: Đã xác minh nội dung hợp lệ sau khi rà soát báo cáo.",
-  },
-};
-
-export function formatRiskFlagLabel(flag: string): string {
-  return RISK_FLAG_LABELS[flag] ?? "Cờ kiểm duyệt bổ sung";
+export function getProofTierBadge(
+  tier: ReviewProofTier,
+  t: Translator,
+): { label: string; shortLabel: string; variant: "success" | "sky" | "outline" } {
+  const variant: "success" | "sky" | "outline" =
+    tier === "verified_employee"
+      ? "success"
+      : tier === "verified_interviewee"
+        ? "sky"
+        : "outline";
+  return {
+    label: t(`adminFull.review.proofTiers.${tier}.label`),
+    shortLabel: t(`adminFull.review.proofTiers.${tier}.shortLabel`),
+    variant,
+  };
 }
 
-function formatModerationCategoryLabel(category: string): string {
-  return MODERATION_CATEGORY_LABELS[category] ?? "Phân loại kiểm duyệt khác";
+export function getTrackLabel(
+  track: ReviewTrack,
+  t: Translator,
+): { label: string; shortLabel: string } {
+  return {
+    label: t(`adminFull.review.tracks.${track}.label`),
+    shortLabel: t(`adminFull.review.tracks.${track}.shortLabel`),
+  };
 }
 
-function formatModerationDecisionLabel(decision: string | null): string {
-  if (!decision) {
-    return "Cần kiểm duyệt thủ công";
-  }
-  return MODERATION_DECISION_LABELS[decision] ?? "Cần kiểm duyệt thủ công";
+export function getReviewStatusBadge(
+  status: ReviewStatus,
+  t: Translator,
+): { label: string; variant: "warning" | "success" | "danger" | "outline" | "secondary" } {
+  const variant: "warning" | "success" | "danger" | "outline" | "secondary" =
+    status === "pending_moderation"
+      ? "warning"
+      : status === "published"
+        ? "success"
+        : status === "hidden"
+          ? "outline"
+          : status === "rejected"
+            ? "danger"
+            : "secondary";
+  return {
+    label: t(`adminFull.review.statuses.${status}`),
+    variant,
+  };
+}
+
+export function getReviewDecisionMeta(
+  decision: AdminReviewDecision,
+  t: Translator,
+): { title: string; confirmLabel: string; successMessage: string; placeholder: string } {
+  return {
+    title: t(`adminFull.review.decisions.${decision}.title`),
+    confirmLabel: t(`adminFull.review.decisions.${decision}.confirmLabel`),
+    successMessage: t(`adminFull.review.decisions.${decision}.successMessage`),
+    placeholder: t(`adminFull.review.decisions.${decision}.placeholder`),
+  };
+}
+
+export function formatRiskFlagLabel(flag: string, locale: Locale = "vi"): string {
+  return getReviewRiskFlagLabel(flag, locale);
 }
 
 function parseModerationSummary(
@@ -248,6 +200,7 @@ export function ReviewDetailDrawer({
   onSubmitDecision,
 }: ReviewDetailDrawerProps) {
   const t = useT();
+  const locale = useLocale();
   const [draft, setDraft] = React.useState<ActionDraft | null>(null);
 
   if (!item) {
@@ -256,8 +209,9 @@ export function ReviewDetailDrawer({
 
   const activeDraft = draft && draft.reviewId === item.id ? draft : null;
 
-  const statusInfo = STATUS_BADGES[item.status];
-  const tierInfo = PROOF_TIER_BADGES[item.proofTier];
+  const statusInfo = getReviewStatusBadge(item.status, t);
+  const tierInfo = getProofTierBadge(item.proofTier, t);
+  const trackInfo = getTrackLabel(item.reviewTrack, t);
   const effectiveRiskFlags = rescanOverride?.riskFlags ?? item.riskFlags;
   const modSummary = parseModerationSummary(
     rescanOverride?.moderationSummaryJson ?? item.moderationSummaryJson,
@@ -292,7 +246,7 @@ export function ReviewDetailDrawer({
     if (trimmedReason.length < 3) {
       setDraft({
         ...activeDraft,
-        error: "Vui lòng nhập lý do kiểm duyệt tối thiểu 3 ký tự.",
+        error: t("adminFull.review.reasonMin3"),
       });
       return;
     }
@@ -325,7 +279,7 @@ export function ReviewDetailDrawer({
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
             <Badge variant={tierInfo.variant}>{tierInfo.label}</Badge>
-            <Badge variant="outline">{TRACK_LABELS[item.reviewTrack].label}</Badge>
+            <Badge variant="outline">{trackInfo.label}</Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[var(--text-secondary)]">
@@ -349,26 +303,32 @@ export function ReviewDetailDrawer({
               {item.isRecommended ? (
                 <>
                   <ThumbsUp className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <span className="text-[var(--status-success-text)]">Khuyên làm việc</span>
+                  <span className="text-[var(--status-success-text)]">
+                    {t("adminFull.review.recommended")}
+                  </span>
                 </>
               ) : (
                 <>
                   <ThumbsDown className="h-3.5 w-3.5 text-[var(--status-danger)]" aria-hidden="true" />
-                  <span className="text-[var(--status-danger)]">Không khuyến nghị</span>
+                  <span className="text-[var(--status-danger)]">
+                    {t("adminFull.review.notRecommended")}
+                  </span>
                 </>
               )}
             </span>
             <span className="inline-flex items-center gap-1 tabular-nums">
               <CalendarClock className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-              <span>Ngày gửi: {formatVnDate(item.createdAt)}</span>
+              <span>
+                {t("adminFull.review.submittedDate", { date: formatVnDate(item.createdAt) })}
+              </span>
             </span>
             {item.visibleAt ? (
               <span className="tabular-nums text-[var(--text-muted)]">
-                Lịch hiển thị: {formatVnDateTime(item.visibleAt)}
+                {t("adminFull.review.visibleAt", { date: formatVnDateTime(item.visibleAt) })}
               </span>
             ) : null}
             <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-              #{item.id.slice(0, 8)} · Hữu ích: {item.helpfulCount}
+              #{item.id.slice(0, 8)} · {t("adminFull.review.helpfulCount", { count: item.helpfulCount })}
             </span>
           </div>
         </SheetHeader>
@@ -385,7 +345,9 @@ export function ReviewDetailDrawer({
                     >
                       <Badge variant="danger" className="gap-1 tabular-nums">
                         <Flag className="h-3 w-3" aria-hidden="true" />
-                        <span>{item.openReportsCount} báo cáo mở</span>
+                        <span>
+                          {t("adminFull.review.openReportsCount", { count: item.openReportsCount })}
+                        </span>
                       </Badge>
                     </Link>
                   ) : null}
@@ -395,12 +357,12 @@ export function ReviewDetailDrawer({
                         className="h-3 w-3 text-[var(--accent-coral)]"
                         aria-hidden="true"
                       />
-                      <span>Có Escrow Strike</span>
+                      <span>{t("adminFull.review.hasEscrowStrike")}</span>
                     </Badge>
                   ) : null}
                   {item.openReportsCount === 0 && !item.hasAbuseEscrowToken ? (
                     <span className="text-xs text-[var(--text-muted)]">
-                      Không có báo cáo mở hay token escrow đang chờ.
+                      {t("adminFull.review.noOpenReportsOrEscrow")}
                     </span>
                   ) : null}
                 </div>
@@ -412,7 +374,7 @@ export function ReviewDetailDrawer({
                     variant={hasAiUnavailableQuarantine ? "default" : "outline"}
                     disabled={isBusy}
                     onClick={() => void onRescanAi(item.id)}
-                    title="Quét lại AI văn bản (bảo toàn cờ IP/burst/trigram và trạng thái xuất bản)"
+                    title={t("adminFull.review.rescanAiTitle")}
                     className={
                       hasAiUnavailableQuarantine
                         ? "bg-[#0284C7] text-white hover:bg-[#0369a1]"
@@ -445,26 +407,28 @@ export function ReviewDetailDrawer({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-coral-text)]">
                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Cờ rủi ro:</span>
+                    <span>{t("adminFull.review.riskFlagsLabel")}</span>
                   </span>
                   {effectiveRiskFlags.map((flag) => (
                     <Badge key={flag} variant="warning" className="text-xs">
-                      {formatRiskFlagLabel(flag)}
+                      {formatRiskFlagLabel(flag, locale)}
                     </Badge>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[var(--text-muted)]">Không ghi nhận cờ rủi ro nào.</p>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {t("adminFull.review.noRiskFlags")}
+                </p>
               )}
 
               {modSummary ? (
                 <div className="rounded-lg border border-[#bae6fd] bg-[var(--accent-sky-soft)]/70 p-3.5 text-xs">
                   <div className="mb-1.5 flex flex-wrap items-center gap-2 font-semibold text-[var(--accent-sky-text)]">
                     <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Phân tích tiền kiểm duyệt tự động</span>
+                    <span>{t("adminFull.review.autoModerationTitle")}</span>
                     {modSummary.category ? (
                       <Badge variant="sky" className="text-[11px]">
-                        {formatModerationCategoryLabel(modSummary.category)}
+                        {getReviewModerationCategoryLabel(modSummary.category, locale)}
                       </Badge>
                     ) : null}
                     {modSummary.modelName ? (
@@ -481,7 +445,9 @@ export function ReviewDetailDrawer({
                     </ul>
                   ) : (
                     <p className="text-[var(--text-secondary)]">
-                      Kết luận tự động: {formatModerationDecisionLabel(modSummary.decision)}
+                      {t("adminFull.review.autoConclusion", {
+                        decision: getReviewModerationDecisionLabel(modSummary.decision, locale),
+                      })}
                     </p>
                   )}
                 </div>
@@ -489,8 +455,7 @@ export function ReviewDetailDrawer({
 
               {canRescanAi ? (
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Lưu ý quét lại AI: chỉ phân tích lại văn bản bài đánh giá đơn lẻ — bảo toàn 100%
-                  cờ IP/burst/trigram và không tự thay đổi trạng thái xuất bản.
+                  {t("adminFull.review.rescanAiNote")}
                 </p>
               ) : null}
             </section>
@@ -500,7 +465,7 @@ export function ReviewDetailDrawer({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-3.5">
                   <p className="mb-1 text-xs font-semibold text-[var(--status-success-text)]">
-                    Ưu điểm
+                    {t("adminFull.review.prosLabel")}
                   </p>
                   <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-primary)]">
                     {item.prosPlain}
@@ -508,7 +473,7 @@ export function ReviewDetailDrawer({
                 </div>
                 <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-3.5">
                   <p className="mb-1 text-xs font-semibold text-[var(--accent-coral-text)]">
-                    Điểm cần cải thiện
+                    {t("adminFull.review.consLabel")}
                   </p>
                   <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-primary)]">
                     {item.consPlain}
@@ -519,19 +484,24 @@ export function ReviewDetailDrawer({
               {item.workplaceRatings ? (
                 <div className="flex flex-wrap gap-2 text-xs text-[var(--text-secondary)] tabular-nums">
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Lương &amp; phúc lợi: <strong>{item.workplaceRatings.salary}/5</strong>
+                    {t("adminFull.review.ratingSalary")}{" "}
+                    <strong>{item.workplaceRatings.salary}/5</strong>
                   </span>
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Đào tạo &amp; học hỏi: <strong>{item.workplaceRatings.training}/5</strong>
+                    {t("adminFull.review.ratingTraining")}{" "}
+                    <strong>{item.workplaceRatings.training}/5</strong>
                   </span>
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Quản lý: <strong>{item.workplaceRatings.management}/5</strong>
+                    {t("adminFull.review.ratingManagement")}{" "}
+                    <strong>{item.workplaceRatings.management}/5</strong>
                   </span>
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Văn hóa: <strong>{item.workplaceRatings.culture}/5</strong>
+                    {t("adminFull.review.ratingCulture")}{" "}
+                    <strong>{item.workplaceRatings.culture}/5</strong>
                   </span>
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Không gian làm việc: <strong>{item.workplaceRatings.workspace}/5</strong>
+                    {t("adminFull.review.ratingWorkspace")}{" "}
+                    <strong>{item.workplaceRatings.workspace}/5</strong>
                   </span>
                 </div>
               ) : null}
@@ -539,14 +509,15 @@ export function ReviewDetailDrawer({
               {item.interviewRatings ? (
                 <div className="flex flex-wrap gap-2 text-xs text-[var(--text-secondary)] tabular-nums">
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Độ chính xác JD: <strong>{item.interviewRatings.jdAccuracy}/5</strong>
+                    {t("adminFull.review.ratingJdAccuracy")}{" "}
+                    <strong>{item.interviewRatings.jdAccuracy}/5</strong>
                   </span>
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Thái độ phỏng vấn:{" "}
+                    {t("adminFull.review.ratingInterviewerRespect")}{" "}
                     <strong>{item.interviewRatings.interviewerRespect}/5</strong>
                   </span>
                   <span className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1">
-                    Minh bạch quy trình:{" "}
+                    {t("adminFull.review.ratingProcessTransparency")}{" "}
                     <strong>{item.interviewRatings.processTransparency}/5</strong>
                   </span>
                 </div>
@@ -555,7 +526,7 @@ export function ReviewDetailDrawer({
               {item.employerReplyPlain ? (
                 <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 text-xs">
                   <p className="mb-1 font-semibold text-[var(--text-primary)]">
-                    Phản hồi chính thức từ doanh nghiệp
+                    {t("adminFull.review.employerReplyTitle")}
                     {item.employerRepliedAt ? ` · ${formatVnDateTime(item.employerRepliedAt)}` : ""}
                   </p>
                   <p className="whitespace-pre-line text-[var(--text-secondary)]">
@@ -572,7 +543,7 @@ export function ReviewDetailDrawer({
                   />
                   <div>
                     <span className="font-medium text-[var(--text-primary)]">
-                      Ghi chú kiểm duyệt gần nhất
+                      {t("adminFull.review.latestModerationNote")}
                       {item.moderatedByName ? ` (${item.moderatedByName})` : ""}
                       {item.moderatedAt ? ` · ${formatVnDateTime(item.moderatedAt)}` : ""}:
                     </span>{" "}
@@ -590,7 +561,7 @@ export function ReviewDetailDrawer({
 
               {isCompletedOutsideList ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 px-3 py-2.5 text-xs text-[var(--text-secondary)]">
-                  <span>Bài đánh giá này đã chuyển khỏi bộ lọc hiện tại.</span>
+                  <span>{t("adminFull.review.completedOutsideList")}</span>
                   <div className="flex items-center gap-2">
                     {hasNextAfterCompletion ? (
                       <Button
@@ -624,7 +595,7 @@ export function ReviewDetailDrawer({
                         onClick={() => openActionForm("approve")}
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        <span>Phê duyệt</span>
+                        <span>{t("adminFull.review.approveAction")}</span>
                       </Button>
                       <Button
                         type="button"
@@ -634,7 +605,7 @@ export function ReviewDetailDrawer({
                         onClick={() => openActionForm("reject")}
                       >
                         <XCircle className="h-4 w-4" aria-hidden="true" />
-                        <span>Từ chối</span>
+                        <span>{t("adminFull.review.rejectAction")}</span>
                       </Button>
                     </>
                   ) : null}
@@ -648,7 +619,7 @@ export function ReviewDetailDrawer({
                       onClick={() => openActionForm("hide")}
                     >
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
-                      <span>Tạm ẩn</span>
+                      <span>{t("adminFull.review.hideAction")}</span>
                     </Button>
                   ) : null}
 
@@ -661,7 +632,7 @@ export function ReviewDetailDrawer({
                       onClick={() => openActionForm("restore")}
                     >
                       <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      <span>Khôi phục</span>
+                      <span>{t("adminFull.review.restoreAction")}</span>
                     </Button>
                   ) : null}
                 </div>
@@ -670,7 +641,7 @@ export function ReviewDetailDrawer({
               {activeDraft ? (
                 <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)]/70 p-4">
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
-                    {DECISION_LABELS[activeDraft.decision].title}
+                    {getReviewDecisionMeta(activeDraft.decision, t).title}
                   </p>
 
                   <AdminReasonAssistBar
@@ -693,7 +664,7 @@ export function ReviewDetailDrawer({
 
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`review-reason-${item.id}`}>
-                      Lý do kiểm duyệt (bắt buộc)
+                      {t("adminFull.review.reasonLabelRequired")}
                     </Label>
                     <Input
                       id={`review-reason-${item.id}`}
@@ -705,7 +676,7 @@ export function ReviewDetailDrawer({
                           error: null,
                         })
                       }
-                      placeholder={DECISION_LABELS[activeDraft.decision].placeholder}
+                      placeholder={getReviewDecisionMeta(activeDraft.decision, t).placeholder}
                       aria-invalid={activeDraft.error ? true : undefined}
                       disabled={isBusy}
                     />
@@ -732,11 +703,12 @@ export function ReviewDetailDrawer({
                       />
                       <span>
                         <strong className="block text-[var(--accent-coral-text)]">
-                          Ghi nhận vi phạm (+1 strike chống lạm dụng)
+                          {t("adminFull.review.issueStrikeTitle")}
                         </strong>
-                        Đạt {REVIEW_STRIKE_LOCK_THRESHOLD} strike sẽ tự động khóa quyền gửi đánh
-                        giá trong {REVIEW_STRIKE_COOLDOWN_DAYS} ngày. Token escrow luôn bị xóa
-                        trắng sau khi xử lý.
+                        {t("adminFull.review.issueStrikeDesc", {
+                          threshold: REVIEW_STRIKE_LOCK_THRESHOLD,
+                          days: REVIEW_STRIKE_COOLDOWN_DAYS,
+                        })}
                       </span>
                     </label>
                   ) : null}
@@ -749,7 +721,7 @@ export function ReviewDetailDrawer({
                       disabled={isBusy}
                       onClick={() => setDraft(null)}
                     >
-                      Hủy
+                      {t("common.cancel")}
                     </Button>
                     <Button
                       type="button"
@@ -758,7 +730,9 @@ export function ReviewDetailDrawer({
                       disabled={isBusy}
                       onClick={() => void handleConfirmAction()}
                     >
-                      {isBusy ? "Đang xử lý..." : DECISION_LABELS[activeDraft.decision].confirmLabel}
+                      {isBusy
+                        ? t("adminFull.common.processing")
+                        : getReviewDecisionMeta(activeDraft.decision, t).confirmLabel}
                     </Button>
                   </div>
                 </div>
@@ -770,10 +744,7 @@ export function ReviewDetailDrawer({
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-                <span>
-                  Blind Vault: bài được phê duyệt sẽ xuất bản theo lô 02:00 UTC (tối thiểu sau 2
-                  ngày) và tự động xóa token escrow.
-                </span>
+                <span>{t("adminFull.review.blindVaultNote")}</span>
               </p>
             </section>
           </div>

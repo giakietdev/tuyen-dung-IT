@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, MailCheck, Send } from "lucide-react";
 import { toast } from "sonner";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { useShake } from "@/components/motion/use-shake";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ export interface VerifyEmailFormProps {
 type FieldErrors = Partial<Record<"email" | "otp", string>>;
 
 export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailFormProps) {
-  const t = useT();
+  const { locale, t } = useI18n();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
 
@@ -68,7 +68,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         type: "email-verification",
       });
       if (result.error) {
-        setFormError(translateAuthError(result.error, t("authUi.forms.otpSendError")));
+        setFormError(translateAuthError(result.error, t("authUi.forms.otpSendError"), locale));
         return;
       }
       setOtpSent(true);
@@ -106,7 +106,7 @@ export function VerifyEmailForm({ initialEmail = "", nextPath }: VerifyEmailForm
         otp: parsed.data.otp,
       });
       if (result.error) {
-        setFormError(translateAuthError(result.error, t("authUi.forms.otpInvalidOrExpired")));
+        setFormError(translateAuthError(result.error, t("authUi.forms.otpInvalidOrExpired"), locale));
         shake();
         return;
       }

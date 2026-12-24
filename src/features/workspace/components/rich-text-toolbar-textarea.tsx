@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Bold, Eye, Heading3, List, Pencil } from "lucide-react";
+import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
 const BLOCK_HTML_RE = /<\/?(?:p|div|ul|ol|li|h[1-6]|blockquote|pre|table|section|article)\b/i;
@@ -282,6 +283,7 @@ export function RichTextToolbarTextarea({
   disabled = false,
   className,
 }: RichTextToolbarTextareaProps) {
+  const t = useT();
   const [tab, setTab] = React.useState<"edit" | "preview">("edit");
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const previewRef = React.useRef<HTMLDivElement | null>(null);
@@ -309,12 +311,12 @@ export function RichTextToolbarTextarea({
 
     let insertion = "";
     if (kind === "heading") {
-      const headingText = selected.trim() || "Tiêu đề mục";
+      const headingText = selected.trim() || t("wsFull.richText.defaultHeading");
       insertion = isHtmlMode
         ? `${needsLeadingNewline ? "\n" : ""}<h3>${headingText}</h3>\n`
         : `${needsLeadingNewline ? "\n" : ""}## ${headingText}\n`;
     } else if (kind === "bold") {
-      const boldText = selected || "Chữ in đậm";
+      const boldText = selected || t("wsFull.richText.defaultBold");
       insertion = isHtmlMode ? `<strong>${boldText}</strong>` : `**${boldText}**`;
     } else {
       if (selected.trim()) {
@@ -326,9 +328,10 @@ export function RichTextToolbarTextarea({
           ? `${needsLeadingNewline ? "\n" : ""}<ul>\n${lines.map((line) => `  <li>${line}</li>`).join("\n")}\n</ul>\n`
           : `${needsLeadingNewline ? "\n" : ""}${lines.map((line) => `- ${line}`).join("\n")}\n`;
       } else {
+        const defaultBullet = t("wsFull.richText.defaultBullet");
         insertion = isHtmlMode
-          ? `${needsLeadingNewline ? "\n" : ""}<ul>\n  <li>Mục mới</li>\n</ul>\n`
-          : `${needsLeadingNewline ? "\n" : ""}- Mục mới\n`;
+          ? `${needsLeadingNewline ? "\n" : ""}<ul>\n  <li>${defaultBullet}</li>\n</ul>\n`
+          : `${needsLeadingNewline ? "\n" : ""}- ${defaultBullet}\n`;
       }
     }
 
@@ -354,7 +357,7 @@ export function RichTextToolbarTextarea({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-2.5 py-1.5">
-        <div role="toolbar" aria-label="Thanh công cụ định dạng văn bản" className="flex flex-wrap items-center gap-1">
+        <div role="toolbar" aria-label={t("wsFull.richText.toolbarAria")} className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             disabled={disabled}
@@ -362,7 +365,7 @@ export function RichTextToolbarTextarea({
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50"
           >
             <Heading3 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>Tiêu đề mục</span>
+            <span>{t("wsFull.richText.headingButton")}</span>
           </button>
 
           <button
@@ -372,7 +375,7 @@ export function RichTextToolbarTextarea({
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50"
           >
             <Bold className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>In đậm</span>
+            <span>{t("wsFull.richText.boldButton")}</span>
           </button>
 
           <button
@@ -382,13 +385,13 @@ export function RichTextToolbarTextarea({
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50"
           >
             <List className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>Danh sách gạch đầu dòng</span>
+            <span>{t("wsFull.richText.bulletButton")}</span>
           </button>
         </div>
 
         <div
           role="tablist"
-          aria-label="Chế độ soạn thảo và xem trước"
+          aria-label={t("wsFull.richText.modeTablistAria")}
           className="inline-flex items-center rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] p-0.5"
         >
           <button
@@ -404,7 +407,7 @@ export function RichTextToolbarTextarea({
             )}
           >
             <Pencil className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-            <span>Soạn thảo</span>
+            <span>{t("wsFull.richText.editTab")}</span>
           </button>
           <button
             type="button"
@@ -419,7 +422,7 @@ export function RichTextToolbarTextarea({
             )}
           >
             <Eye className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-            <span>Xem trước</span>
+            <span>{t("wsFull.richText.previewTab")}</span>
           </button>
         </div>
       </div>
@@ -447,7 +450,7 @@ export function RichTextToolbarTextarea({
         >
           {value.trim().length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">
-              Chưa có nội dung để xem trước. Nhập văn bản hoặc dùng thanh công cụ phía trên.
+              {t("wsFull.richText.emptyPreview")}
             </p>
           ) : (
             <div

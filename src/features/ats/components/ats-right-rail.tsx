@@ -76,7 +76,7 @@ import {
 } from "@/lib/constants";
 import { formatVnDateTime, formatVnMonthDay, VN_TIME_ZONE } from "@/lib/datetime";
 import { useI18n, useT } from "@/components/i18n/locale-provider";
-import type { MessageKey } from "@/lib/i18n";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import { buildGoogleCalendarUrl } from "@/lib/ics";
 import { cn } from "@/lib/utils";
 
@@ -93,34 +93,34 @@ export interface AtsRightRailProps {
   onApplicationMutated: () => void | Promise<void>;
 }
 
-const EVENT_TYPE_LABELS: Record<string, string> = {
-  application_submitted: "Ứng viên đã nộp hồ sơ",
-  application_viewed: "Nhà tuyển dụng đã xem hồ sơ",
-  stage_changed: "Chuyển vòng tuyển dụng",
-  stage_moved: "Chuyển vòng tuyển dụng",
-  internal_note: "Ghi chú nội bộ",
-  internal_note_added: "Ghi chú nội bộ",
-  application_rejected: "Từ chối hồ sơ",
-  application_withdrawn: "Ứng viên rút hồ sơ",
-  application_hired: "Đã xác nhận nhận việc",
-  cv_updated: "Ứng viên cập nhật CV",
-  cv_swapped: "Ứng viên cập nhật CV",
-  interview_invited: "Gửi lời mời chọn lịch phỏng vấn",
-  interview_round_created: "Gửi lời mời chọn lịch phỏng vấn",
-  interview_booked: "Ứng viên đã chọn lịch phỏng vấn",
-  interview_slot_selected: "Ứng viên đã chọn lịch phỏng vấn",
-  interview_completed: "Hoàn tất vòng phỏng vấn",
-  interview_round_completed: "Hoàn tất vòng phỏng vấn",
-  interview_cancelled: "Hủy lịch phỏng vấn",
-  interview_round_cancelled: "Hủy lịch phỏng vấn",
-  interview_reschedule_requested: "Ứng viên đề nghị đổi lịch",
-  interview_invitation_expired: "Lời mời chọn lịch hết hạn",
-  scorecard_submitted: "Đã nộp Scorecard đánh giá",
-  offer_sent: "Đã gửi Offer có thời hạn",
-  offer_accepted: "Ứng viên chấp nhận Offer",
-  offer_declined: "Ứng viên từ chối Offer",
-  offer_withdrawn: "HR thu hồi Offer",
-  offer_expired: "Offer đã hết hạn",
+const EVENT_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  application_submitted: "wsFull.rightRail.eventTypes.application_submitted",
+  application_viewed: "wsFull.rightRail.eventTypes.application_viewed",
+  stage_changed: "wsFull.rightRail.eventTypes.stage_changed",
+  stage_moved: "wsFull.rightRail.eventTypes.stage_moved",
+  internal_note: "wsFull.rightRail.eventTypes.internal_note",
+  internal_note_added: "wsFull.rightRail.eventTypes.internal_note_added",
+  application_rejected: "wsFull.rightRail.eventTypes.application_rejected",
+  application_withdrawn: "wsFull.rightRail.eventTypes.application_withdrawn",
+  application_hired: "wsFull.rightRail.eventTypes.application_hired",
+  cv_updated: "wsFull.rightRail.eventTypes.cv_updated",
+  cv_swapped: "wsFull.rightRail.eventTypes.cv_swapped",
+  interview_invited: "wsFull.rightRail.eventTypes.interview_invited",
+  interview_round_created: "wsFull.rightRail.eventTypes.interview_round_created",
+  interview_booked: "wsFull.rightRail.eventTypes.interview_booked",
+  interview_slot_selected: "wsFull.rightRail.eventTypes.interview_slot_selected",
+  interview_completed: "wsFull.rightRail.eventTypes.interview_completed",
+  interview_round_completed: "wsFull.rightRail.eventTypes.interview_round_completed",
+  interview_cancelled: "wsFull.rightRail.eventTypes.interview_cancelled",
+  interview_round_cancelled: "wsFull.rightRail.eventTypes.interview_round_cancelled",
+  interview_reschedule_requested: "wsFull.rightRail.eventTypes.interview_reschedule_requested",
+  interview_invitation_expired: "wsFull.rightRail.eventTypes.interview_invitation_expired",
+  scorecard_submitted: "wsFull.rightRail.eventTypes.scorecard_submitted",
+  offer_sent: "wsFull.rightRail.eventTypes.offer_sent",
+  offer_accepted: "wsFull.rightRail.eventTypes.offer_accepted",
+  offer_declined: "wsFull.rightRail.eventTypes.offer_declined",
+  offer_withdrawn: "wsFull.rightRail.eventTypes.offer_withdrawn",
+  offer_expired: "wsFull.rightRail.eventTypes.offer_expired",
 };
 
 const ROUND_STATUS_BADGE: Record<InterviewRoundStatus, BadgeProps["variant"]> = {
@@ -215,17 +215,23 @@ function extractTimelineNote(event: WorkspaceApplicationTimelineEvent): string |
   return null;
 }
 
-function formatOfferCountdown(expiresAt: Date | string): { text: string; expiringSoon: boolean } {
+function formatOfferCountdown(
+  expiresAt: Date | string,
+  t: Translator
+): { text: string; expiringSoon: boolean } {
   const target = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
   const diffMs = target.getTime() - Date.now();
   if (diffMs <= 0) {
-    return { text: "Đã hết hạn", expiringSoon: false };
+    return { text: t("wsFull.rightRail.offerExpired"), expiringSoon: false };
   }
   const totalHours = Math.floor(diffMs / 3_600_000);
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
   return {
-    text: days > 0 ? `Còn ${days} ngày ${hours} giờ` : `Còn ${hours} giờ`,
+    text:
+      days > 0
+        ? t("wsFull.rightRail.offerRemainingDaysHours", { days, hours })
+        : t("wsFull.rightRail.offerRemainingHours", { hours }),
     expiringSoon: totalHours < 48,
   };
 }
@@ -254,7 +260,7 @@ function TimelineTab({
     setError(null);
     const trimmed = note.trim();
     if (!trimmed) {
-      setError("Vui lòng nhập nội dung ghi chú nội bộ.");
+      setError(t("wsFull.rightRail.internalNoteRequired"));
       return;
     }
     setBusy(true);
@@ -278,7 +284,7 @@ function TimelineTab({
     <div className="flex flex-col gap-4">
       <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-2">
         <Label htmlFor="ats-internal-note" className="text-xs font-semibold text-[var(--text-primary)]">
-          Ghi chú nội bộ
+          {t("wsFull.rightRail.internalNoteLabel")}
         </Label>
         <textarea
           id="ats-internal-note"
@@ -301,7 +307,7 @@ function TimelineTab({
       <ol className="flex flex-col gap-2.5">
         {events.length === 0 ? (
           <li className="py-6 text-center text-xs text-[var(--text-muted)]">
-            Chưa có sự kiện nào trên hồ sơ này.
+            {t("wsFull.rightRail.emptyTimeline")}
           </li>
         ) : (
           events.map((ev) => {
@@ -314,7 +320,9 @@ function TimelineTab({
               >
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    {EVENT_TYPE_LABELS[ev.eventType] ?? ev.eventType}
+                    {EVENT_TYPE_LABEL_KEYS[ev.eventType]
+                      ? t(EVENT_TYPE_LABEL_KEYS[ev.eventType]!)
+                      : ev.eventType}
                   </span>
                   <Badge variant={isInternal ? "warning" : "sky"} className="px-2 py-0 text-[10px]">
                     {isInternal ? (
@@ -338,7 +346,7 @@ function TimelineTab({
                 ) : null}
 
                 <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                  <span>{ev.actorName ?? "Hệ thống"}</span>
+                  <span>{ev.actorName ?? t("wsFull.common.system")}</span>
                   <span className="tabular-nums">{formatDateTimeVn(ev.createdAt)}</span>
                 </div>
               </li>
@@ -362,6 +370,7 @@ function ScoreAxisSelector({
   value: number;
   onChange: (next: number) => void;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between text-xs">
@@ -375,7 +384,7 @@ function ScoreAxisSelector({
           <button
             key={score}
             type="button"
-            aria-label={`${label} ${score} điểm`}
+            aria-label={t("wsFull.rightRail.scoreAxisAria", { label, score })}
             aria-pressed={value === score}
             onClick={() => onChange(score)}
             className={cn(
@@ -432,10 +441,10 @@ function ScorecardTab({
       <div className="flex flex-col items-center gap-2 py-8 text-center">
         <Star className="h-6 w-6 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden="true" />
         <p className="text-xs font-medium text-[var(--text-primary)]">
-          Chưa có vòng phỏng vấn nào để chấm Scorecard
+          {t("wsFull.rightRail.noRoundsForScorecardTitle")}
         </p>
         <p className="text-xs text-[var(--text-muted)]">
-          Hãy tạo vòng phỏng vấn trong tab Lịch PV trước.
+          {t("wsFull.rightRail.noRoundsForScorecardHint")}
         </p>
       </div>
     );
@@ -480,7 +489,7 @@ function ScorecardTab({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="scorecard-round-select" className="text-xs font-semibold">
-          Chọn vòng phỏng vấn
+          {t("wsFull.rightRail.selectRoundLabel")}
         </Label>
         <select
           id="scorecard-round-select"
@@ -490,12 +499,18 @@ function ScorecardTab({
         >
           {rounds.map((r) => (
             <option key={r.roundId} value={r.roundId}>
-              Vòng {r.roundNumber}: {r.roundTitle}
+              {t("wsFull.rightRail.roundOptionLabel", {
+                number: r.roundNumber,
+                title: r.roundTitle,
+              })}
             </option>
           ))}
         </select>
         <p className="text-xs text-[var(--text-muted)] tabular-nums">
-          Đã nộp {activeRound.submittedCount}/{activeRound.totalInterviewersCount} đánh giá
+          {t("wsFull.rightRail.scorecardsSubmittedCount", {
+            submitted: activeRound.submittedCount,
+            total: activeRound.totalInterviewersCount,
+          })}
         </p>
       </div>
 
@@ -672,12 +687,12 @@ function ScorecardTab({
                 </div>
                 {entry.strengthsPlain ? (
                   <p className="mt-1.5 text-[var(--text-secondary)]">
-                    <strong>Điểm mạnh:</strong> {entry.strengthsPlain}
+                    <strong>{t("wsFull.rightRail.strengthsPrefix")}</strong> {entry.strengthsPlain}
                   </p>
                 ) : null}
                 {entry.concernsPlain ? (
                   <p className="mt-1 text-[var(--text-secondary)]">
-                    <strong>Lưu ý:</strong> {entry.concernsPlain}
+                    <strong>{t("wsFull.rightRail.concernsPrefix")}</strong> {entry.concernsPlain}
                   </p>
                 ) : null}
               </div>
@@ -761,8 +776,8 @@ function InterviewsTab({
     const chosen = openAvailabilitySlots.filter((s) => pickedSlotIds.includes(s.id));
     const first = chosen[0];
     const label = first
-      ? `${formatTimeRangeVn(first.startAt, first.endAt, intlLocale)} (${chosen.length} slot)`
-      : `${pickedSlotIds.length} slot`;
+      ? `${formatTimeRangeVn(first.startAt, first.endAt, intlLocale)} (${t("wsFull.common.slotItemsCount", { count: chosen.length })})`
+      : t("wsFull.common.slotItemsCount", { count: pickedSlotIds.length });
     setComposedOptions((prev) => [
       ...prev,
       {
@@ -778,15 +793,15 @@ function InterviewsTab({
     event.preventDefault();
     setFeedback(null);
     if (title.trim().length < 2) {
-      setFeedback({ type: "error", message: "Vui lòng nhập tên vòng phỏng vấn." });
+      setFeedback({ type: "error", message: t("wsFull.rightRail.roundTitleRequired") });
       return;
     }
     if (selectedInterviewerIds.length === 0) {
-      setFeedback({ type: "error", message: "Cần chọn ít nhất 1 người phỏng vấn." });
+      setFeedback({ type: "error", message: t("wsFull.rightRail.interviewerRequired") });
       return;
     }
     if (composedOptions.length === 0) {
-      setFeedback({ type: "error", message: "Cần thêm ít nhất 1 lựa chọn khung giờ." });
+      setFeedback({ type: "error", message: t("wsFull.rightRail.slotOptionRequired") });
       return;
     }
 
@@ -814,7 +829,7 @@ function InterviewsTab({
       setLocationAddress("");
       setSelectedInterviewerIds([]);
       setComposedOptions([]);
-      setFeedback({ type: "success", message: "Đã tạo vòng phỏng vấn và gửi lời mời chọn lịch." });
+      setFeedback({ type: "success", message: t("wsFull.rightRail.roundCreatedSuccess") });
       await onMutated();
     } finally {
       setBusy(false);
@@ -830,7 +845,7 @@ function InterviewsTab({
         setFeedback({ type: "error", message: res.error });
         return;
       }
-      setFeedback({ type: "success", message: "Đã đánh dấu hoàn tất vòng phỏng vấn." });
+      setFeedback({ type: "success", message: t("wsFull.rightRail.roundCompletedSuccess") });
       await onMutated();
     } finally {
       setBusy(false);
@@ -846,7 +861,7 @@ function InterviewsTab({
         setFeedback({ type: "error", message: res.error });
         return;
       }
-      setFeedback({ type: "success", message: "Đã hủy vòng phỏng vấn và trả lại khung giờ." });
+      setFeedback({ type: "success", message: t("wsFull.rightRail.roundCancelledSuccess") });
       await onMutated();
     } finally {
       setBusy(false);
@@ -953,7 +968,7 @@ function InterviewsTab({
                 id="round-location-address"
                 value={locationAddress}
                 onChange={(e) => setLocationAddress(e.target.value)}
-                placeholder="Tầng 5, Tòa nhà TechViet, Quận 1..."
+                placeholder={t("wsFull.rightRail.locationAddressPlaceholder")}
                 className="h-9 text-xs"
               />
             </div>
@@ -986,7 +1001,7 @@ function InterviewsTab({
             </span>
             {matchingOpenSlots.length === 0 ? (
               <p className="text-[11px] text-[var(--text-muted)]">
-                Chưa có khung giờ trống đang mở cho người phỏng vấn đã chọn.
+                {t("wsFull.rightRail.noOpenSlotsForInterviewers")}
               </p>
             ) : (
               <div className="max-h-32 overflow-y-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-2">
@@ -1034,7 +1049,7 @@ function InterviewsTab({
                     <span>{opt.label}</span>
                     <button
                       type="button"
-                      aria-label="Xóa lựa chọn khung giờ"
+                      aria-label={t("wsFull.rightRail.removeSlotOptionAria")}
                       onClick={() =>
                         setComposedOptions((prev) => prev.filter((item) => item.id !== opt.id))
                       }
@@ -1063,7 +1078,7 @@ function InterviewsTab({
               strokeWidth={1.5}
               aria-hidden="true"
             />
-            <p className="text-xs text-[var(--text-muted)]">Chưa có vòng phỏng vấn nào.</p>
+            <p className="text-xs text-[var(--text-muted)]">{t("wsFull.rightRail.emptyRounds")}</p>
           </div>
         ) : (
           rounds.map((round) => {
@@ -1081,7 +1096,10 @@ function InterviewsTab({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold text-[var(--text-primary)]">
-                      Vòng {round.roundNumber}: {round.title}
+                      {t("wsFull.rightRail.roundOptionLabel", {
+                        number: round.roundNumber,
+                        title: round.title,
+                      })}
                     </p>
                     <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
                       {round.locationType === "online" ? (
@@ -1090,8 +1108,8 @@ function InterviewsTab({
                         <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                       )}
                       {round.locationType === "online"
-                        ? (round.meetingLink ?? "Online")
-                        : (round.locationAddress ?? "Trực tiếp")}
+                        ? (round.meetingLink ?? t("wsFull.common.online"))
+                        : (round.locationAddress ?? t("wsFull.common.offline"))}
                     </p>
                   </div>
                   <Badge variant={ROUND_STATUS_BADGE[round.status]} className="shrink-0 text-[10px]">
@@ -1101,13 +1119,17 @@ function InterviewsTab({
 
                 {round.scheduledStartAt && round.scheduledEndAt ? (
                   <p className="text-[11px] font-medium text-[var(--status-success-text)] tabular-nums">
-                    Lịch chốt: {formatTimeRangeVn(round.scheduledStartAt, round.scheduledEndAt, intlLocale)}
+                    {t("wsFull.rightRail.scheduledTimeLabel", {
+                      range: formatTimeRangeVn(round.scheduledStartAt, round.scheduledEndAt, intlLocale),
+                    })}
                   </p>
                 ) : null}
 
                 {round.interviewers.length > 0 ? (
                   <p className="text-[11px] text-[var(--text-secondary)]">
-                    Hội đồng: {round.interviewers.map((i) => i.name).join(", ")}
+                    {t("wsFull.rightRail.panelLabel", {
+                      names: round.interviewers.map((i) => i.name).join(", "),
+                    })}
                   </p>
                 ) : null}
 
@@ -1125,21 +1147,32 @@ function InterviewsTab({
                   {round.scheduledStartAt && round.scheduledEndAt ? (
                     <a
                       href={buildGoogleCalendarUrl({
-                        title: `Phỏng vấn ${jobTitle} — ${candidateName} (Vòng ${round.roundNumber}: ${round.title})`,
+                        title: t("wsFull.rightRail.gcalTitle", {
+                          jobTitle,
+                          candidateName,
+                          roundNumber: round.roundNumber,
+                          roundTitle: round.title,
+                        }),
                         startAt: round.scheduledStartAt,
                         endAt: round.scheduledEndAt,
                         location:
                           round.locationType === "online"
-                            ? (round.meetingLink ?? "Online")
-                            : (round.locationAddress ?? "Trực tiếp"),
+                            ? (round.meetingLink ?? t("wsFull.common.online"))
+                            : (round.locationAddress ?? t("wsFull.common.offline")),
                         details: [
-                          `Vị trí: ${jobTitle}`,
-                          `Ứng viên: ${candidateName}`,
+                          t("wsFull.rightRail.gcalJobDetail", { jobTitle }),
+                          t("wsFull.rightRail.gcalCandidateDetail", { candidateName }),
                           round.interviewers.length > 0
-                            ? `Hội đồng: ${round.interviewers.map((i) => i.name).join(", ")}`
+                            ? t("wsFull.rightRail.gcalPanelDetail", {
+                                names: round.interviewers.map((i) => i.name).join(", "),
+                              })
                             : null,
-                          round.meetingLink ? `Liên kết họp: ${round.meetingLink}` : null,
-                          round.notesPlain ? `Ghi chú: ${round.notesPlain}` : null,
+                          round.meetingLink
+                            ? t("wsFull.rightRail.gcalMeetingDetail", { link: round.meetingLink })
+                            : null,
+                          round.notesPlain
+                            ? t("wsFull.rightRail.gcalNotesDetail", { notes: round.notesPlain })
+                            : null,
                         ]
                           .filter(Boolean)
                           .join("\n"),
@@ -1163,7 +1196,7 @@ function InterviewsTab({
                       onClick={() => void handleCompleteRound(round.id)}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Hoàn tất</span>
+                      <span>{t("wsFull.rightRail.completeRoundButton")}</span>
                     </Button>
                   ) : null}
 
@@ -1177,7 +1210,7 @@ function InterviewsTab({
                       onClick={() => void handleCancelRound(round.id)}
                     >
                       <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Hủy vòng</span>
+                      <span>{t("wsFull.rightRail.cancelRoundButton")}</span>
                     </Button>
                   ) : null}
                 </div>
@@ -1273,7 +1306,10 @@ function ChatTab({
           applicationId:
             typeof payload.applicationId === "string" ? payload.applicationId : applicationId,
           senderUserId: typeof payload.senderUserId === "string" ? payload.senderUserId : "",
-          senderName: typeof payload.senderName === "string" ? payload.senderName : "Ứng viên",
+          senderName:
+            typeof payload.senderName === "string"
+              ? payload.senderName
+              : t("wsFull.rightRail.fallbackCandidateSender"),
           senderSide: payload.senderSide === "employer" ? "employer" : "candidate",
           bodyPlain: typeof payload.bodyPlain === "string" ? payload.bodyPlain : "",
           readAt: typeof payload.readAt === "string" ? new Date(payload.readAt) : null,
@@ -1302,7 +1338,7 @@ function ChatTab({
       return;
     }
     if (trimmed.length > ATS_CHAT_MAX_LENGTH) {
-      setError(`Tin nhắn tối đa ${ATS_CHAT_MAX_LENGTH} ký tự.`);
+      setError(t("wsFull.rightRail.chatMaxLengthError", { max: ATS_CHAT_MAX_LENGTH }));
       return;
     }
 
@@ -1469,7 +1505,7 @@ function OfferTab({
     setFeedback(null);
     const amount = parseSalaryInput(salaryAmount);
     if (amount === null || amount <= 0) {
-      setFeedback({ type: "error", message: "Mức lương đề nghị phải lớn hơn 0." });
+      setFeedback({ type: "error", message: t("wsFull.rightRail.offerSalaryPositiveError") });
       return;
     }
 
@@ -1493,7 +1529,7 @@ function OfferTab({
       setStartDate("");
       setBenefits("");
       setNotes("");
-      setFeedback({ type: "success", message: "Đã gửi Offer có thời hạn tới ứng viên." });
+      setFeedback({ type: "success", message: t("wsFull.rightRail.offerSentSuccess") });
       await onMutated();
     } finally {
       setBusy(false);
@@ -1509,7 +1545,7 @@ function OfferTab({
         setFeedback({ type: "error", message: res.error });
         return;
       }
-      setFeedback({ type: "success", message: "Đã thu hồi Offer." });
+      setFeedback({ type: "success", message: t("wsFull.rightRail.offerWithdrawnSuccess") });
       await onMutated();
     } finally {
       setBusy(false);
@@ -1545,7 +1581,8 @@ function OfferTab({
       ) : (
         <div className="flex flex-col gap-2.5">
           {offers.map((offer) => {
-            const countdown = offer.status === "pending" ? formatOfferCountdown(offer.expiresAt) : null;
+            const countdown =
+              offer.status === "pending" ? formatOfferCountdown(offer.expiresAt, t) : null;
             return (
               <div
                 key={offer.id}
@@ -1576,17 +1613,19 @@ function OfferTab({
 
                 {offer.benefitsSummaryPlain ? (
                   <p className="whitespace-pre-wrap text-[var(--text-secondary)]">
-                    <strong>Phúc lợi:</strong> {offer.benefitsSummaryPlain}
+                    <strong>{t("wsFull.rightRail.offerBenefitsPrefix")}</strong>{" "}
+                    {offer.benefitsSummaryPlain}
                   </p>
                 ) : null}
                 {offer.notesPlain ? (
                   <p className="whitespace-pre-wrap text-[var(--text-secondary)]">
-                    <strong>Ghi chú:</strong> {offer.notesPlain}
+                    <strong>{t("wsFull.rightRail.offerNotesPrefix")}</strong> {offer.notesPlain}
                   </p>
                 ) : null}
                 {offer.candidateResponseNote ? (
                   <p className="rounded-md bg-[var(--bg-surface)] p-2 text-[var(--text-secondary)]">
-                    <strong>Phản hồi ứng viên:</strong> {offer.candidateResponseNote}
+                    <strong>{t("wsFull.rightRail.offerCandidateNotePrefix")}</strong>{" "}
+                    {offer.candidateResponseNote}
                   </p>
                 ) : null}
 
@@ -1701,7 +1740,7 @@ function OfferTab({
               rows={2}
               value={benefits}
               onChange={(e) => setBenefits(e.target.value)}
-              placeholder="Thưởng tháng 13, bảo hiểm sức khỏe, MacBook Pro..."
+              placeholder={t("wsFull.rightRail.offerBenefitsPlaceholder")}
               className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2 text-xs"
             />
           </div>
@@ -1748,7 +1787,7 @@ export function AtsRightRail({
 
   return (
     <aside
-      aria-label="Thanh thao tác và tương tác ứng viên"
+      aria-label={t("wsFull.rightRail.asideAria")}
       className="flex h-full min-h-0 flex-col bg-[var(--bg-surface)]"
     >
       <Tabs defaultValue="timeline" className="flex h-full min-h-0 flex-col gap-0">

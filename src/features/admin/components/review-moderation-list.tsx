@@ -28,12 +28,12 @@ import {
   type AdminRiskPillItem,
 } from "@/features/admin/components/admin-queue-primitives";
 import {
-  DECISION_LABELS,
-  PROOF_TIER_BADGES,
   ReviewDetailDrawer,
-  STATUS_BADGES,
-  TRACK_LABELS,
   formatRiskFlagLabel,
+  getProofTierBadge,
+  getReviewDecisionMeta,
+  getReviewStatusBadge,
+  getTrackLabel,
   type ReviewRescanOverride,
   type ReviewRowFeedback,
 } from "@/features/admin/components/review-detail-drawer";
@@ -47,7 +47,8 @@ import type {
 } from "@/features/admin/reviews-service";
 import type { AdminCompanyReviewItem } from "@/features/reviews/types";
 import { formatVnDate } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
+import type { Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ReviewModerationListProps {
@@ -60,8 +61,6 @@ export interface ReviewModerationListProps {
   page: number;
   pageSize: number;
 }
-
-const QUICK_APPROVE_REASON = "Phê duyệt nhanh: nội dung đạt chuẩn, không ghi nhận cờ rủi ro.";
 
 const HIGH_SEVERITY_RISK_FLAGS = new Set([
   "prompt_injection_suspected",
@@ -89,9 +88,9 @@ function buildReviewsHref(params: {
   return `/admin/reviews?${query.toString()}`;
 }
 
-function toCompactRiskPills(flags: ReadonlyArray<string>): AdminRiskPillItem[] {
+function toCompactRiskPills(flags: ReadonlyArray<string>, locale: Locale): AdminRiskPillItem[] {
   return flags.map((flag) => {
-    const label = formatRiskFlagLabel(flag);
+    const label = formatRiskFlagLabel(flag, locale);
     return {
       key: flag,
       label,
@@ -112,6 +111,7 @@ export function ReviewModerationList({
   pageSize,
 }: ReviewModerationListProps) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const reviewStatusTabs = React.useMemo<
     ReadonlyArray<{ value: AdminReviewStatusFilter; label: string }>
@@ -259,8 +259,7 @@ export function ReviewModerationList({
         ...prev,
         [reviewId]: {
           type: "success",
-          message:
-            "Đã cập nhật phân tích AI văn bản. Toàn bộ cờ IP/burst/trigram và trạng thái xuất bản vẫn được giữ nguyên.",
+          message: t("adminFull.review.rescanSuccess"),
         },
       }));
       router.refresh();
@@ -294,10 +293,8 @@ export function ReviewModerationList({
         return false;
       }
 
-      const meta = DECISION_LABELS[params.decision];
-      const strikeNote = result.strikeApplied
-        ? " Đã ghi nhận +1 strike cho token chống lạm dụng."
-        : "";
+      const meta = getReviewDecisionMeta(params.decision, t);
+      const strikeNote = result.strikeApplied ? t("adminFull.review.strikeAppliedNote") : "";
       const successFeedback: ReviewRowFeedback = {
         type: "success",
         message: `${meta.successMessage}${strikeNote}`,
@@ -317,7 +314,7 @@ export function ReviewModerationList({
     await submitModerationDecision({
       reviewId: item.id,
       decision: "approve",
-      reason: QUICK_APPROVE_REASON,
+      reason: t("adminFull.review.quickApproveReason"),
       issueStrike: false,
       fromQuickRow: true,
     });
@@ -345,7 +342,7 @@ export function ReviewModerationList({
             ) : (
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>Phê duyệt</span>
+            <span>{t("adminFull.review.approveAction")}</span>
           </Button>
           <Button
             type="button"
@@ -392,7 +389,7 @@ export function ReviewModerationList({
       <AdminQueueFilterBar
         tabs={
           <nav
-            aria-label="Lọc trạng thái đánh giá công ty"
+            aria-label={t("adminFull.review.statusFilterAria")}
             className="flex flex-wrap items-center gap-2"
           >
             {reviewStatusTabs.map((tab) => {
@@ -422,7 +419,7 @@ export function ReviewModerationList({
         }
         controls={
           <select
-            aria-label="Lọc theo cờ rủi ro"
+            aria-label={t("adminFull.review.flagFilterAria")}
             value={activeFlag ?? "all"}
             onChange={(event) => {
               const nextFlag = event.target.value;
@@ -468,10 +465,10 @@ export function ReviewModerationList({
               aria-hidden="true"
             />
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              Không có đánh giá nào phù hợp với bộ lọc hiện tại.
+              {t("adminFull.review.emptyTitle")}
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Thử chuyển sang tab trạng thái khác hoặc bỏ bộ lọc cờ rủi ro.
+              {t("adminFull.review.emptyDesc")}
             </p>
           </CardContent>
         </Card>
@@ -479,12 +476,13 @@ export function ReviewModerationList({
         <>
           {/* Desktop Compact Queue Table */}
           <AdminQueueTableRegion
-            ariaLabel="Danh sách đánh giá công ty cần kiểm duyệt"
+            ariaLabel={t("adminFull.review.tableAria")}
             headers={tableHeaders}
           >
             {items.map((item) => {
-              const statusInfo = STATUS_BADGES[item.status];
-              const tierInfo = PROOF_TIER_BADGES[item.proofTier];
+              const statusInfo = getReviewStatusBadge(item.status, t);
+              const tierInfo = getProofTierBadge(item.proofTier, t);
+              const trackInfo = getTrackLabel(item.reviewTrack, t);
               const effectiveRiskFlags = rescanOverrides[item.id]?.riskFlags ?? item.riskFlags;
               const isTargeted = Boolean(targetId && item.id === targetId);
               const isSelected = selectedReviewId === item.id;
@@ -520,7 +518,7 @@ export function ReviewModerationList({
                           ·
                         </span>
                         <Badge variant="outline" className="text-[11px]">
-                          {TRACK_LABELS[item.reviewTrack].shortLabel}
+                          {trackInfo.shortLabel}
                         </Badge>
                         <Badge variant={tierInfo.variant} className="text-[11px]">
                           {tierInfo.shortLabel}
@@ -538,14 +536,20 @@ export function ReviewModerationList({
                         />
                         <span>{item.overallRating}/5</span>
                         {item.isRecommended ? (
-                          <span title="Khuyên làm việc" aria-label="Khuyên làm việc">
+                          <span
+                            title={t("adminFull.review.recommended")}
+                            aria-label={t("adminFull.review.recommended")}
+                          >
                             <ThumbsUp
                               className="h-3.5 w-3.5 text-[var(--accent-primary)]"
                               aria-hidden="true"
                             />
                           </span>
                         ) : (
-                          <span title="Không khuyến nghị" aria-label="Không khuyến nghị">
+                          <span
+                            title={t("adminFull.review.notRecommended")}
+                            aria-label={t("adminFull.review.notRecommended")}
+                          >
                             <ThumbsDown
                               className="h-3.5 w-3.5 text-[var(--status-danger)]"
                               aria-hidden="true"
@@ -568,7 +572,11 @@ export function ReviewModerationList({
                         >
                           <Badge variant="danger" className="gap-1 text-[11px] tabular-nums">
                             <Flag className="h-3 w-3" aria-hidden="true" />
-                            <span>{item.openReportsCount} báo cáo mở</span>
+                            <span>
+                              {t("adminFull.review.openReportsCount", {
+                                count: item.openReportsCount,
+                              })}
+                            </span>
                           </Badge>
                         </Link>
                       ) : null}
@@ -577,9 +585,9 @@ export function ReviewModerationList({
 
                   <td className="max-w-[240px] px-4 py-3 align-top">
                     <AdminCompactRiskPills
-                      pills={toCompactRiskPills(effectiveRiskFlags)}
+                      pills={toCompactRiskPills(effectiveRiskFlags, locale)}
                       maxVisible={2}
-                      emptyLabel="Không có cờ"
+                      emptyLabel={t("adminFull.review.noFlagsCompact")}
                     />
                   </td>
 
@@ -594,8 +602,9 @@ export function ReviewModerationList({
           {/* Mobile Compact Queue Cards (<md, 0 horizontal overflow at 390px) */}
           <div className="flex flex-col gap-3 md:hidden">
             {items.map((item) => {
-              const statusInfo = STATUS_BADGES[item.status];
-              const tierInfo = PROOF_TIER_BADGES[item.proofTier];
+              const statusInfo = getReviewStatusBadge(item.status, t);
+              const tierInfo = getProofTierBadge(item.proofTier, t);
+              const trackInfo = getTrackLabel(item.reviewTrack, t);
               const effectiveRiskFlags = rescanOverrides[item.id]?.riskFlags ?? item.riskFlags;
               const isTargeted = Boolean(targetId && item.id === targetId);
               const isSelected = selectedReviewId === item.id;
@@ -644,7 +653,7 @@ export function ReviewModerationList({
                       {formatVnDate(item.createdAt)}
                     </span>
                     <Badge variant="outline" className="text-[11px]">
-                      {TRACK_LABELS[item.reviewTrack].shortLabel}
+                      {trackInfo.shortLabel}
                     </Badge>
                     <Badge variant={tierInfo.variant} className="text-[11px]">
                       {tierInfo.shortLabel}
@@ -659,14 +668,18 @@ export function ReviewModerationList({
                         >
                           <Badge variant="danger" className="gap-1 text-[11px] tabular-nums">
                             <Flag className="h-3 w-3" aria-hidden="true" />
-                            <span>{item.openReportsCount} báo cáo mở</span>
+                            <span>
+                              {t("adminFull.review.openReportsCount", {
+                                count: item.openReportsCount,
+                              })}
+                            </span>
                           </Badge>
                         </Link>
                       ) : null}
                       <AdminCompactRiskPills
-                        pills={toCompactRiskPills(effectiveRiskFlags)}
+                        pills={toCompactRiskPills(effectiveRiskFlags, locale)}
                         maxVisible={2}
-                        emptyLabel="Không có cờ"
+                        emptyLabel={t("adminFull.review.noFlagsCompact")}
                       />
                     </div>
                     <div className="shrink-0">{renderRowActions(item, effectiveRiskFlags)}</div>
@@ -679,7 +692,7 @@ export function ReviewModerationList({
       )}
 
       <AdminQueuePagination
-        ariaLabel="Phân trang hàng đợi đánh giá"
+        ariaLabel={t("adminFull.review.paginationAria")}
         page={page}
         totalPages={totalPages}
         total={total}

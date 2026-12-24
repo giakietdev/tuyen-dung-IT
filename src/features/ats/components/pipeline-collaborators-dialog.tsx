@@ -43,6 +43,7 @@ import type {
   JobPipelineStageItem,
 } from "@/features/ats/pipeline/service";
 import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n";
 
 export interface PipelineCollaboratorsDialogProps {
   open: boolean;
@@ -56,14 +57,14 @@ export interface PipelineCollaboratorsDialogProps {
   onUpdated: () => void | Promise<void>;
 }
 
-const STAGE_TYPE_LABELS: Record<string, string> = {
-  applied: "Đã nộp",
-  screening: "Sàng lọc",
-  interview: "Phỏng vấn",
-  offer: "Offer",
-  hired: "Đã nhận việc",
-  rejected: "Từ chối",
-  withdrawn: "Đã rút",
+const STAGE_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  applied: "wsFull.pipelineDialog.stageTypes.applied",
+  screening: "wsFull.pipelineDialog.stageTypes.screening",
+  interview: "wsFull.pipelineDialog.stageTypes.interview",
+  offer: "wsFull.pipelineDialog.stageTypes.offer",
+  hired: "wsFull.pipelineDialog.stageTypes.hired",
+  rejected: "wsFull.pipelineDialog.stageTypes.rejected",
+  withdrawn: "wsFull.pipelineDialog.stageTypes.withdrawn",
 };
 
 const STAGE_TYPE_BADGE_VARIANT: Record<string, "sky" | "coral" | "success" | "danger" | "outline"> = {
@@ -118,7 +119,7 @@ export function PipelineCollaboratorsDialog({
     setFeedback(null);
     const trimmed = newStageName.trim();
     if (trimmed.length < 2) {
-      setFeedback({ type: "error", message: "Tên vòng tuyển dụng cần tối thiểu 2 ký tự." });
+      setFeedback({ type: "error", message: t("wsFull.pipelineDialog.stageNameMinError") });
       return;
     }
 
@@ -135,7 +136,10 @@ export function PipelineCollaboratorsDialog({
       }
       setStages((prev) => [...prev, res.data].sort((a, b) => a.sortOrder - b.sortOrder));
       setNewStageName("");
-      setFeedback({ type: "success", message: `Đã thêm vòng "${res.data.name}".` });
+      setFeedback({
+        type: "success",
+        message: t("wsFull.pipelineDialog.stageAddedSuccess", { name: res.data.name }),
+      });
       await onUpdated();
     } finally {
       setBusy(false);
@@ -146,7 +150,7 @@ export function PipelineCollaboratorsDialog({
     setFeedback(null);
     const trimmed = editingStageName.trim();
     if (trimmed.length < 2) {
-      setFeedback({ type: "error", message: "Tên vòng tuyển dụng cần tối thiểu 2 ký tự." });
+      setFeedback({ type: "error", message: t("wsFull.pipelineDialog.stageNameMinError") });
       return;
     }
     setBusy(true);
@@ -163,7 +167,10 @@ export function PipelineCollaboratorsDialog({
       setStages((prev) => prev.map((s) => (s.id === stageId ? res.data : s)));
       setEditingStageId(null);
       setEditingStageName("");
-      setFeedback({ type: "success", message: `Đã đổi tên vòng thành "${res.data.name}".` });
+      setFeedback({
+        type: "success",
+        message: t("wsFull.pipelineDialog.stageRenamedSuccess", { name: res.data.name }),
+      });
       await onUpdated();
     } finally {
       setBusy(false);
@@ -183,7 +190,10 @@ export function PipelineCollaboratorsDialog({
         return;
       }
       setStages((prev) => prev.filter((s) => s.id !== stage.id));
-      setFeedback({ type: "success", message: `Đã xóa vòng "${stage.name}".` });
+      setFeedback({
+        type: "success",
+        message: t("wsFull.pipelineDialog.stageDeletedSuccess", { name: stage.name }),
+      });
       await onUpdated();
     } finally {
       setBusy(false);
@@ -194,7 +204,7 @@ export function PipelineCollaboratorsDialog({
     event.preventDefault();
     setFeedback(null);
     if (!effectiveMemberId) {
-      setFeedback({ type: "error", message: "Vui lòng chọn thành viên trong workspace." });
+      setFeedback({ type: "error", message: t("wsFull.pipelineDialog.selectMemberError") });
       return;
     }
     setBusy(true);
@@ -217,7 +227,10 @@ export function PipelineCollaboratorsDialog({
       });
       setFeedback({
         type: "success",
-        message: `Đã gán ${res.data.name} (${COLLABORATOR_ROLE_LABELS[res.data.role]}).`,
+        message: t("wsFull.pipelineDialog.collabAssignedSuccess", {
+          name: res.data.name,
+          role: COLLABORATOR_ROLE_LABELS[res.data.role],
+        }),
       });
       await onUpdated();
     } finally {
@@ -238,7 +251,10 @@ export function PipelineCollaboratorsDialog({
         return;
       }
       setCollaborators((prev) => prev.filter((c) => c.userId !== collab.userId));
-      setFeedback({ type: "success", message: `Đã gỡ ${collab.name} khỏi vị trí này.` });
+      setFeedback({
+        type: "success",
+        message: t("wsFull.pipelineDialog.collabRemovedSuccess", { name: collab.name }),
+      });
       await onUpdated();
     } finally {
       setBusy(false);
@@ -251,7 +267,7 @@ export function PipelineCollaboratorsDialog({
         <DialogHeader>
           <DialogTitle>{t("ats.pipelineSettingsAction")}</DialogTitle>
           <DialogDescription>
-            Cấu hình các vòng tuyển dụng tùy chỉnh và phân công Hiring Manager / Interviewer cho{" "}
+            {t("wsFull.pipelineDialog.descriptionPrefix")}{" "}
             <span className="font-semibold text-[var(--text-primary)]">{jobTitle}</span>.
           </DialogDescription>
         </DialogHeader>
@@ -276,8 +292,10 @@ export function PipelineCollaboratorsDialog({
 
         <Tabs defaultValue="stages" className="mt-4">
           <TabsList className="w-full justify-start">
-            <TabsTrigger value="stages">Các vòng tuyển dụng</TabsTrigger>
-            <TabsTrigger value="collaborators">Cộng tác viên ({collaborators.length})</TabsTrigger>
+            <TabsTrigger value="stages">{t("wsFull.pipelineDialog.stagesTab")}</TabsTrigger>
+            <TabsTrigger value="collaborators">
+              {t("wsFull.pipelineDialog.collaboratorsTab", { count: collaborators.length })}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="stages" className="flex flex-col gap-4 pt-2">
@@ -295,7 +313,7 @@ export function PipelineCollaboratorsDialog({
                           <Input
                             value={editingStageName}
                             onChange={(e) => setEditingStageName(e.target.value)}
-                            aria-label="Tên vòng mới"
+                            aria-label={t("wsFull.pipelineDialog.newStageNameAria")}
                             className="h-8 text-sm"
                           />
                           <Button
@@ -304,7 +322,7 @@ export function PipelineCollaboratorsDialog({
                             onClick={() => void handleSaveRename(stage.id)}
                           >
                             <Check className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Lưu</span>
+                            <span>{t("wsFull.common.save")}</span>
                           </Button>
                           <Button
                             size="sm"
@@ -327,10 +345,12 @@ export function PipelineCollaboratorsDialog({
                             variant={STAGE_TYPE_BADGE_VARIANT[stage.stageType] ?? "outline"}
                             className="text-[11px]"
                           >
-                            {STAGE_TYPE_LABELS[stage.stageType] ?? stage.stageType}
+                            {STAGE_TYPE_LABEL_KEYS[stage.stageType]
+                              ? t(STAGE_TYPE_LABEL_KEYS[stage.stageType]!)
+                              : stage.stageType}
                           </Badge>
                           <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                            {stage.applicantCount} HS
+                            {t("wsFull.common.hsCount", { count: stage.applicantCount })}
                           </span>
                         </>
                       )}
@@ -349,7 +369,9 @@ export function PipelineCollaboratorsDialog({
                               size="sm"
                               variant="outline"
                               disabled={busy}
-                              aria-label={`Đổi tên vòng ${stage.name}`}
+                              aria-label={t("wsFull.pipelineDialog.renameStageAria", {
+                                name: stage.name,
+                              })}
                               onClick={() => {
                                 setEditingStageId(stage.id);
                                 setEditingStageName(stage.name);
@@ -363,10 +385,12 @@ export function PipelineCollaboratorsDialog({
                               disabled={busy || stage.applicantCount > 0}
                               title={
                                 stage.applicantCount > 0
-                                  ? "Chuyển toàn bộ ứng viên sang vòng khác trước khi xóa"
-                                  : "Xóa vòng tùy chỉnh"
+                                  ? t("wsFull.pipelineDialog.deleteStageBlockedTitle")
+                                  : t("wsFull.pipelineDialog.deleteStageTitle")
                               }
-                              aria-label={`Xóa vòng ${stage.name}`}
+                              aria-label={t("wsFull.pipelineDialog.deleteStageAria", {
+                                name: stage.name,
+                              })}
                               className="text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)]"
                               onClick={() => void handleDeleteStage(stage)}
                             >
@@ -386,12 +410,12 @@ export function PipelineCollaboratorsDialog({
               className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3.5"
             >
               <p className="text-xs font-semibold text-[var(--text-primary)]">
-                Thêm vòng tuyển dụng tùy chỉnh
+                {t("wsFull.pipelineDialog.addCustomStageHeading")}
               </p>
               <div className="grid gap-2.5 sm:grid-cols-[1fr_160px_auto]">
                 <div>
                   <Label htmlFor="new-stage-name" className="sr-only">
-                    Tên vòng tuyển dụng
+                    {t("wsFull.pipelineDialog.stageNameLabel")}
                   </Label>
                   <Input
                     id="new-stage-name"
@@ -403,7 +427,7 @@ export function PipelineCollaboratorsDialog({
                 </div>
                 <div>
                   <Label htmlFor="new-stage-type" className="sr-only">
-                    Loại vòng
+                    {t("wsFull.pipelineDialog.stageTypeLabel")}
                   </Label>
                   <select
                     id="new-stage-type"
@@ -413,7 +437,9 @@ export function PipelineCollaboratorsDialog({
                   >
                     {CUSTOM_PIPELINE_STAGE_TYPES.map((stageType) => (
                       <option key={stageType} value={stageType}>
-                        {STAGE_TYPE_LABELS[stageType] ?? stageType}
+                        {STAGE_TYPE_LABEL_KEYS[stageType]
+                          ? t(STAGE_TYPE_LABEL_KEYS[stageType]!)
+                          : stageType}
                       </option>
                     ))}
                   </select>
@@ -436,7 +462,7 @@ export function PipelineCollaboratorsDialog({
                     aria-hidden="true"
                   />
                   <p className="text-xs text-[var(--text-muted)]">
-                    Chưa có cộng tác viên nào được gán riêng cho tin tuyển dụng này.
+                    {t("wsFull.pipelineDialog.noCollaborators")}
                   </p>
                 </div>
               ) : (
@@ -481,7 +507,7 @@ export function PipelineCollaboratorsDialog({
               </p>
               <div className="grid gap-2.5 sm:grid-cols-[1fr_160px_auto]">
                 <select
-                  aria-label="Chọn thành viên workspace"
+                  aria-label={t("wsFull.pipelineDialog.selectMemberAria")}
                   value={effectiveMemberId}
                   onChange={(e) => setSelectedMemberId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -494,7 +520,7 @@ export function PipelineCollaboratorsDialog({
                 </select>
 
                 <select
-                  aria-label="Vai trò cộng tác viên"
+                  aria-label={t("wsFull.pipelineDialog.collabRoleAria")}
                   value={selectedCollabRole}
                   onChange={(e) => setSelectedCollabRole(e.target.value as JobCollaboratorRole)}
                   className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -511,7 +537,7 @@ export function PipelineCollaboratorsDialog({
                   className="h-9"
                 >
                   <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Gán</span>
+                  <span>{t("wsFull.pipelineDialog.assignButton")}</span>
                 </Button>
               </div>
             </form>
