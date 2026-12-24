@@ -5,6 +5,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Bot,
+  Building2,
   Check,
   Copy,
   Loader2,
@@ -14,6 +15,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { analyzeOrgKybAction } from "@/features/admin/ai-moderation-actions";
+import { lookupAdminOrgVietQrAction } from "@/features/admin/ops-actions";
+import type {
+  AdminOrgVietQrComparison,
+  VietQrCityMatch,
+  VietQrNameMatch,
+} from "@/features/admin/vietqr-admin-service";
 import type {
   AdminAiRiskLevel,
   AdminAiSource,
@@ -27,6 +34,7 @@ import type { Translator } from "@/lib/i18n";
 
 export interface OrgKybPanelProps {
   organizationId: string;
+  taxCode?: string | null;
   kybTier0?: OrgKybTier0Summary;
 }
 
@@ -95,12 +103,47 @@ function getSourceBadgeLabel(source: AdminAiSource, t: Translator): string {
  * - On-demand Electric Sky (`#0284C7`) Gemini Lite KYB brief with clamped risk floor,
  *   `pg_trgm` impersonation matches, inconsistencies, and copyable verification questions.
  */
-export function OrgKybPanel({ organizationId, kybTier0 }: OrgKybPanelProps) {
+function getVietQrMatchBadgeVariant(
+  match: VietQrNameMatch | VietQrCityMatch
+): "success" | "warning" | "danger" | "outline" {
+  switch (match) {
+    case "exact":
+    case "match":
+      return "success";
+    case "partial":
+      return "warning";
+    case "mismatch":
+      return "danger";
+    case "unknown":
+      return "outline";
+  }
+}
+
+export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelProps) {
   const t = useT();
   const [isAnalyzing, startAnalyzeTransition] = React.useTransition();
+  const [isCheckingVietQr, startVietQrTransition] = React.useTransition();
   const [brief, setBrief] = React.useState<OrgKybAiBriefResult | null>(null);
+  const [vietQrData, setVietQrData] = React.useState<AdminOrgVietQrComparison | null>(null);
+  const [vietQrError, setVietQrError] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
+
+  const handleCheckVietQr = () => {
+    setVietQrError(null);
+    startVietQrTransition(async () => {
+      const result = await lookupAdminOrgVietQrAction({ organizationId });
+      if (!result.ok) {
+        setVietQrError(
+          result.code === "RATE_LIMITED"
+            ? t("vietqrAdmin.rateLimitedMessage")
+            : result.error
+        );
+        return;
+      }
+      setVietQrData(result.data);
+    });
+  };
 
   const handleAnalyze = (forceRefresh = false) => {
     setError(null);
@@ -166,6 +209,26 @@ export function OrgKybPanel({ organizationId, kybTier0 }: OrgKybPanelProps) {
             type="button"
             size="sm"
             variant="outline"
+            disabled={isCheckingVietQr || !taxCode?.trim()}
+            title={!taxCode?.trim() ? t("vietqrAdmin.missingTaxCodeHint") : undefined}
+            onClick={handleCheckVietQr}
+          >
+            {isCheckingVietQr ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>
+              {isCheckingVietQr
+                ? t("vietqrAdmin.checkingButton")
+                : t("vietqrAdmin.crossCheckButton")}
+            </span>
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
             disabled={isAnalyzing}
             onClick={() => handleAnalyze(false)}
             className="border-[#bae6fd] bg-[var(--accent-sky-soft)] text-[#0284C7] hover:border-[#7dd3fc] hover:bg-[#e0f2fe] hover:text-[#0369a1]"
@@ -196,6 +259,106 @@ export function OrgKybPanel({ organizationId, kybTier0 }: OrgKybPanelProps) {
           ) : null}
         </div>
       </div>
+
+      {vietQrError ? (
+        <p
+          role="alert"
+          className="flex items-start gap-1.5 rounded-md border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2.5 py-2 text-xs text-[#EA580C]"
+        >
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{vietQrError}</span>
+        </p>
+      ) : null}
+
+      {vietQrData ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-[var(--border-strong)] bg-white p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+              <Building2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t("vietqrAdmin.cardTitle")}</span>
+            </span>
+            {vietQrData.status === "found" ? (
+              <Badge variant="outline" className="text-[11px]">
+                {vietQrData.cached
+                  ? t("vietqrAdmin.sourceCached")
+                  : t("vietqrAdmin.sourceLive")}
+              </Badge>
+            ) : null}
+          </div>
+
+          {vietQrData.status === "missing_tax_code" ? (
+            <p className="text-[var(--text-muted)]">{t("vietqrAdmin.missingTaxCodeHint")}</p>
+          ) : vietQrData.status === "not_found" ? (
+            <p className="text-[var(--status-warning-text)]">{t("vietqrAdmin.notFoundMessage")}</p>
+          ) : vietQrData.status === "unavailable" ? (
+            <p className="text-[var(--text-secondary)]">{t("vietqrAdmin.unavailableMessage")}</p>
+          ) : vietQrData.business ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {vietQrData.nameMatch ? (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[var(--text-muted)]">
+                      {t("vietqrAdmin.nameComparisonLabel")}:
+                    </span>
+                    <Badge variant={getVietQrMatchBadgeVariant(vietQrData.nameMatch)}>
+                      {t(`vietqrAdmin.matchBadges.${vietQrData.nameMatch}`)}
+                    </Badge>
+                  </div>
+                ) : null}
+                {vietQrData.cityMatch ? (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[var(--text-muted)]">
+                      {t("vietqrAdmin.cityComparisonLabel")}:
+                    </span>
+                    <Badge variant={getVietQrMatchBadgeVariant(vietQrData.cityMatch)}>
+                      {t(`vietqrAdmin.matchBadges.${vietQrData.cityMatch}`)}
+                    </Badge>
+                  </div>
+                ) : null}
+              </div>
+
+              <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <div>
+                  <dt className="text-[var(--text-muted)]">{t("vietqrAdmin.taxCodeLabel")}</dt>
+                  <dd className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
+                    {vietQrData.business.taxCode}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--text-muted)]">{t("vietqrAdmin.legalNameLabel")}</dt>
+                  <dd className="font-medium text-[var(--text-primary)]">
+                    {vietQrData.business.legalName}
+                  </dd>
+                </div>
+                {vietQrData.business.shortName ? (
+                  <div>
+                    <dt className="text-[var(--text-muted)]">{t("vietqrAdmin.shortNameLabel")}</dt>
+                    <dd className="font-medium text-[var(--text-primary)]">
+                      {vietQrData.business.shortName}
+                    </dd>
+                  </div>
+                ) : null}
+                {vietQrData.business.statusText ? (
+                  <div>
+                    <dt className="text-[var(--text-muted)]">{t("vietqrAdmin.statusLabel")}</dt>
+                    <dd className="font-medium text-[var(--text-primary)]">
+                      {vietQrData.business.statusText}
+                    </dd>
+                  </div>
+                ) : null}
+                {vietQrData.business.address ? (
+                  <div className="sm:col-span-2">
+                    <dt className="text-[var(--text-muted)]">{t("vietqrAdmin.addressLabel")}</dt>
+                    <dd className="font-medium text-[var(--text-primary)]">
+                      {vietQrData.business.address}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {error ? (
         <p

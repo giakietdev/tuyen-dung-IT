@@ -38,6 +38,7 @@ import {
   AdminFeedbackBanner,
 } from "@/features/admin/components/admin-queue-primitives";
 import { AdminReasonAssistBar } from "@/features/admin/components/admin-reason-assist-bar";
+import { AdminStepUpDialog } from "@/features/admin/components/admin-step-up-dialog";
 import { OrgKybPanel } from "@/features/admin/components/org-kyb-panel";
 import { updateOrganizationQuotaAction } from "@/features/admin/ops-actions";
 import type { AdminOrganizationListItem } from "@/features/admin/queries";
@@ -175,6 +176,11 @@ export function OrgDetailDrawer({
   const t = useT();
   const [reasonDraft, setReasonDraft] = React.useState<ReasonDraft | null>(null);
   const [quotaDraft, setQuotaDraft] = React.useState<QuotaDraft | null>(null);
+  const [stepUpOpen, setStepUpOpen] = React.useState(false);
+  const [pendingSuspend, setPendingSuspend] = React.useState<{
+    orgId: string;
+    reason: string;
+  } | null>(null);
 
   const activeReasonDraft = org && reasonDraft?.orgId === org.id ? reasonDraft : null;
   const activeQuotaDraft = org && quotaDraft?.orgId === org.id ? quotaDraft : null;
@@ -214,19 +220,53 @@ export function OrgDetailDrawer({
       return;
     }
 
-    const ok =
-      activeReasonDraft.mode === "reject"
-        ? await onExecuteAction(
-            org.id,
-            () => rejectOrganizationAction({ organizationId: org.id, reason: trimmed }),
-            "Đã từ chối hồ sơ doanh nghiệp và ghi nhật ký kiểm toán."
-          )
-        : await onExecuteAction(
-            org.id,
-            () => suspendOrganizationAction({ organizationId: org.id, reason: trimmed }),
-            "Đã tạm khóa doanh nghiệp và tạm dừng các tin đang hiển thị."
-          );
+    if (activeReasonDraft.mode === "reject") {
+      const ok = await onExecuteAction(
+        org.id,
+        () => rejectOrganizationAction({ organizationId: org.id, reason: trimmed }),
+        "Đã từ chối hồ sơ doanh nghiệp và ghi nhật ký kiểm toán."
+      );
+      if (ok) {
+        setReasonDraft(null);
+      }
+      return;
+    }
 
+    let stepUpRequired = false;
+    const ok = await onExecuteAction(
+      org.id,
+      async () => {
+        const res = await suspendOrganizationAction({ organizationId: org.id, reason: trimmed });
+        if (!res.ok && res.code === "ADMIN_STEP_UP_REQUIRED") {
+          stepUpRequired = true;
+        }
+        return res;
+      },
+      "Đã tạm khóa doanh nghiệp và tạm dừng các tin đang hiển thị."
+    );
+
+    if (stepUpRequired) {
+      setPendingSuspend({ orgId: org.id, reason: trimmed });
+      setStepUpOpen(true);
+      return;
+    }
+
+    if (ok) {
+      setReasonDraft(null);
+    }
+  }
+
+  async function handleStepUpVerified() {
+    if (!pendingSuspend) {
+      return;
+    }
+    const target = pendingSuspend;
+    setPendingSuspend(null);
+    const ok = await onExecuteAction(
+      target.orgId,
+      () => suspendOrganizationAction({ organizationId: target.orgId, reason: target.reason }),
+      "Đã tạm khóa doanh nghiệp và tạm dừng các tin đang hiển thị."
+    );
     if (ok) {
       setReasonDraft(null);
     }
@@ -650,7 +690,12 @@ export function OrgDetailDrawer({
                 ) : null}
               </section>
 
-              <OrgKybPanel key={org.id} organizationId={org.id} kybTier0={org.kybTier0} />
+              <OrgKybPanel
+                key={org.id}
+                organizationId={org.id}
+                taxCode={org.taxCode}
+                kybTier0={org.kybTier0}
+              />
 
               <dl className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-4 text-xs sm:grid-cols-2">
                 <div>
@@ -763,6 +808,17 @@ export function OrgDetailDrawer({
           </>
         ) : null}
       </SheetContent>
+      <AdminStepUpDialog
+        open={stepUpOpen}
+        onOpenChange={(open) => {
+          setStepUpOpen(open);
+          if (!open) {
+            setPendingSuspend(null);
+          }
+        }}
+        actionLabel={t("adminStepUp.actions.suspendOrg")}
+        onVerified={handleStepUpVerified}
+      />
     </Sheet>
   );
 }
