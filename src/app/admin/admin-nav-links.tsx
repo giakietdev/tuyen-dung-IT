@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Settings } from "lucide-react";
 import {
   NavAdminConsoleCraftIcon,
   NavAuditLogsCraftIcon,
@@ -112,6 +113,14 @@ export function AdminNavLinks({
       label: t("adminOps.navAuditLogs"),
       icon: NavAuditLogsCraftIcon,
       tone: "sky" as const,
+      exact: false,
+      count: null,
+    },
+    {
+      href: "/admin/settings",
+      label: t("adminOps.navSettings"),
+      icon: Settings,
+      tone: "coral" as const,
       exact: false,
       count: null,
     },

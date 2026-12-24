@@ -1,5 +1,6 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
+import { getMaintenanceStateEdgeSafe } from "@/lib/maintenance";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 import {
   WELCOME_COOKIE_NAME,
@@ -9,6 +10,15 @@ import {
 
 const AUTH_REQUIRED_PREFIXES = ["/candidate", "/workspace", "/admin"] as const;
 const NOINDEX_PREFIXES = ["/admin", "/workspace", "/candidate", "/auth"] as const;
+const MAINTENANCE_BYPASS_PREFIXES = [
+  "/admin",
+  "/auth",
+  "/api/auth",
+  "/api/health",
+  "/api/healthz",
+  "/api/cron",
+  "/maintenance",
+] as const;
 const AGENT_LINK_EXCLUDED_PREFIXES = [
   "/admin",
   "/workspace",
@@ -17,6 +27,8 @@ const AGENT_LINK_EXCLUDED_PREFIXES = [
   "/api",
 ] as const;
 const NOINDEX_HEADER_VALUE = "noindex, nofollow";
+const DEFAULT_MAINTENANCE_API_ERROR =
+  "Hệ thống đang bảo trì định kỳ. Vui lòng thử lại sau.";
 
 export const AGENT_DISCOVERY_LINK_HEADER = [
   '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"',
@@ -33,11 +45,53 @@ function matchesRoutePrefix(pathname: string, prefixes: readonly string[]): bool
 
 /**
  * Next.js 16 Edge/Node proxy gate.
- * Performs ONLY a synchronous session-cookie presence check (zero DB queries).
+ * Performs a 100% fail-open Maintenance Mode check (10s RAM cache -> <=800ms Upstash REST)
+ * and a synchronous session-cookie presence check (zero DB queries).
  * Authoritative RBAC, tenant isolation, and 2FA enforcement live in src/features/auth/guards.ts.
  */
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
+  const isApiRoute = pathname === "/api" || pathname.startsWith("/api/");
+
+  if (!matchesRoutePrefix(pathname, MAINTENANCE_BYPASS_PREFIXES)) {
+    const maintenance = await getMaintenanceStateEdgeSafe();
+    if (maintenance.enabled) {
+      const retryAfter = String(maintenance.retryAfterSeconds);
+      if (isApiRoute) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "MAINTENANCE_MODE",
+            error: maintenance.messageVi || DEFAULT_MAINTENANCE_API_ERROR,
+            retryAfterSeconds: maintenance.retryAfterSeconds,
+            estimatedEndAt: maintenance.estimatedEndAt,
+          },
+          {
+            status: 503,
+            headers: {
+              "Retry-After": retryAfter,
+              "Cache-Control": "no-store",
+            },
+          }
+        );
+      }
+
+      return NextResponse.rewrite(new URL("/maintenance", request.url), {
+        status: 503,
+        headers: {
+          "Retry-After": retryAfter,
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": NOINDEX_HEADER_VALUE,
+        },
+      });
+    }
+  }
+
+  // When maintenance is OFF (or bypassed), preserve 100% of existing /api/* behavior
+  if (isApiRoute) {
+    return NextResponse.next();
+  }
+
   const requiresAuth = matchesRoutePrefix(pathname, AUTH_REQUIRED_PREFIXES);
   const requiresNoIndex = matchesRoutePrefix(pathname, NOINDEX_PREFIXES);
 
@@ -91,6 +145,6 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

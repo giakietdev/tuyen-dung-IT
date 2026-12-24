@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { NextRequest } from "next/server";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as getJwksRoute } from "@/app/.well-known/jwks.json/route";
 import { GET as authGet, POST as authPost } from "@/app/api/auth/[...all]/route";
 import { GET as getRealtimeTokenRoute } from "@/app/api/realtime/token/route";
@@ -17,6 +17,11 @@ import {
 } from "@/features/auth/guards";
 import { orgRoles } from "@/features/auth/permissions";
 import { auth } from "@/lib/auth";
+import {
+  DEFAULT_MAINTENANCE_STATE,
+  resetMaintenanceRamCacheForTests,
+  setMaintenanceRamCache,
+} from "@/lib/maintenance";
 import { proxy } from "@/proxy";
 
 const TEST_RUN_ID = crypto.randomUUID().slice(0, 8);
@@ -111,6 +116,11 @@ async function createJob(organizationId: string, tag: string) {
 }
 
 describe("Auth route liveness, RBAC permissions matrix, and proxy.ts (Review Focus #5)", () => {
+  beforeEach(() => {
+    resetMaintenanceRamCacheForTests();
+    setMaintenanceRamCache({ ...DEFAULT_MAINTENANCE_STATE, enabled: false });
+  });
+
   it("1. GET /api/auth/ok returns 200 ok and initializes Better Auth context cleanly", async () => {
     const response = await authGet(new Request("http://localhost:3000/api/auth/ok"));
     expect(response.status).toBe(200);
@@ -132,14 +142,14 @@ describe("Auth route liveness, RBAC permissions matrix, and proxy.ts (Review Foc
     expect(orgRoles.company_admin.authorize({ company: ["verify_domain"] }).success).toBe(true);
   });
 
-  it("7. proxy.ts keeps public routes indexable and gates private routes with 307 + noindex", () => {
+  it("7. proxy.ts keeps public routes indexable and gates private routes with 307 + noindex", async () => {
     const publicReq = new NextRequest("https://vnitjobs.me/");
-    const publicRes = proxy(publicReq);
+    const publicRes = await proxy(publicReq);
     expect(publicRes.status).toBe(200);
     expect(publicRes.headers.get("X-Robots-Tag")).toBeNull();
 
     const unauthWorkspaceReq = new NextRequest("https://vnitjobs.me/workspace/demo");
-    const unauthWorkspaceRes = proxy(unauthWorkspaceReq);
+    const unauthWorkspaceRes = await proxy(unauthWorkspaceReq);
     expect(unauthWorkspaceRes.status).toBe(307);
     expect(unauthWorkspaceRes.headers.get("location")).toBe(
       "https://vnitjobs.me/auth/sign-in?next=%2Fworkspace%2Fdemo"
@@ -151,12 +161,12 @@ describe("Auth route liveness, RBAC permissions matrix, and proxy.ts (Review Foc
         cookie: "better-auth.session_token=mock-session-token",
       },
     });
-    const authWorkspaceRes = proxy(authWorkspaceReq);
+    const authWorkspaceRes = await proxy(authWorkspaceReq);
     expect(authWorkspaceRes.status).toBe(200);
     expect(authWorkspaceRes.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
 
     const authPageReq = new NextRequest("https://vnitjobs.me/auth/sign-in");
-    const authPageRes = proxy(authPageReq);
+    const authPageRes = await proxy(authPageReq);
     expect(authPageRes.status).toBe(200);
     expect(authPageRes.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
   });
