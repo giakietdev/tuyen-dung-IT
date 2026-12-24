@@ -21,16 +21,18 @@ import type {
   VietQrCityMatch,
   VietQrNameMatch,
 } from "@/features/admin/vietqr-admin-service";
-import type {
-  AdminAiRiskLevel,
-  AdminAiSource,
-  OrgKybAiBriefResult,
-  OrgKybFlagSeverity,
-  OrgKybItFit,
-  OrgKybTier0Summary,
+import {
+  getOrgKybItFitLabel,
+  getOrgKybRiskLevelLabel,
+  type AdminAiRiskLevel,
+  type AdminAiSource,
+  type OrgKybAiBriefResult,
+  type OrgKybFlagSeverity,
+  type OrgKybItFit,
+  type OrgKybTier0Summary,
 } from "@/features/admin/ai-types";
-import { useT } from "@/components/i18n/locale-provider";
-import type { Translator } from "@/lib/i18n";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
+import type { Locale, Translator } from "@/lib/i18n";
 
 export interface OrgKybPanelProps {
   organizationId: string;
@@ -53,35 +55,43 @@ function getTier0FlagBadgeVariant(
   }
 }
 
-function getRiskLevelBadgeInfo(level: AdminAiRiskLevel): {
+function getRiskLevelBadgeInfo(
+  level: AdminAiRiskLevel,
+  locale: Locale
+): {
   variant: "success" | "warning" | "coral" | "danger";
   label: string;
 } {
+  const label = getOrgKybRiskLevelLabel(level, locale);
   switch (level) {
     case "low":
-      return { variant: "success", label: "Rủi ro KYB: Thấp" };
+      return { variant: "success", label };
     case "medium":
-      return { variant: "warning", label: "Rủi ro KYB: Trung bình" };
+      return { variant: "warning", label };
     case "high":
-      return { variant: "coral", label: "Rủi ro KYB: Cao" };
+      return { variant: "coral", label };
     case "critical":
-      return { variant: "danger", label: "Rủi ro KYB: Nghiêm trọng" };
+      return { variant: "danger", label };
   }
 }
 
-function getItFitBadgeInfo(fit: OrgKybItFit): {
+function getItFitBadgeInfo(
+  fit: OrgKybItFit,
+  locale: Locale
+): {
   variant: "success" | "sky" | "warning" | "coral";
   label: string;
 } {
+  const label = getOrgKybItFitLabel(fit, locale);
   switch (fit) {
     case "strong_it":
-      return { variant: "success", label: "Độ phù hợp IT: Rõ ràng" };
+      return { variant: "success", label };
     case "partial_it":
-      return { variant: "sky", label: "Độ phù hợp IT: Một phần" };
+      return { variant: "sky", label };
     case "non_it_or_unclear":
-      return { variant: "warning", label: "Độ phù hợp IT: Chưa rõ / Ngoài IT" };
+      return { variant: "warning", label };
     case "suspicious":
-      return { variant: "coral", label: "Độ phù hợp IT: Đáng ngờ" };
+      return { variant: "coral", label };
   }
 }
 
@@ -121,6 +131,7 @@ function getVietQrMatchBadgeVariant(
 
 export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelProps) {
   const t = useT();
+  const locale = useLocale();
   const [isAnalyzing, startAnalyzeTransition] = React.useTransition();
   const [isCheckingVietQr, startVietQrTransition] = React.useTransition();
   const [brief, setBrief] = React.useState<OrgKybAiBriefResult | null>(null);
@@ -174,8 +185,8 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
   };
 
   const tier0Flags = kybTier0?.flags ?? [];
-  const riskBadge = brief ? getRiskLevelBadgeInfo(brief.riskLevel) : null;
-  const itFitBadge = brief ? getItFitBadgeInfo(brief.itIndustryFit) : null;
+  const riskBadge = brief ? getRiskLevelBadgeInfo(brief.riskLevel, locale) : null;
+  const itFitBadge = brief ? getItFitBadgeInfo(brief.itIndustryFit, locale) : null;
 
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3">
@@ -199,7 +210,7 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
             ))
           ) : (
             <span className="text-xs text-[var(--text-muted)]">
-              KYB Tầng 0: Chưa ghi nhận cờ rủi ro tự động
+              {t("adminFull.kyb.tier0NoFlags")}
             </span>
           )}
         </div>
@@ -250,11 +261,11 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
               variant="ghost"
               disabled={isAnalyzing}
               onClick={() => handleAnalyze(true)}
-              title="Bỏ qua bộ nhớ đệm và phân tích lại"
+              title={t("adminFull.kyb.refreshTitle")}
               className="text-xs text-[var(--text-secondary)]"
             >
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Làm mới</span>
+              <span>{t("adminFull.common.refresh")}</span>
             </Button>
           ) : null}
         </div>
@@ -375,7 +386,7 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#0369a1]">
               <Bot className="h-3.5 w-3.5 text-[#0284C7]" strokeWidth={1.75} aria-hidden="true" />
-              <span>Tóm tắt KYB AI</span>
+              <span>{t("adminFull.kyb.aiSummaryTitle")}</span>
             </span>
             {riskBadge ? <Badge variant={riskBadge.variant}>{riskBadge.label}</Badge> : null}
             {itFitBadge ? <Badge variant={itFitBadge.variant}>{itFitBadge.label}</Badge> : null}
@@ -397,7 +408,7 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
           {brief.impersonationMatches.length > 0 ? (
             <div className="flex flex-col gap-1 rounded-md border border-[#fed7aa] bg-[var(--accent-coral-soft)]/70 px-2.5 py-2 text-[#9a3412]">
               <span className="font-semibold text-[#EA580C]">
-                Cảnh báo tên gần giống doanh nghiệp đã xác thực (pg_trgm):
+                {t("adminFull.kyb.impersonationWarning")}
               </span>
               <ul className="list-disc space-y-0.5 pl-4">
                 {brief.impersonationMatches.map((match) => (
@@ -405,7 +416,9 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
                     <span className="font-medium">{match.name}</span>{" "}
                     <span className="font-mono text-[11px]">/{match.slug}</span>{" "}
                     <span className="tabular-nums">
-                      (độ tương đồng {Math.round(match.similarity * 100)}%)
+                      {t("adminFull.kyb.similarityPercent", {
+                        percent: Math.round(match.similarity * 100),
+                      })}
                     </span>
                   </li>
                 ))}
@@ -416,7 +429,7 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
           {brief.inconsistencies.length > 0 ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold text-[var(--text-secondary)]">
-                Điểm cần rà soát / chưa nhất quán:
+                {t("adminFull.kyb.inconsistenciesTitle")}
               </span>
               <ul className="list-disc space-y-0.5 pl-4 text-[var(--text-primary)]">
                 {brief.inconsistencies.map((item, idx) => (
@@ -430,7 +443,7 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
             <div className="flex flex-col gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-[var(--text-secondary)]">
-                  Câu hỏi gợi ý xác minh thêm:
+                  {t("adminFull.kyb.verificationQuestionsTitle")}
                 </span>
                 <Button
                   type="button"
@@ -444,7 +457,9 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
                   ) : (
                     <Copy className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>{copied ? "Đã sao chép" : "Sao chép câu hỏi"}</span>
+                  <span>
+                    {copied ? t("adminFull.kyb.copied") : t("adminFull.kyb.copyQuestions")}
+                  </span>
                 </Button>
               </div>
               <ol className="list-decimal space-y-1 pl-4 text-[var(--text-primary)]">
@@ -456,8 +471,7 @@ export function OrgKybPanel({ organizationId, taxCode, kybTier0 }: OrgKybPanelPr
           ) : null}
 
           <p className="text-[11px] text-[var(--text-muted)]">
-            Gợi ý tham khảo cho quản trị viên (không tự động thay đổi trạng thái doanh nghiệp và
-            không thay thế việc đối chiếu pháp lý MST).
+            {t("adminFull.kyb.disclaimer")}
           </p>
         </div>
       ) : null}

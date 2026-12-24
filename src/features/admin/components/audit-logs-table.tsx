@@ -24,7 +24,7 @@ import {
 } from "@/features/admin/audit-formatters";
 import type { AdminAuditLogItem } from "@/features/admin/queries";
 import { formatVnDateTime } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
 import type { MessageKey, Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -103,6 +103,7 @@ export function AuditLogsTable({
   filters,
 }: AuditLogsTableProps) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [action, setAction] = React.useState(filters.action);
   const [targetType, setTargetType] = React.useState(filters.targetType);
@@ -147,7 +148,7 @@ export function AuditLogsTable({
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="audit-filter-action">Hành động</Label>
+            <Label htmlFor="audit-filter-action">{t("adminFull.audit.filterActionLabel")}</Label>
             <Input
               id="audit-filter-action"
               value={action}
@@ -157,7 +158,9 @@ export function AuditLogsTable({
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="audit-filter-target-type">Loại đối tượng</Label>
+            <Label htmlFor="audit-filter-target-type">
+              {t("adminFull.audit.filterTargetTypeLabel")}
+            </Label>
             <select
               id="audit-filter-target-type"
               value={targetType}
@@ -173,7 +176,7 @@ export function AuditLogsTable({
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="audit-filter-actor">Người thao tác</Label>
+            <Label htmlFor="audit-filter-actor">{t("adminFull.audit.filterActorLabel")}</Label>
             <Input
               id="audit-filter-actor"
               value={actorQuery}
@@ -183,7 +186,9 @@ export function AuditLogsTable({
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="audit-filter-date-from">Từ ngày</Label>
+            <Label htmlFor="audit-filter-date-from">
+              {t("adminFull.audit.filterDateFromLabel")}
+            </Label>
             <Input
               id="audit-filter-date-from"
               type="date"
@@ -194,7 +199,7 @@ export function AuditLogsTable({
           </div>
 
           <div className="flex flex-col gap-1">
-            <Label htmlFor="audit-filter-date-to">Đến ngày</Label>
+            <Label htmlFor="audit-filter-date-to">{t("adminFull.audit.filterDateToLabel")}</Label>
             <Input
               id="audit-filter-date-to"
               type="date"
@@ -207,16 +212,16 @@ export function AuditLogsTable({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-3">
           <span className="text-xs text-[var(--text-muted)] tabular-nums">
-            Tổng cộng {total} bản ghi · Trang {page} / {totalPages}
+            {t("adminFull.audit.totalRecordsSummary", { total, page, totalPages })}
           </span>
           <div className="flex items-center gap-2">
             <Button type="button" size="sm" variant="ghost" onClick={handleResetFilters}>
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Đặt lại</span>
+              <span>{t("adminFull.common.reset")}</span>
             </Button>
             <Button type="submit" size="sm">
               <Filter className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Lọc nhật ký</span>
+              <span>{t("adminFull.audit.applyFiltersAction")}</span>
             </Button>
           </div>
         </div>
@@ -244,8 +249,8 @@ export function AuditLogsTable({
                 item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
               const hasForensics = Boolean(item.ipHash || item.userAgent);
               const hasDetails = hasMetadata || hasForensics;
-              const actionDisplay = formatAuditAction(item.action);
-              const targetLabel = formatAuditTargetType(item.targetType);
+              const actionDisplay = formatAuditAction(item.action, locale);
+              const targetLabel = formatAuditTargetType(item.targetType, locale);
               const shortId = formatShortUuid(item.targetId);
 
               return (
@@ -274,7 +279,7 @@ export function AuditLogsTable({
                       </span>
                       {item.organizationName ? (
                         <span className="text-[var(--text-secondary)]">
-                          Công ty: {item.organizationName}
+                          {t("adminFull.common.companyPrefix", { name: item.organizationName })}
                         </span>
                       ) : null}
                     </div>
@@ -282,7 +287,7 @@ export function AuditLogsTable({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2">
                       <div className="min-w-0">
                         <span className="font-medium text-[var(--text-primary)]">
-                          {item.actorName ?? "Hệ thống"}
+                          {item.actorName ?? t("adminFull.common.system")}
                         </span>
                         {item.actorEmail ? (
                           <span className="ml-1.5 break-all font-mono text-[11px] text-[var(--text-muted)]">
@@ -300,7 +305,11 @@ export function AuditLogsTable({
                           onClick={() => toggleExpanded(item.id)}
                           className="h-7 px-2 text-xs"
                         >
-                          <span>{isExpanded ? "Ẩn chi tiết" : "Xem chi tiết"}</span>
+                          <span>
+                            {isExpanded
+                              ? t("adminFull.audit.hideDetails")
+                              : t("adminFull.audit.showDetails")}
+                          </span>
                           {isExpanded ? (
                             <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           ) : (
@@ -356,10 +365,10 @@ export function AuditLogsTable({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-secondary)]">
-                    <th className="px-4 py-3">Thời gian</th>
-                    <th className="px-4 py-3">Hành động</th>
-                    <th className="px-4 py-3">Đối tượng</th>
-                    <th className="px-4 py-3">Người thao tác</th>
+                    <th className="px-4 py-3">{t("adminFull.audit.colTime")}</th>
+                    <th className="px-4 py-3">{t("adminFull.audit.colAction")}</th>
+                    <th className="px-4 py-3">{t("adminFull.audit.colTarget")}</th>
+                    <th className="px-4 py-3">{t("adminFull.audit.colActor")}</th>
                     <th className="px-4 py-3 text-right">Metadata</th>
                   </tr>
                 </thead>
@@ -370,8 +379,8 @@ export function AuditLogsTable({
                       item.metadataJson !== null && Object.keys(item.metadataJson).length > 0;
                     const hasForensics = Boolean(item.ipHash || item.userAgent);
                     const hasDetails = hasMetadata || hasForensics;
-                    const actionDisplay = formatAuditAction(item.action);
-                    const targetLabel = formatAuditTargetType(item.targetType);
+                    const actionDisplay = formatAuditAction(item.action, locale);
+                    const targetLabel = formatAuditTargetType(item.targetType, locale);
                     const shortId = formatShortUuid(item.targetId);
 
                     return (
@@ -400,7 +409,9 @@ export function AuditLogsTable({
                               ) : null}
                               {item.organizationName ? (
                                 <span className="text-xs text-[var(--text-secondary)]">
-                                  Công ty: {item.organizationName}
+                                  {t("adminFull.common.companyPrefix", {
+                                    name: item.organizationName,
+                                  })}
                                 </span>
                               ) : null}
                             </div>
@@ -408,7 +419,7 @@ export function AuditLogsTable({
                           <td className="px-4 py-3">
                             <div className="flex flex-col gap-0.5">
                               <span className="text-xs font-medium text-[var(--text-primary)]">
-                                {item.actorName ?? "Hệ thống"}
+                                {item.actorName ?? t("adminFull.common.system")}
                               </span>
                               {item.actorEmail ? (
                                 <span className="font-mono text-[11px] text-[var(--text-muted)]">
@@ -426,7 +437,11 @@ export function AuditLogsTable({
                                 aria-expanded={isExpanded}
                                 onClick={() => toggleExpanded(item.id)}
                               >
-                                <span>{isExpanded ? "Ẩn JSON" : "Xem JSON"}</span>
+                                <span>
+                                  {isExpanded
+                                    ? t("adminFull.audit.hideJson")
+                                    : t("adminFull.audit.showJson")}
+                                </span>
                                 {isExpanded ? (
                                   <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                                 ) : (
@@ -491,7 +506,7 @@ export function AuditLogsTable({
 
       {totalPages > 1 ? (
         <nav
-          aria-label="Phân trang nhật ký kiểm toán"
+          aria-label={t("adminFull.audit.paginationAria")}
           className="flex items-center justify-between gap-2"
         >
           <Link
@@ -503,11 +518,11 @@ export function AuditLogsTable({
             )}
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Trang trước</span>
+            <span>{t("adminFull.common.prevPage")}</span>
           </Link>
 
           <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-            Trang {page} / {totalPages}
+            {t("adminFull.common.pageOf", { page, totalPages })}
           </span>
 
           <Link
@@ -518,7 +533,7 @@ export function AuditLogsTable({
               page >= totalPages ? "pointer-events-none opacity-50" : undefined
             )}
           >
-            <span>Trang sau</span>
+            <span>{t("adminFull.common.nextPage")}</span>
             <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </nav>

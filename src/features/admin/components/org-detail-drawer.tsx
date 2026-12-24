@@ -42,7 +42,7 @@ import { AdminStepUpDialog } from "@/features/admin/components/admin-step-up-dia
 import { OrgKybPanel } from "@/features/admin/components/org-kyb-panel";
 import { updateOrganizationQuotaAction } from "@/features/admin/ops-actions";
 import type { AdminOrganizationListItem } from "@/features/admin/queries";
-import type { CompanyModel, CompanySize, OrgVerificationStatus } from "@/db/schema";
+import type { CompanyModel, OrgVerificationStatus } from "@/db/schema";
 import { ADMIN_MAX_QUOTA_LIMIT } from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
 import { useT } from "@/components/i18n/locale-provider";
@@ -99,14 +99,6 @@ const COMPANY_MODEL_LABELS: Record<CompanyModel, string> = {
   enterprise: "Enterprise",
 };
 
-const COMPANY_SIZE_LABELS: Record<CompanySize, string> = {
-  "1_49": "1 – 49 nhân sự",
-  "50_149": "50 – 149 nhân sự",
-  "150_499": "150 – 499 nhân sự",
-  "500_999": "500 – 999 nhân sự",
-  "1000_plus": "Trên 1.000 nhân sự",
-};
-
 export function getOrgStatusBadge(
   status: OrgVerificationStatus,
   translator?: Translator,
@@ -135,14 +127,15 @@ function normalizeLocationCompare(raw: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
+    .replace(/\u0111/g, "d")
     .replace(/\btp\.?\s*/g, "")
     .replace(/\s+/g, " ");
 }
 
 function formatOrgAddressWithCity(
   address: string | null | undefined,
-  citySlug: string | null | undefined
+  citySlug: string | null | undefined,
+  fallback: string
 ): string {
   const trimmedAddress = address?.trim() || "";
   const cityLabel = citySlug ? formatCityLabel(citySlug) : "";
@@ -156,7 +149,7 @@ function formatOrgAddressWithCity(
     return `${trimmedAddress}, ${cityLabel}`;
   }
 
-  return trimmedAddress || cityLabel || "Chưa cập nhật";
+  return trimmedAddress || cityLabel || fallback;
 }
 
 export function OrgDetailDrawer({
@@ -215,7 +208,7 @@ export function OrgDetailDrawer({
     if (trimmed.length < 3) {
       setReasonDraft({
         ...activeReasonDraft,
-        error: "Vui lòng nhập lý do tối thiểu 3 ký tự.",
+        error: t("adminFull.common.reasonMin3"),
       });
       return;
     }
@@ -224,7 +217,7 @@ export function OrgDetailDrawer({
       const ok = await onExecuteAction(
         org.id,
         () => rejectOrganizationAction({ organizationId: org.id, reason: trimmed }),
-        "Đã từ chối hồ sơ doanh nghiệp và ghi nhật ký kiểm toán."
+        t("adminFull.org.rejectSuccess")
       );
       if (ok) {
         setReasonDraft(null);
@@ -242,7 +235,7 @@ export function OrgDetailDrawer({
         }
         return res;
       },
-      "Đã tạm khóa doanh nghiệp và tạm dừng các tin đang hiển thị."
+      t("adminFull.org.suspendSuccess")
     );
 
     if (stepUpRequired) {
@@ -265,7 +258,7 @@ export function OrgDetailDrawer({
     const ok = await onExecuteAction(
       target.orgId,
       () => suspendOrganizationAction({ organizationId: target.orgId, reason: target.reason }),
-      "Đã tạm khóa doanh nghiệp và tạm dừng các tin đang hiển thị."
+      t("adminFull.org.suspendSuccess")
     );
     if (ok) {
       setReasonDraft(null);
@@ -288,7 +281,7 @@ export function OrgDetailDrawer({
     if (!isValidQuota(activeLimit) || !isValidQuota(monthlyCap) || !isValidQuota(dailyInviteCap)) {
       setQuotaDraft({
         ...activeQuotaDraft,
-        error: `Các hạn mức phải là số nguyên từ 0 đến ${ADMIN_MAX_QUOTA_LIMIT}.`,
+        error: t("adminFull.org.quotaInvalid", { max: ADMIN_MAX_QUOTA_LIMIT }),
       });
       return;
     }
@@ -296,7 +289,7 @@ export function OrgDetailDrawer({
     if (trimmedReason.length < 3) {
       setQuotaDraft({
         ...activeQuotaDraft,
-        error: "Vui lòng nhập lý do điều chỉnh tối thiểu 3 ký tự.",
+        error: t("adminFull.org.quotaReasonMin3"),
       });
       return;
     }
@@ -311,7 +304,7 @@ export function OrgDetailDrawer({
           dailyTalentInviteCap: dailyInviteCap,
           reason: trimmedReason,
         }),
-      "Đã cập nhật hạn mức doanh nghiệp và ghi nhật ký kiểm toán."
+      t("adminFull.org.quotaUpdateSuccess")
     );
 
     if (ok) {
@@ -349,8 +342,9 @@ export function OrgDetailDrawer({
                       </Badge>
                     </div>
                     <SheetDescription className="break-words tabular-nums">
-                      <span className="font-mono">/{org.slug}</span> · MST:{" "}
-                      {org.taxCode ?? "Chưa cung cấp"} · Cập nhật: {formatVnDateTime(org.updatedAt)}
+                      <span className="font-mono">/{org.slug}</span> · {t("adminFull.org.taxCodeShort")}:{" "}
+                      {org.taxCode ?? t("adminFull.common.notProvided")} ·{" "}
+                      {t("adminFull.org.updatedPrefix")}: {formatVnDateTime(org.updatedAt)}
                     </SheetDescription>
                   </div>
                 </div>
@@ -375,7 +369,7 @@ export function OrgDetailDrawer({
                         onExecuteAction(
                           org.id,
                           () => approveOrganizationAction({ organizationId: org.id }),
-                          "Đã phê duyệt doanh nghiệp thành công."
+                          t("adminFull.org.approveSuccess")
                         )
                       }
                     >
@@ -420,7 +414,7 @@ export function OrgDetailDrawer({
                         onExecuteAction(
                           org.id,
                           () => unbanOrganizationAction({ organizationId: org.id }),
-                          "Đã mở khóa doanh nghiệp (các tin HR tự tạm dừng, tuyển đủ hoặc hết hạn được giữ nguyên)."
+                          t("adminFull.org.unbanSuccess")
                         )
                       }
                     >
@@ -437,22 +431,22 @@ export function OrgDetailDrawer({
                     onClick={() => handleOpenQuotaForm(org)}
                   >
                     <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Điều chỉnh hạn mức</span>
+                    <span>{t("adminFull.org.adjustQuotaAction")}</span>
                   </Button>
                 </div>
 
                 <div
                   className="flex flex-wrap items-center gap-1.5"
-                  aria-label="Hạn mức doanh nghiệp hiện tại"
+                  aria-label={t("adminFull.org.currentQuotaAria")}
                 >
                   <Badge variant="outline" className="text-[11px] tabular-nums">
-                    Tin đang mở: {org.freeActiveJobLimit}
+                    {t("adminFull.org.activeJobsQuota", { count: org.freeActiveJobLimit })}
                   </Badge>
                   <Badge variant="outline" className="text-[11px] tabular-nums">
-                    Đăng trong 30 ngày: {org.freeMonthlyPublishCap}
+                    {t("adminFull.org.monthlyPublishQuota", { count: org.freeMonthlyPublishCap })}
                   </Badge>
                   <Badge variant="outline" className="text-[11px] tabular-nums">
-                    Lời mời ứng viên/ngày: {org.dailyTalentInviteCap}
+                    {t("adminFull.org.dailyInvitesQuota", { count: org.dailyTalentInviteCap })}
                   </Badge>
                 </div>
 
@@ -462,7 +456,7 @@ export function OrgDetailDrawer({
 
                 {isDetachedFromList ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-                    <span>Doanh nghiệp này đã rời khỏi bộ lọc trạng thái hiện tại.</span>
+                    <span>{t("adminFull.org.detachedNotice")}</span>
                     <div className="flex items-center gap-2">
                       {hasNextInQueue ? (
                         <Button
@@ -483,7 +477,7 @@ export function OrgDetailDrawer({
 
                 {org.banReason ? (
                   <div className="rounded-lg border border-[var(--status-danger)]/20 bg-[var(--status-danger-soft)] px-3 py-2 text-xs text-[var(--status-danger-text)]">
-                    <span className="font-semibold">Lý do kiểm duyệt / khóa gần nhất: </span>
+                    <span className="font-semibold">{t("adminFull.org.latestBanReason")} </span>
                     <span>{org.banReason}</span>
                   </div>
                 ) : null}
@@ -503,7 +497,10 @@ export function OrgDetailDrawer({
                   <div className="flex flex-col gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
                     <Label htmlFor={`org-reason-${org.id}`}>
                       {t("moderation.reasonLabel")} (
-                      {activeReasonDraft.mode === "reject" ? "Từ chối" : "Tạm khóa"})
+                      {activeReasonDraft.mode === "reject"
+                        ? t("adminFull.org.modeReject")
+                        : t("adminFull.org.modeSuspend")}
+                      )
                     </Label>
                     <AdminReasonAssistBar
                       targetType="organization"
@@ -550,8 +547,8 @@ export function OrgDetailDrawer({
                       >
                         <span>
                           {activeReasonDraft.mode === "reject"
-                            ? "Xác nhận từ chối"
-                            : "Xác nhận tạm khóa"}
+                            ? t("adminFull.org.confirmReject")
+                            : t("adminFull.org.confirmSuspend")}
                         </span>
                       </Button>
                       <Button
@@ -574,7 +571,7 @@ export function OrgDetailDrawer({
                         {t("adminOps.quotaDialogTitle")}
                       </h3>
                       <p className="text-xs text-[var(--text-secondary)]">
-                        Mọi thay đổi hạn mức được áp dụng ngay lập tức và lưu vết trong Nhật ký kiểm toán.
+                        {t("adminFull.org.quotaAuditNote")}
                       </p>
                     </div>
 
@@ -657,7 +654,7 @@ export function OrgDetailDrawer({
                             error: null,
                           })
                         }
-                        placeholder="VD: Đối tác tuyển dụng đợt Fresher Q3, tăng hạn mức tin mở"
+                        placeholder={t("adminFull.org.quotaReasonPlaceholder")}
                         aria-invalid={activeQuotaDraft.error !== null}
                       />
                     </div>
@@ -699,7 +696,7 @@ export function OrgDetailDrawer({
 
               <dl className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-4 text-xs sm:grid-cols-2">
                 <div>
-                  <dt className="text-[var(--text-muted)]">Chủ sở hữu (Owner)</dt>
+                  <dt className="text-[var(--text-muted)]">{t("adminFull.org.ownerLabel")}</dt>
                   <dd className="mt-0.5 break-words font-medium text-[var(--text-primary)]">
                     {org.owner ? (
                       <>
@@ -709,13 +706,13 @@ export function OrgDetailDrawer({
                         </span>
                       </>
                     ) : (
-                      "Chưa gán chủ sở hữu"
+                      t("adminFull.org.noOwner")
                     )}
                   </dd>
                 </div>
 
                 <div>
-                  <dt className="text-[var(--text-muted)]">Website doanh nghiệp</dt>
+                  <dt className="text-[var(--text-muted)]">{t("adminFull.org.websiteLabel")}</dt>
                   <dd className="mt-0.5 break-words font-medium text-[var(--text-primary)]">
                     {safeWebsiteUrl ? (
                       <a
@@ -734,38 +731,49 @@ export function OrgDetailDrawer({
                         <span>{t("securityWarnings.unsafeWebsiteUrl")}</span>
                       </Badge>
                     ) : (
-                      <span className="text-[var(--text-muted)]">Chưa có website</span>
+                      <span className="text-[var(--text-muted)]">{t("adminFull.org.noWebsite")}</span>
                     )}
                   </dd>
                 </div>
 
                 <div>
-                  <dt className="text-[var(--text-muted)]">Mô hình / Quy mô</dt>
+                  <dt className="text-[var(--text-muted)]">{t("adminFull.org.modelSizeLabel")}</dt>
                   <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                    {org.companyModel ? COMPANY_MODEL_LABELS[org.companyModel] : "Chưa cập nhật"} ·{" "}
-                    {org.companySize ? COMPANY_SIZE_LABELS[org.companySize] : "Chưa cập nhật"}
+                    {org.companyModel
+                      ? COMPANY_MODEL_LABELS[org.companyModel]
+                      : t("adminFull.common.notUpdated")}{" "}
+                    ·{" "}
+                    {org.companySize
+                      ? t(`adminFull.org.sizes.${org.companySize}`)
+                      : t("adminFull.common.notUpdated")}
                   </dd>
                 </div>
 
                 <div>
-                  <dt className="text-[var(--text-muted)]">Địa chỉ văn phòng</dt>
+                  <dt className="text-[var(--text-muted)]">{t("adminFull.org.addressLabel")}</dt>
                   <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                    {formatOrgAddressWithCity(org.address, org.citySlug)}
+                    {formatOrgAddressWithCity(
+                      org.address,
+                      org.citySlug,
+                      t("adminFull.common.notUpdated")
+                    )}
                   </dd>
                 </div>
 
                 <div className="sm:col-span-2">
-                  <dt className="text-[var(--text-muted)]">Giờ làm việc / Chính sách OT</dt>
+                  <dt className="text-[var(--text-muted)]">
+                    {t("adminFull.org.workingTimeOtLabel")}
+                  </dt>
                   <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
                     {[org.workingTime, org.overtimePolicy].filter(Boolean).join(" · ") ||
-                      "Chưa cập nhật"}
+                      t("adminFull.common.notUpdated")}
                   </dd>
                 </div>
               </dl>
 
               <section className="flex flex-col gap-2">
                 <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                  Tên miền email đã xác minh
+                  {t("adminFull.org.verifiedDomainsTitle")}
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {org.verifiedEmailDomains.length > 0 ? (
@@ -777,7 +785,7 @@ export function OrgDetailDrawer({
                     ))
                   ) : (
                     <span className="text-xs text-[var(--text-muted)]">
-                      Chưa xác minh tên miền email doanh nghiệp.
+                      {t("adminFull.org.noVerifiedDomains")}
                     </span>
                   )}
                 </div>
@@ -785,7 +793,7 @@ export function OrgDetailDrawer({
 
               <section className="flex flex-col gap-2">
                 <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                  Giới thiệu doanh nghiệp
+                  {t("adminFull.org.aboutOrgTitle")}
                 </h3>
                 {org.descriptionHtml ? (
                   <div
@@ -794,7 +802,7 @@ export function OrgDetailDrawer({
                   />
                 ) : (
                   <p className="text-xs text-[var(--text-muted)]">
-                    Doanh nghiệp chưa cập nhật mô tả giới thiệu.
+                    {t("adminFull.org.noDescription")}
                   </p>
                 )}
               </section>

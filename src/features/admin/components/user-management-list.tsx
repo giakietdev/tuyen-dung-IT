@@ -379,12 +379,12 @@ export function UserManagementList({
                 />
               </div>
               <Button type="submit" size="sm">
-                <span>Tìm kiếm</span>
+                <span>{t("adminFull.common.search")}</span>
               </Button>
               {hasActiveFilters ? (
                 <Button type="button" size="sm" variant="ghost" onClick={handleResetFilters}>
                   <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Đặt lại</span>
+                  <span>{t("adminFull.common.reset")}</span>
                 </Button>
               ) : null}
             </form>
@@ -397,7 +397,7 @@ export function UserManagementList({
               totalPages,
               total: effectiveTotal,
             })}{" "}
-            · {counts.admins} quản trị viên hệ thống
+            · {t("adminFull.user.systemAdminsCount", { count: counts.admins })}
           </span>
         }
       />
@@ -422,7 +422,7 @@ export function UserManagementList({
       ) : (
         <>
           <AdminQueueTableRegion
-            ariaLabel="Danh sách người dùng hệ thống"
+            ariaLabel={t("adminFull.user.tableAria")}
             headers={userTableHeaders}
           >
             {users.map((user) => {
@@ -461,7 +461,10 @@ export function UserManagementList({
                         {user.email}
                       </span>
                       <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                        {user.memberships.length} Workspace · {user.applicationsCount} đơn ứng tuyển
+                        {t("adminFull.user.workspacesAndApps", {
+                          workspaces: user.memberships.length,
+                          apps: user.applicationsCount,
+                        })}
                       </span>
                       {feedback && !isSelected ? (
                         <AdminFeedbackBanner
@@ -628,8 +631,11 @@ export function UserManagementList({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2">
                     <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                      {user.memberships.length} Workspace · {user.applicationsCount} đơn ·{" "}
-                      {formatVnDateTime(user.bannedAt ?? user.createdAt)}
+                      {t("adminFull.user.workspacesAndAppsShort", {
+                        workspaces: user.memberships.length,
+                        apps: user.applicationsCount,
+                      })}{" "}
+                      · {formatVnDateTime(user.bannedAt ?? user.createdAt)}
                     </span>
                     <Button
                       type="button"
@@ -652,7 +658,7 @@ export function UserManagementList({
       )}
 
       <AdminQueuePagination
-        ariaLabel="Phân trang danh sách người dùng"
+        ariaLabel={t("adminFull.user.paginationAria")}
         page={page}
         totalPages={totalPages}
         total={effectiveTotal}

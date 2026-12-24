@@ -253,7 +253,7 @@ export function SkillsManager({
     if (!name || !canonicalSlug) {
       setSkillDialog({
         ...skillDialog,
-        error: "Vui lòng nhập đầy đủ tên kỹ năng và canonical slug.",
+        error: t("adminFull.skills.nameSlugRequired"),
       });
       return;
     }
@@ -288,8 +288,8 @@ export function SkillsManager({
         type: "success",
         message:
           skillDialog.mode === "create"
-            ? `Đã thêm kỹ năng "${result.skill.name}" vào danh mục.`
-            : `Đã cập nhật kỹ năng "${result.skill.name}".`,
+            ? t("adminFull.skills.createSuccess", { name: result.skill.name })
+            : t("adminFull.skills.updateSuccess", { name: result.skill.name }),
       });
       router.refresh();
     } finally {
@@ -314,7 +314,7 @@ export function SkillsManager({
       setDeleteConfirmSkill(null);
       setFeedback({
         type: "success",
-        message: `Đã xóa kỹ năng "${skill.name}" khỏi danh mục.`,
+        message: t("adminFull.skills.deleteSuccess", { name: skill.name }),
       });
       router.refresh();
     } finally {
@@ -331,7 +331,7 @@ export function SkillsManager({
     if (!mergeDialog.sourceSkillId || !mergeDialog.targetSkillId) {
       setMergeDialog({
         ...mergeDialog,
-        error: "Vui lòng chọn cả kỹ năng nguồn và kỹ năng đích.",
+        error: t("adminFull.skills.mergeSelectBoth"),
       });
       return;
     }
@@ -339,7 +339,7 @@ export function SkillsManager({
     if (mergeDialog.sourceSkillId === mergeDialog.targetSkillId) {
       setMergeDialog({
         ...mergeDialog,
-        error: "Không thể gộp một kỹ năng vào chính nó.",
+        error: t("adminFull.skills.mergeSameError"),
       });
       return;
     }
@@ -359,7 +359,11 @@ export function SkillsManager({
       setMergeDialog(null);
       setFeedback({
         type: "success",
-        message: `Đã gộp thành công vào "${result.targetSkill.name}" (${result.stats.migratedJobCount} tin chuyển tiếp, ${result.stats.deduplicatedJobCount} tin khử trùng).`,
+        message: t("adminFull.skills.mergeSuccess", {
+          name: result.targetSkill.name,
+          migrated: result.stats.migratedJobCount,
+          deduplicated: result.stats.deduplicatedJobCount,
+        }),
       });
       router.refresh();
     } finally {
@@ -389,7 +393,7 @@ export function SkillsManager({
             />
             <Input
               type="search"
-              aria-label="Tìm kiếm kỹ năng"
+              aria-label={t("adminFull.skills.searchAria")}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder={t("adminOps.searchSkillsPlaceholder")}
@@ -399,14 +403,14 @@ export function SkillsManager({
 
           <div className="w-full sm:w-56">
             <select
-              aria-label="Lọc theo nhóm kỹ năng"
+              aria-label={t("adminFull.skills.categoryAria")}
               value={categoryFilter}
               onChange={(event) =>
                 handleCategoryChange(event.target.value as SkillCategory | "all")
               }
               className={SELECT_CLASS}
             >
-              <option value="all">Tất cả nhóm kỹ năng</option>
+              <option value="all">{t("adminFull.skills.allCategories")}</option>
               {SKILL_CATEGORIES.map((category) => (
                 <option key={category} value={category}>
                   {categoryLabels[category]}
@@ -418,12 +422,12 @@ export function SkillsManager({
           {isServerPaginated ? (
             <div className="flex items-center gap-2">
               <Button type="submit" size="sm" variant="outline">
-                <span>Lọc</span>
+                <span>{t("adminFull.common.filter")}</span>
               </Button>
               {initialQuery || initialCategory !== "all" ? (
                 <Button type="button" size="sm" variant="ghost" onClick={handleResetFilters}>
                   <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Đặt lại</span>
+                  <span>{t("adminFull.common.reset")}</span>
                 </Button>
               ) : null}
             </div>
@@ -487,7 +491,10 @@ export function SkillsManager({
         <span className="tabular-nums">
           {isServerPaginated
             ? t("adminOps.paginationSummary", { page, totalPages, total: effectiveTotal })
-            : `Hiển thị ${filteredSkills.length} / ${skills.length} kỹ năng`}
+            : t("adminFull.skills.showingCount", {
+                shown: filteredSkills.length,
+                total: skills.length,
+              })}
         </span>
       </div>
 
@@ -496,10 +503,10 @@ export function SkillsManager({
           <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
             <Tag className="h-8 w-8 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              Không tìm thấy kỹ năng nào phù hợp bộ lọc.
+              {t("adminFull.skills.emptyTitle")}
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Thử đổi từ khóa tìm kiếm hoặc tạo kỹ năng mới vào danh mục chuẩn hóa.
+              {t("adminFull.skills.emptyDesc")}
             </p>
           </CardContent>
         </Card>
@@ -527,24 +534,29 @@ export function SkillsManager({
                       {skill.isFeaturedSeo ? (
                         <Badge variant="sky" className="gap-1">
                           <VerifiedSealIcon className="h-3.5 w-3.5" />
-                          <span>SEO nổi bật</span>
+                          <span>{t("adminFull.skills.featuredSeoBadge")}</span>
                         </Badge>
                       ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
                       <span className="tabular-nums">
-                        {skill.jobsCountCached} tin đang mở · {skill.jobReferencesCount} liên kết tin
+                        {t("adminFull.skills.jobsStats", {
+                          active: skill.jobsCountCached,
+                          refs: skill.jobReferencesCount,
+                        })}
                       </span>
                       {skill.aliases.length > 0 ? (
                         <span className="text-[var(--text-muted)]">
-                          Bí danh:{" "}
+                          {t("adminFull.skills.aliasesLabel")}{" "}
                           <span className="font-mono text-[var(--text-secondary)]">
                             {skill.aliases.join(", ")}
                           </span>
                         </span>
                       ) : (
-                        <span className="text-[var(--text-muted)]">Chưa có bí danh</span>
+                        <span className="text-[var(--text-muted)]">
+                          {t("adminFull.skills.noAliases")}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -557,7 +569,7 @@ export function SkillsManager({
                       onClick={() => openEditDialog(skill)}
                     >
                       <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Sửa</span>
+                      <span>{t("adminFull.common.edit")}</span>
                     </Button>
 
                     <Button
@@ -573,7 +585,7 @@ export function SkillsManager({
                       onClick={() => openMergeDialog(skill.id)}
                     >
                       <GitMerge className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Gộp</span>
+                      <span>{t("adminFull.common.merge")}</span>
                     </Button>
 
                     <Button
@@ -585,8 +597,8 @@ export function SkillsManager({
                         !canManageDestructiveSkills
                           ? t("adminOps.superadminOnlySkillDestructive")
                           : canDelete
-                            ? "Xóa kỹ năng chưa được dùng"
-                            : "Kỹ năng đang gắn với tin tuyển dụng — hãy dùng Gộp kỹ năng"
+                            ? t("adminFull.skills.deleteUnusedTitle")
+                            : t("adminFull.skills.deleteInUseTitle")
                       }
                       onClick={() => {
                         if (canManageDestructiveSkills) {
@@ -600,7 +612,7 @@ export function SkillsManager({
                       }
                     >
                       <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Xóa</span>
+                      <span>{t("adminFull.common.delete")}</span>
                     </Button>
                   </div>
                 </CardContent>
@@ -612,7 +624,7 @@ export function SkillsManager({
 
       {isServerPaginated && totalPages > 1 ? (
         <nav
-          aria-label="Phân trang danh mục kỹ năng"
+          aria-label={t("adminFull.skills.paginationAria")}
           className="flex items-center justify-between gap-2"
         >
           <Link
@@ -668,16 +680,14 @@ export function SkillsManager({
                 <DialogTitle>
                   {skillDialog.mode === "create"
                     ? t("adminOps.createSkillAction")
-                    : `Chỉnh sửa kỹ năng: ${skillDialog.name}`}
+                    : t("adminFull.skills.editDialogTitle", { name: skillDialog.name })}
                 </DialogTitle>
-                <DialogDescription>
-                  Chuẩn hóa tên, slug và các bí danh (aliases) giúp tìm kiếm và bộ lọc kỹ năng chính xác hơn.
-                </DialogDescription>
+                <DialogDescription>{t("adminFull.skills.dialogDesc")}</DialogDescription>
               </DialogHeader>
 
               <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="skill-name-input">Tên kỹ năng</Label>
+                  <Label htmlFor="skill-name-input">{t("adminFull.skills.nameLabel")}</Label>
                   <Input
                     id="skill-name-input"
                     value={skillDialog.name}
@@ -693,7 +703,7 @@ export function SkillsManager({
                         error: null,
                       });
                     }}
-                    placeholder="VD: TypeScript, Spring Boot, Kubernetes..."
+                    placeholder={t("adminFull.skills.namePlaceholder")}
                     required
                   />
                 </div>
@@ -711,14 +721,16 @@ export function SkillsManager({
                         error: null,
                       })
                     }
-                    placeholder="vd: spring-boot"
+                    placeholder={t("adminFull.skills.slugPlaceholder")}
                     className="font-mono"
                     required
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="skill-category-select">Nhóm kỹ năng</Label>
+                  <Label htmlFor="skill-category-select">
+                    {t("adminFull.skills.categoryLabel")}
+                  </Label>
                   <select
                     id="skill-category-select"
                     value={skillDialog.category}
@@ -741,7 +753,7 @@ export function SkillsManager({
 
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="skill-aliases-input">
-                    Bí danh / Aliases (phân tách bởi dấu phẩy)
+                    {t("adminFull.skills.aliasesInputLabel")}
                   </Label>
                   <Input
                     id="skill-aliases-input"
@@ -753,7 +765,7 @@ export function SkillsManager({
                         error: null,
                       })
                     }
-                    placeholder="VD: ts, typescript-lang"
+                    placeholder={t("adminFull.skills.aliasesPlaceholder")}
                   />
                 </div>
 
@@ -769,7 +781,7 @@ export function SkillsManager({
                     }
                     className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
                   />
-                  <span>Hiển thị nổi bật trên trang SEO kỹ năng</span>
+                  <span>{t("adminFull.skills.featuredSeoCheckbox")}</span>
                 </label>
 
                 {skillDialog.error ? (
@@ -818,11 +830,7 @@ export function SkillsManager({
             <form onSubmit={handleConfirmMerge} className="flex flex-col gap-4">
               <DialogHeader>
                 <DialogTitle>{t("adminOps.mergeDialogTitle")}</DialogTitle>
-                <DialogDescription>
-                  Toàn bộ tin tuyển dụng đang gắn kỹ năng này sẽ được chuyển đồng bộ sang kỹ năng
-                  đích (ưu tiên giữ mức kỹ năng bắt buộc nếu trùng), gộp tên/slug/bí danh nguồn
-                  vào kỹ năng đích và xóa bản ghi nguồn.
-                </DialogDescription>
+                <DialogDescription>{t("adminFull.skills.mergeDialogDesc")}</DialogDescription>
               </DialogHeader>
 
               <div className="flex flex-col gap-3">
@@ -847,7 +855,10 @@ export function SkillsManager({
                   >
                     {mergePool.map((skill) => (
                       <option key={skill.id} value={skill.id}>
-                        {skill.name} ({skill.canonicalSlug}) — {skill.jobReferencesCount} tin
+                        {skill.name} ({skill.canonicalSlug}) —{" "}
+                        {t("adminFull.skills.mergeOptionJobsCount", {
+                          count: skill.jobReferencesCount,
+                        })}
                       </option>
                     ))}
                   </select>
@@ -867,12 +878,15 @@ export function SkillsManager({
                     }
                     className={SELECT_CLASS}
                   >
-                    <option value="">-- Chọn kỹ năng đích cần giữ lại --</option>
+                    <option value="">{t("adminFull.skills.mergeTargetPlaceholder")}</option>
                     {mergePool
                       .filter((skill) => skill.id !== mergeDialog.sourceSkillId)
                       .map((skill) => (
                         <option key={skill.id} value={skill.id}>
-                          {skill.name} ({skill.canonicalSlug}) — {skill.jobReferencesCount} tin
+                          {skill.name} ({skill.canonicalSlug}) —{" "}
+                          {t("adminFull.skills.mergeOptionJobsCount", {
+                            count: skill.jobReferencesCount,
+                          })}
                         </option>
                       ))}
                   </select>
@@ -882,9 +896,10 @@ export function SkillsManager({
                 selectedTargetSkill &&
                 selectedSourceSkill.id !== selectedTargetSkill.id ? (
                   <div className="rounded-lg border border-[var(--status-warning)]/25 bg-[var(--status-warning-soft)] px-3.5 py-2.5 text-xs text-[var(--status-warning-text)]">
-                    Gộp <strong>{selectedSourceSkill.name}</strong> →{" "}
-                    <strong>{selectedTargetSkill.name}</strong>. Kỹ năng nguồn sẽ bị xóa vĩnh viễn
-                    và trở thành alias của kỹ năng đích.
+                    {t("adminFull.skills.mergeWarningPrefix")}{" "}
+                    <strong>{selectedSourceSkill.name}</strong> →{" "}
+                    <strong>{selectedTargetSkill.name}</strong>.{" "}
+                    {t("adminFull.skills.mergeWarningSuffix")}
                   </div>
                 ) : null}
 
@@ -939,12 +954,12 @@ export function SkillsManager({
           {deleteConfirmSkill ? (
             <div className="flex flex-col gap-4">
               <DialogHeader>
-                <DialogTitle>Xác nhận xóa kỹ năng</DialogTitle>
+                <DialogTitle>{t("adminFull.skills.deleteDialogTitle")}</DialogTitle>
                 <DialogDescription>
-                  Bạn có chắc chắn muốn xóa vĩnh viễn kỹ năng{" "}
+                  {t("adminFull.skills.deleteDialogDescBefore")}{" "}
                   <strong className="text-[var(--text-primary)]">{deleteConfirmSkill.name}</strong>{" "}
-                  (<span className="font-mono">{deleteConfirmSkill.canonicalSlug}</span>) khỏi danh
-                  mục chuẩn hóa? Hành động này không thể hoàn tác.
+                  (<span className="font-mono">{deleteConfirmSkill.canonicalSlug}</span>){" "}
+                  {t("adminFull.skills.deleteDialogDescAfter")}
                 </DialogDescription>
               </DialogHeader>
 
@@ -964,7 +979,7 @@ export function SkillsManager({
                   onClick={handleConfirmDeleteSkill}
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Xác nhận xóa</span>
+                  <span>{t("adminFull.common.confirmDelete")}</span>
                 </Button>
               </DialogFooter>
             </div>

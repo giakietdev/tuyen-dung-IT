@@ -24,11 +24,11 @@ import {
   type AdminRiskPillItem,
 } from "@/features/admin/components/admin-queue-primitives";
 import {
-  COMPACT_REPORT_TYPE_LABELS,
+  getCompactReportTypeLabel,
   getReportStatusBadgeVariant,
   getReportStatusLabel,
+  getReportTypeLabel,
   isHighPriorityReportType,
-  REPORT_TYPE_LABELS,
   ReportDetailDrawer,
   type ReportDraft,
   type ReportRowFeedback,
@@ -291,7 +291,9 @@ export function ReportsTriageList({
         ...prev,
         [item.id]: {
           type: "success",
-          message: `Đã cập nhật trạng thái thành "${getReportStatusLabel(result.status, t)}".`,
+          message: t("adminFull.report.statusUpdatedSuccess", {
+            status: getReportStatusLabel(result.status, t),
+          }),
         },
       }));
       router.refresh();
@@ -310,7 +312,7 @@ export function ReportsTriageList({
       <AdminQueueFilterBar
         tabs={
           <nav
-            aria-label="Lọc trạng thái báo cáo và góp ý"
+            aria-label={t("adminFull.report.statusFilterAria")}
             className="flex flex-wrap items-center gap-2"
           >
             {reportFilterTabs.map((tab) => {
@@ -351,7 +353,7 @@ export function ReportsTriageList({
             <option value="all">{t("adminOps.filterTypeAll")}</option>
             {REPORT_FEEDBACK_TYPES.map((reportType) => (
               <option key={reportType} value={reportType}>
-                {REPORT_TYPE_LABELS[reportType]}
+                {getReportTypeLabel(reportType, t)}
               </option>
             ))}
           </select>
@@ -371,17 +373,17 @@ export function ReportsTriageList({
           <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
             <Flag className="h-8 w-8 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              Không có báo cáo hoặc góp ý nào ở trạng thái này.
+              {t("adminFull.report.emptyTitle")}
             </p>
             <p className="text-xs text-[var(--text-muted)]">
-              Chuyển sang tab khác để kiểm tra toàn bộ lịch sử phản hồi từ người dùng.
+              {t("adminFull.report.emptyDesc")}
             </p>
           </CardContent>
         </Card>
       ) : (
         <>
           <AdminQueueTableRegion
-            ariaLabel="Danh sách báo cáo và góp ý"
+            ariaLabel={t("adminFull.report.tableAria")}
             headers={tableHeaders}
           >
             {items.map((item) => {
@@ -406,7 +408,7 @@ export function ReportsTriageList({
                           variant={isHighPriority ? "danger" : "sky"}
                           className="shrink-0 text-[11px]"
                         >
-                          {COMPACT_REPORT_TYPE_LABELS[item.type]}
+                          {getCompactReportTypeLabel(item.type, t)}
                         </Badge>
                       </div>
                       {item.targetTitle ? (
@@ -435,7 +437,7 @@ export function ReportsTriageList({
                   <td className="whitespace-nowrap px-4 py-3">
                     <div className="flex flex-col gap-0.5">
                       <span className="text-sm font-medium text-[var(--text-primary)]">
-                        {item.reporterName ?? "Khách"}
+                        {item.reporterName ?? t("adminFull.report.guestShort")}
                       </span>
                       <span className="text-xs text-[var(--text-muted)] tabular-nums">
                         {formatVnDateTime(item.createdAt)}
@@ -462,8 +464,8 @@ export function ReportsTriageList({
                       {item.moderationHref ? (
                         <Link
                           href={item.moderationHref}
-                          aria-label="Mở trong Kiểm duyệt"
-                          title="Mở trong Kiểm duyệt"
+                          aria-label={t("adminFull.report.openInModeration")}
+                          title={t("adminFull.report.openInModeration")}
                           className={cn(
                             buttonVariants({ variant: "ghost", size: "icon" }),
                             "h-8 w-8 text-[var(--text-secondary)]",
@@ -500,7 +502,7 @@ export function ReportsTriageList({
                       variant={isHighPriority ? "danger" : "sky"}
                       className="text-[11px]"
                     >
-                      {COMPACT_REPORT_TYPE_LABELS[item.type]}
+                      {getCompactReportTypeLabel(item.type, t)}
                     </Badge>
                     <Badge variant={getReportStatusBadgeVariant(item.status)} className="text-[11px]">
                       {getReportStatusLabel(item.status, t)}
@@ -533,7 +535,7 @@ export function ReportsTriageList({
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2.5">
                     <div className="min-w-0 text-xs text-[var(--text-muted)]">
                       <span className="font-medium text-[var(--text-secondary)]">
-                        {item.reporterName ?? "Khách"}
+                        {item.reporterName ?? t("adminFull.report.guestShort")}
                       </span>
                       <span className="tabular-nums"> · {formatVnDateTime(item.createdAt)}</span>
                     </div>
@@ -549,8 +551,8 @@ export function ReportsTriageList({
                       {item.moderationHref ? (
                         <Link
                           href={item.moderationHref}
-                          aria-label="Mở trong Kiểm duyệt"
-                          title="Mở trong Kiểm duyệt"
+                          aria-label={t("adminFull.report.openInModeration")}
+                          title={t("adminFull.report.openInModeration")}
                           className={cn(
                             buttonVariants({ variant: "ghost", size: "icon" }),
                             "h-8 w-8 text-[var(--text-secondary)]",
@@ -569,7 +571,7 @@ export function ReportsTriageList({
       )}
 
       <AdminQueuePagination
-        ariaLabel="Phân trang báo cáo và góp ý"
+        ariaLabel={t("adminFull.report.paginationAria")}
         page={page}
         totalPages={totalPages}
         total={total}

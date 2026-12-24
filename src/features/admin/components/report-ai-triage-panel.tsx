@@ -20,16 +20,18 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { analyzeReportTriageAction } from "@/features/admin/ai-report-actions";
-import type {
-  AdminAiRiskLevel,
-  AdminAiSource,
-  ReportTriageCredibility,
-  ReportTriageResult,
+import {
+  getReportCredibilityLabel,
+  getReportPriorityLabel,
+  type AdminAiRiskLevel,
+  type AdminAiSource,
+  type ReportTriageCredibility,
+  type ReportTriageResult,
 } from "@/features/admin/ai-types";
 import { bulkUpdateReportsByTargetAction } from "@/features/admin/ops-actions";
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
-import { useT } from "@/components/i18n/locale-provider";
-import type { Translator } from "@/lib/i18n";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ReportAiTriagePanelProps {
@@ -41,34 +43,34 @@ export interface ReportAiTriagePanelProps {
   onBulkClosed?: () => void;
 }
 
-const PRIORITY_BADGE_MAP: Record<
+const PRIORITY_BADGE_VARIANT: Record<
   AdminAiRiskLevel,
-  { variant: "outline" | "warning" | "coral" | "danger"; label: string }
+  "outline" | "warning" | "coral" | "danger"
 > = {
-  low: { variant: "outline", label: "Ưu tiên: Thấp" },
-  medium: { variant: "warning", label: "Ưu tiên: Trung bình" },
-  high: { variant: "coral", label: "Ưu tiên: Cao" },
-  critical: { variant: "danger", label: "Ưu tiên: Khẩn cấp" },
+  low: "outline",
+  medium: "warning",
+  high: "coral",
+  critical: "danger",
 };
 
-const CREDIBILITY_BADGE_MAP: Record<
+const CREDIBILITY_BADGE_VARIANT: Record<
   ReportTriageCredibility,
-  { variant: "success" | "warning" | "outline" | "coral"; label: string }
+  "success" | "warning" | "outline" | "coral"
 > = {
-  high_confidence: { variant: "success", label: "Độ tin cậy: Cao" },
-  needs_verification: { variant: "warning", label: "Cần xác minh thêm" },
-  likely_false_or_spam: { variant: "outline", label: "Nghi vấn báo cáo sai / spam" },
-  conflict_of_interest: { variant: "coral", label: "Cảnh báo xung đột lợi ích" },
+  high_confidence: "success",
+  needs_verification: "warning",
+  likely_false_or_spam: "outline",
+  conflict_of_interest: "coral",
 };
 
-const SUGGESTED_CATEGORY_LABELS: Record<string, string> = {
-  scam_job: "Báo cáo tin lừa đảo",
-  spam_company: "Công ty spam / giả mạo",
-  abuse_message: "Tin nhắn quấy rối",
-  bug_report: "Báo lỗi kỹ thuật",
-  feature_feedback: "Góp ý tính năng",
-  review_violation: "Báo cáo đánh giá vi phạm",
-  wrong_company_location: "Báo vị trí bản đồ công ty sai",
+const SUGGESTED_CATEGORY_KEYS: Record<string, MessageKey> = {
+  scam_job: "adminFull.report.types.scam_job",
+  spam_company: "adminFull.report.types.spam_company",
+  abuse_message: "adminFull.report.types.abuse_message",
+  bug_report: "adminFull.report.types.bug_report",
+  feature_feedback: "adminFull.report.types.feature_feedback",
+  review_violation: "adminFull.report.types.review_violation",
+  wrong_company_location: "adminFull.report.types.wrong_company_location",
 };
 
 function getSourceBadgeLabel(source: AdminAiSource, t: Translator): string {
@@ -96,6 +98,7 @@ export function ReportAiTriagePanel({
   onBulkClosed,
 }: ReportAiTriagePanelProps) {
   const t = useT();
+  const locale = useLocale();
   const [isAnalyzing, startAnalyzeTransition] = React.useTransition();
   const [triageResult, setTriageResult] = React.useState<ReportTriageResult | null>(null);
   const [triageError, setTriageError] = React.useState<string | null>(null);
@@ -161,7 +164,7 @@ export function ReportAiTriagePanel({
       }
       setBulkFeedback({
         type: "success",
-        message: `Đã đóng đồng loạt ${response.count} báo cáo cùng mục tiêu.`,
+        message: t("adminFull.reportTriage.bulkCloseSuccess", { count: response.count }),
       });
       onBulkClosed?.();
     });
@@ -178,12 +181,16 @@ export function ReportAiTriagePanel({
                 className="inline-flex items-center gap-1 rounded-full border border-[#fed7aa] bg-[var(--accent-coral-soft)] px-2.5 py-0.5 text-xs font-semibold text-[#EA580C] transition-colors hover:bg-[#ffedd5]"
               >
                 <Layers className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                <span className="tabular-nums">{clusterCount} báo cáo mở cùng mục tiêu</span>
+                <span className="tabular-nums">
+                  {t("adminFull.reportTriage.clusterOpenCount", { count: clusterCount })}
+                </span>
               </Link>
             ) : (
               <Badge variant="coral" className="gap-1">
                 <Layers className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                <span className="tabular-nums">{clusterCount} báo cáo mở cùng mục tiêu</span>
+                <span className="tabular-nums">
+                  {t("adminFull.reportTriage.clusterOpenCount", { count: clusterCount })}
+                </span>
               </Badge>
             )
           ) : null}
@@ -191,14 +198,14 @@ export function ReportAiTriagePanel({
           {item.reporterAffiliation === "current_org_member" ? (
             <Badge variant="coral" className="gap-1">
               <UserCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              <span>Người báo cáo là HR / thành viên công ty bị đánh giá</span>
+              <span>{t("adminFull.reportTriage.currentOrgMember")}</span>
             </Badge>
           ) : null}
 
           {item.reporterAffiliation === "former_org_member" ? (
             <Badge variant="coral" className="gap-1">
               <UserCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              <span>Người báo cáo là cựu HR / thành viên công ty</span>
+              <span>{t("adminFull.reportTriage.formerOrgMember")}</span>
             </Badge>
           ) : null}
 
@@ -212,26 +219,26 @@ export function ReportAiTriagePanel({
           {signals?.hasUpfrontFeeKeyword ? (
             <Badge variant="coral" className="gap-1">
               <AlertTriangle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              <span>Từ khóa thu phí / đặt cọc</span>
+              <span>{t("adminFull.reportTriage.upfrontFeeSignal")}</span>
             </Badge>
           ) : null}
 
           {signals?.hasBankAccountPrompt ? (
             <Badge variant="coral" className="gap-1">
               <AlertTriangle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              <span>Đề cập STK / chuyển khoản</span>
+              <span>{t("adminFull.reportTriage.bankAccountSignal")}</span>
             </Badge>
           ) : null}
 
           {signals?.hasTelegramLink ? (
             <Badge variant="warning" className="gap-1">
-              <span>Đề cập Telegram</span>
+              <span>{t("adminFull.reportTriage.telegramSignal")}</span>
             </Badge>
           ) : null}
 
           {signals?.hasZaloLink ? (
             <Badge variant="warning" className="gap-1">
-              <span>Đề cập Zalo</span>
+              <span>{t("adminFull.reportTriage.zaloSignal")}</span>
             </Badge>
           ) : null}
         </div>
@@ -242,7 +249,7 @@ export function ReportAiTriagePanel({
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
             <span className="inline-flex items-center gap-1.5">
               <FileText className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-              <span>Xem nhanh nội dung mục tiêu</span>
+              <span>{t("adminFull.reportTriage.targetPreviewToggle")}</span>
             </span>
             <ChevronDown
               className="h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150 group-open:rotate-180"
@@ -286,7 +293,7 @@ export function ReportAiTriagePanel({
               className="text-xs text-[var(--text-secondary)]"
             >
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Phân tích mới</span>
+              <span>{t("adminFull.reportTriage.reanalyzeAction")}</span>
             </Button>
           ) : null}
         </div>
@@ -294,7 +301,7 @@ export function ReportAiTriagePanel({
         {canBulkClose ? (
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <select
-              aria-label="Trạng thái đóng hàng loạt"
+              aria-label={t("adminFull.reportTriage.bulkStatusAria")}
               value={bulkStatus}
               disabled={disabled || isBulkClosing}
               onChange={(event) =>
@@ -362,15 +369,15 @@ export function ReportAiTriagePanel({
               <Bot className="h-4 w-4 text-[#0284C7]" strokeWidth={1.75} aria-hidden="true" />
               <span className="text-xs font-semibold text-[#0369a1]">
                 {triageResult.mode === "targeted"
-                  ? "Kết quả đối chiếu AI với mục tiêu"
-                  : "Kết quả phân loại đơn liên hệ AI"}
+                  ? t("adminFull.reportTriage.targetedResultTitle")
+                  : t("adminFull.reportTriage.untargetedResultTitle")}
               </span>
               <Badge variant="sky">{getSourceBadgeLabel(triageResult.source, t)}</Badge>
-              <Badge variant={PRIORITY_BADGE_MAP[triageResult.priority].variant}>
-                {PRIORITY_BADGE_MAP[triageResult.priority].label}
+              <Badge variant={PRIORITY_BADGE_VARIANT[triageResult.priority]}>
+                {getReportPriorityLabel(triageResult.priority, locale)}
               </Badge>
-              <Badge variant={CREDIBILITY_BADGE_MAP[triageResult.credibility].variant}>
-                {CREDIBILITY_BADGE_MAP[triageResult.credibility].label}
+              <Badge variant={CREDIBILITY_BADGE_VARIANT[triageResult.credibility]}>
+                {getReportCredibilityLabel(triageResult.credibility, locale)}
               </Badge>
             </div>
             <button
@@ -392,10 +399,11 @@ export function ReportAiTriagePanel({
 
           {triageResult.suggestedCategory ? (
             <p className="text-xs text-[var(--text-secondary)]">
-              Gợi ý phân loại lại:{" "}
+              {t("adminFull.reportTriage.suggestedCategoryLabel")}{" "}
               <span className="font-semibold text-[#0369a1]">
-                {SUGGESTED_CATEGORY_LABELS[triageResult.suggestedCategory] ??
-                  triageResult.suggestedCategory}
+                {SUGGESTED_CATEGORY_KEYS[triageResult.suggestedCategory]
+                  ? t(SUGGESTED_CATEGORY_KEYS[triageResult.suggestedCategory]!)
+                  : triageResult.suggestedCategory}
               </span>
             </p>
           ) : null}
@@ -413,12 +421,16 @@ export function ReportAiTriagePanel({
           ) : null}
 
           <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
-            <p className="font-medium text-[var(--text-secondary)]">Bước tiếp theo đề xuất:</p>
+            <p className="font-medium text-[var(--text-secondary)]">
+              {t("adminFull.reportTriage.nextStepTitle")}
+            </p>
             <p className="mt-0.5 text-[var(--text-primary)]">{triageResult.recommendedNextStep}</p>
           </div>
 
           <div className="flex flex-col gap-2 rounded-md border border-[#bae6fd] bg-white/80 px-3 py-2 text-xs">
-            <p className="font-medium text-[#0369a1]">Ghi chú xử lý gợi ý:</p>
+            <p className="font-medium text-[#0369a1]">
+              {t("adminFull.reportTriage.draftNoteTitle")}
+            </p>
             <p className="leading-relaxed text-[var(--text-primary)]">
               {triageResult.draftResolutionNote}
             </p>

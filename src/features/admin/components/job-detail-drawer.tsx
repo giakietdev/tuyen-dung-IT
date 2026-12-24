@@ -27,7 +27,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import type { JobStatus, ScreeningAnswerType } from "@/db/schema";
+import type { JobStatus } from "@/db/schema";
 import {
   AdminDrawerNavControls,
   AdminFeedbackBanner,
@@ -54,13 +54,6 @@ export interface JobRowFeedback {
   type: "success" | "error";
   message: string;
 }
-
-const SCREENING_ANSWER_TYPE_LABELS: Record<ScreeningAnswerType, string> = {
-  yes_no: "Có / Không",
-  single_choice: "Chọn một đáp án",
-  short_text: "Câu trả lời ngắn",
-  number: "Số",
-};
 
 function getJobStatusVariant(
   status: JobStatus,
@@ -90,7 +83,7 @@ export function getJobVisibilityBadge(
   if (job.status === "published" && job.organization.verificationStatus !== "verified") {
     return {
       variant: "warning",
-      label: "Ẩn công khai (Chờ duyệt công ty)",
+      label: tr("adminFull.job.hiddenPendingOrg"),
     };
   }
   return {
@@ -120,13 +113,22 @@ function getFullScamBadgeInfo(
 } {
   switch (assessment.riskLevel) {
     case "high":
-      return { variant: "danger", label: `Rủi ro lừa đảo: ${t("moderation.scamRiskHigh")}` };
+      return {
+        variant: "danger",
+        label: t("adminFull.job.scamRiskPrefix", { level: t("moderation.scamRiskHigh") }),
+      };
     case "medium":
-      return { variant: "warning", label: `Rủi ro lừa đảo: ${t("moderation.scamRiskMedium")}` };
+      return {
+        variant: "warning",
+        label: t("adminFull.job.scamRiskPrefix", { level: t("moderation.scamRiskMedium") }),
+      };
     case "low":
-      return { variant: "success", label: `Rủi ro lừa đảo: ${t("moderation.scamRiskLow")}` };
+      return {
+        variant: "success",
+        label: t("adminFull.job.scamRiskPrefix", { level: t("moderation.scamRiskLow") }),
+      };
     default:
-      return { variant: "outline", label: "Chưa có điểm rủi ro" };
+      return { variant: "outline", label: t("adminFull.job.scamRiskUnscored") };
   }
 }
 
@@ -212,7 +214,7 @@ export function JobDetailDrawer({
                     {job.pausedByEmployer ? (
                       <Badge variant="warning">
                         <PauseCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>HR chủ động tạm dừng</span>
+                        <span>{t("adminFull.job.pausedByEmployer")}</span>
                       </Badge>
                     ) : null}
                   </div>
@@ -249,11 +251,16 @@ export function JobDetailDrawer({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">
-                  Tuyển {job.hiredCount}/{job.headcount}
+                  {t("adminFull.job.hiredSummary", {
+                    hired: job.hiredCount,
+                    headcount: job.headcount,
+                  })}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">
-                  Hạn nộp: {formatVnDate(job.deadlineAt, "Không giới hạn")}
+                  {t("adminFull.job.deadlineLabel", {
+                    date: formatVnDate(job.deadlineAt, t("adminFull.job.noDeadline")),
+                  })}
                 </span>
               </SheetDescription>
             </SheetHeader>
@@ -308,7 +315,7 @@ export function JobDetailDrawer({
                         disabled={isBusy || isRemovedFromQueue || job.pausedByEmployer}
                         title={
                           job.pausedByEmployer
-                            ? "Không thể khôi phục tin do HR chủ động tạm dừng"
+                            ? t("adminFull.job.cannotRestoreEmployerPaused")
                             : undefined
                         }
                         onClick={() => onRestore(job)}
@@ -347,7 +354,10 @@ export function JobDetailDrawer({
                     <div className="flex flex-col gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5">
                       <Label htmlFor={`job-reason-${job.id}`}>
                         {t("moderation.reasonLabel")} (
-                        {activeReasonForm.mode === "reject" ? "Từ chối tin" : "Tạm ẩn tin"})
+                        {activeReasonForm.mode === "reject"
+                          ? t("adminFull.job.modeReject")
+                          : t("adminFull.job.modeHide")}
+                        )
                       </Label>
                       <AdminReasonAssistBar
                         targetType="job"
@@ -394,8 +404,8 @@ export function JobDetailDrawer({
                         >
                           <span>
                             {activeReasonForm.mode === "reject"
-                              ? "Xác nhận từ chối"
-                              : "Xác nhận ẩn tin"}
+                              ? t("adminFull.job.confirmReject")
+                              : t("adminFull.job.confirmHide")}
                           </span>
                         </Button>
                         <Button
@@ -418,7 +428,7 @@ export function JobDetailDrawer({
 
                 {fullScamBadge || job.moderationReason ? (
                   <section
-                    aria-label="Đánh giá rủi ro lừa đảo"
+                    aria-label={t("adminFull.job.scamSectionAria")}
                     className={
                       effectiveScamAssessment?.riskLevel === "high" ||
                       effectiveScamAssessment?.deterministicOverride
@@ -445,7 +455,9 @@ export function JobDetailDrawer({
 
                     {effectiveScamAssessment && effectiveScamAssessment.matchedRules.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold">Quy tắc khớp:</span>
+                        <span className="font-semibold">
+                          {t("adminFull.job.matchedRulesLabel")}
+                        </span>
                         {effectiveScamAssessment.matchedRules.map((rule) => (
                           <Badge key={rule} variant="danger" className="font-mono text-[11px]">
                             {rule}
@@ -464,7 +476,9 @@ export function JobDetailDrawer({
 
                     {job.moderationReason ? (
                       <p>
-                        <span className="font-semibold">Lý do kiểm duyệt: </span>
+                        <span className="font-semibold">
+                          {t("adminFull.job.moderationReasonLabel")}{" "}
+                        </span>
                         <span>{job.moderationReason}</span>
                       </p>
                     ) : null}
@@ -484,12 +498,15 @@ export function JobDetailDrawer({
                           aria-hidden="true"
                         />
                         <span className="tabular-nums">
-                          {t("adminAi.jdQualityReferenceLabel")}: Hạng {job.jdQuality.grade} (
-                          {job.jdQuality.qualityScore}/100)
+                          {t("adminFull.job.jdGradeSummary", {
+                            label: t("adminAi.jdQualityReferenceLabel"),
+                            grade: job.jdQuality.grade,
+                            score: job.jdQuality.qualityScore,
+                          })}
                         </span>
                       </div>
                       <Badge variant={getJdQualityBadgeVariant(job.jdQuality.grade)}>
-                        Chỉ tham khảo · Không phải điểm lừa đảo
+                        {t("adminFull.job.jdReferenceOnlyBadge")}
                       </Badge>
                     </div>
                     {job.jdQuality.warnings.length > 0 ? (
@@ -505,7 +522,7 @@ export function JobDetailDrawer({
                       </ul>
                     ) : (
                       <p className="text-[var(--text-muted)]">
-                        JD đạt đầy đủ tiêu chuẩn minh bạch thông tin cơ bản.
+                        {t("adminFull.job.jdStandardPassed")}
                       </p>
                     )}
                   </section>
@@ -514,7 +531,9 @@ export function JobDetailDrawer({
                 {(job.skills?.length ?? 0) > 0 ? (
                   <section className="flex flex-col gap-2">
                     <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                      Kỹ năng yêu cầu ({job.skills?.length ?? 0})
+                      {t("adminFull.job.requiredSkillsTitle", {
+                        count: job.skills?.length ?? 0,
+                      })}
                     </h3>
                     <div className="flex flex-wrap gap-1.5">
                       {(job.skills ?? []).map((skill) => (
@@ -523,7 +542,9 @@ export function JobDetailDrawer({
                           variant={skill.requirementType === "must_have" ? "sky" : "outline"}
                         >
                           {skill.name}
-                          {skill.requirementType === "must_have" ? " (Bắt buộc)" : " (Ưu tiên)"}
+                          {skill.requirementType === "must_have"
+                            ? t("adminFull.job.skillMustHave")
+                            : t("adminFull.job.skillNiceToHave")}
                         </Badge>
                       ))}
                     </div>
@@ -533,7 +554,7 @@ export function JobDetailDrawer({
                 {(job.benefits?.length ?? 0) > 0 ? (
                   <section className="flex flex-col gap-2">
                     <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                      Phúc lợi ({job.benefits?.length ?? 0})
+                      {t("adminFull.job.benefitsTitle", { count: job.benefits?.length ?? 0 })}
                     </h3>
                     <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--text-primary)]">
                       {(job.benefits ?? []).map((benefit, idx) => (
@@ -545,7 +566,7 @@ export function JobDetailDrawer({
 
                 <section className="flex flex-col gap-2">
                   <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                    Nội dung mô tả công việc (JD)
+                    {t("adminFull.job.jdContentTitle")}
                   </h3>
                   {job.descriptionHtml ? (
                     <div
@@ -554,7 +575,7 @@ export function JobDetailDrawer({
                     />
                   ) : (
                     <p className="text-xs text-[var(--text-muted)]">
-                      Tin tuyển dụng chưa có nội dung mô tả chi tiết.
+                      {t("adminFull.job.jdEmpty")}
                     </p>
                   )}
                 </section>
@@ -562,7 +583,9 @@ export function JobDetailDrawer({
                 {(job.screeningQuestions?.length ?? 0) > 0 ? (
                   <section className="flex flex-col gap-2">
                     <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                      Câu hỏi sàng lọc ({job.screeningQuestions?.length ?? 0})
+                      {t("adminFull.job.screeningTitle", {
+                        count: job.screeningQuestions?.length ?? 0,
+                      })}
                     </h3>
                     <div className="flex flex-col gap-2">
                       {(job.screeningQuestions ?? []).map((question, idx) => (
@@ -575,18 +598,20 @@ export function JobDetailDrawer({
                           </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <Badge variant="outline" className="text-[11px]">
-                              {SCREENING_ANSWER_TYPE_LABELS[question.answerType]}
+                              {t(`adminFull.job.screeningTypes.${question.answerType}`)}
                             </Badge>
                             {question.isRequired ? (
                               <Badge variant="sky" className="text-[11px]">
-                                Bắt buộc
+                                {t("adminFull.job.screeningRequired")}
                               </Badge>
                             ) : null}
                             {question.isKnockout ? (
                               <Badge variant="danger" className="text-[11px]">
-                                Câu hỏi loại trực tiếp
+                                {t("adminFull.job.screeningKnockout")}
                                 {question.knockoutExpectedAnswer
-                                  ? ` (Đáp án đạt: ${question.knockoutExpectedAnswer})`
+                                  ? t("adminFull.job.screeningExpectedAnswer", {
+                                      answer: question.knockoutExpectedAnswer,
+                                    })
                                   : ""}
                               </Badge>
                             ) : null}

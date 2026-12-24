@@ -34,7 +34,7 @@ import {
 import { ReportAiTriagePanel } from "@/features/admin/components/report-ai-triage-panel";
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
 import { formatVnDateTime } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { DEFAULT_LOCALE, translate, type MessageKey, type Translator } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -48,25 +48,13 @@ export interface ReportRowFeedback {
   message: string;
 }
 
-export const REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
-  scam_job: "Báo cáo tin lừa đảo",
-  spam_company: "Công ty spam / giả mạo",
-  abuse_message: "Tin nhắn quấy rối",
-  bug_report: "Báo lỗi kỹ thuật",
-  feature_feedback: "Góp ý tính năng",
-  review_violation: "Báo cáo đánh giá vi phạm",
-  wrong_company_location: "Báo vị trí bản đồ công ty sai",
-};
+export function getReportTypeLabel(type: ReportFeedbackType, t: Translator): string {
+  return t(`adminFull.report.types.${type}`);
+}
 
-export const COMPACT_REPORT_TYPE_LABELS: Record<ReportFeedbackType, string> = {
-  scam_job: "Tin lừa đảo",
-  spam_company: "Công ty spam",
-  abuse_message: "Quấy rối",
-  bug_report: "Báo lỗi",
-  feature_feedback: "Góp ý",
-  review_violation: "Đánh giá vi phạm",
-  wrong_company_location: "Sai bản đồ",
-};
+export function getCompactReportTypeLabel(type: ReportFeedbackType, t: Translator): string {
+  return t(`adminFull.report.compactTypes.${type}`);
+}
 
 const SELECT_CLASS =
   "flex h-9 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] transition-colors duration-150 focus-visible:border-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]/20";
@@ -90,14 +78,14 @@ const ORG_VERIFICATION_KEYS: Record<string, MessageKey> = {
   suspended: "verification.statuses.suspended",
 };
 
-const REVIEW_STATUS_LABELS: Record<string, string> = {
-  published: "Đang hiển thị",
-  pending_moderation: "Chờ kiểm duyệt",
-  rejected: "Đã từ chối",
-  hidden: "Đã ẩn",
-  hidden_by_admin: "Đã ẩn",
-  retracted_by_author: "Tác giả tự rút",
-  withdrawn: "Đã thu hồi",
+const REVIEW_STATUS_KEYS: Record<string, MessageKey> = {
+  published: "adminFull.report.reviewStatuses.published",
+  pending_moderation: "adminFull.report.reviewStatuses.pending_moderation",
+  rejected: "adminFull.report.reviewStatuses.rejected",
+  hidden: "adminFull.report.reviewStatuses.hidden",
+  hidden_by_admin: "adminFull.report.reviewStatuses.hidden_by_admin",
+  retracted_by_author: "adminFull.report.reviewStatuses.retracted_by_author",
+  withdrawn: "adminFull.report.reviewStatuses.withdrawn",
 };
 
 export function isHighPriorityReportType(type: ReportFeedbackType): boolean {
@@ -145,15 +133,19 @@ function formatTargetStatusLabel(
     return null;
   }
   if (targetType === "job") {
-    return JOB_STATUS_KEYS[status] ? t(JOB_STATUS_KEYS[status]) : "Không xác định";
+    return JOB_STATUS_KEYS[status] ? t(JOB_STATUS_KEYS[status]) : t("adminFull.common.unknown");
   }
   if (targetType === "organization") {
-    return ORG_VERIFICATION_KEYS[status] ? t(ORG_VERIFICATION_KEYS[status]) : "Không xác định";
+    return ORG_VERIFICATION_KEYS[status]
+      ? t(ORG_VERIFICATION_KEYS[status])
+      : t("adminFull.common.unknown");
   }
   if (targetType === "review") {
-    return REVIEW_STATUS_LABELS[status] ?? "Không xác định";
+    return REVIEW_STATUS_KEYS[status]
+      ? t(REVIEW_STATUS_KEYS[status])
+      : t("adminFull.common.unknown");
   }
-  return "Không xác định";
+  return t("adminFull.common.unknown");
 }
 
 function getTargetStatusVariant(
@@ -216,6 +208,7 @@ export function ReportDetailDrawer({
   onBulkClosed,
 }: ReportDetailDrawerProps) {
   const t = useT();
+  const locale = useLocale();
   if (!item || !draft) {
     return null;
   }
@@ -229,7 +222,7 @@ export function ReportDetailDrawer({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant={isHighPriority ? "danger" : "sky"}>
-                {REPORT_TYPE_LABELS[item.type]}
+                {getReportTypeLabel(item.type, t)}
               </Badge>
               <Badge variant={getReportStatusBadgeVariant(item.status)}>
                 {getReportStatusLabel(item.status, t)}
@@ -244,7 +237,7 @@ export function ReportDetailDrawer({
           </div>
 
           <SheetTitle className="line-clamp-2">
-            {item.targetTitle ?? REPORT_TYPE_LABELS[item.type]}
+            {item.targetTitle ?? getReportTypeLabel(item.type, t)}
           </SheetTitle>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
@@ -254,7 +247,7 @@ export function ReportDetailDrawer({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>{item.reporterName ?? "Khách (chưa đăng nhập)"}</span>
+              <span>{item.reporterName ?? t("adminFull.report.guestReporter")}</span>
             </span>
             {item.reporterEmail ? (
               <span className="inline-flex items-center gap-1 font-mono text-[var(--text-secondary)]">
@@ -278,7 +271,7 @@ export function ReportDetailDrawer({
             {isCompletedFallback ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--status-success)]/25 bg-[var(--status-success-soft)] px-3 py-2 text-xs text-[var(--status-success-text)]">
                 <span className="font-medium">
-                  Phiếu báo cáo này đã chuyển khỏi danh sách hiện tại.
+                  {t("adminFull.report.completedFallback")}
                 </span>
                 <div className="flex items-center gap-2">
                   {hasNextAvailable ? (
@@ -351,14 +344,15 @@ export function ReportDetailDrawer({
                       "h-8 shrink-0 text-xs",
                     )}
                   >
-                    <span>Mở trong Kiểm duyệt</span>
+                    <span>{t("adminFull.report.openInModeration")}</span>
                     <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 ) : null}
               </div>
             ) : item.targetType ? (
               <p className="text-xs text-[var(--text-muted)]">
-                Đối tượng: {formatAuditTargetType(item.targetType)}
+                {t("adminFull.report.targetPrefix")}{" "}
+                {formatAuditTargetType(item.targetType, locale)}
                 {item.targetId ? ` ${formatShortUuid(item.targetId)}` : ""}
               </p>
             ) : null}
@@ -379,18 +373,21 @@ export function ReportDetailDrawer({
 
             {item.resolvedAt ? (
               <p className="text-xs text-[var(--text-muted)]">
-                Xử lý bởi{" "}
+                {t("adminFull.report.resolvedByPrefix")}{" "}
                 <span className="font-medium text-[var(--text-secondary)]">
                   {item.resolvedByName ?? item.resolvedByEmail ?? "Admin"}
                 </span>{" "}
-                lúc <span className="tabular-nums">{formatVnDateTime(item.resolvedAt)}</span>
+                {t("adminFull.report.resolvedAtPrefix")}{" "}
+                <span className="tabular-nums">{formatVnDateTime(item.resolvedAt)}</span>
               </p>
             ) : null}
 
             <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
                 <div className="flex flex-col gap-1.5 sm:col-span-5">
-                  <Label htmlFor={`report-status-${item.id}`}>Trạng thái xử lý</Label>
+                  <Label htmlFor={`report-status-${item.id}`}>
+                    {t("adminFull.report.handlingStatusLabel")}
+                  </Label>
                   <select
                     id={`report-status-${item.id}`}
                     value={draft.status}
@@ -423,7 +420,7 @@ export function ReportDetailDrawer({
                         resolutionNotePlain: event.target.value,
                       })
                     }
-                    placeholder="Ghi chú hướng xử lý hoặc kết quả xác minh..."
+                    placeholder={t("adminFull.report.resolutionPlaceholder")}
                   />
                 </div>
               </div>
