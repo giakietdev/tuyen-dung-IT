@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.14-C Full EN/VI UI Remediation & TSX Static Guardrail — DONE & LIVE**) · **Production Live:** `main` (`e6aafeb`, **v2.14-C LIVE**, deploy `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.14-C LIVE 100% trên `https://vnitjobs.me` (`main @ e6aafeb` · `0` DB migrations · `3,695/3,695` khóa song ngữ VI/EN parity 100% · `190/191` file `src/**/*.tsx` sạch 0 dấu VN qua TypeScript AST CI Guardrail · `93/93` files · `697/697` tests PASS · `build` PASS · Local Playwright Visual QA 9/9 màn EN PASS · Live Smoke `11/11` PASS · Vercel Runtime Logs `0` lỗi)**
+- **Nhánh đang phát triển:** `v2` (**v2.15 Performance & Instant Interaction — DONE & LIVE**) · **Production Live:** `main` (`09b6ffa`, **v2.15 LIVE**, deploy `dpl_AVQmmeM8xvrEEhD28HZipeJdaifM`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.15 LIVE 100% trên `https://vnitjobs.me` (`main @ 09b6ffa` · `0` DB migrations · `0` npm deps · `/` JS decoded giảm `-45.5%` `1,257KB → 685.1KB`, largest chunk `-47.9%` `430.9KB → 224.5KB`, SPA `/`→`/search` `94ms` & `/search`→`/jobs/[slug]` `365ms`, `0` `/jobs/*` prefetches · `96/96` files · `711/711` tests PASS · `build` PASS · Live Smoke `11/11` PASS · Vercel Runtime Logs `0` lỗi)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0006`, **46/46 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0006`, `46/46 RLS`, `7/7` Drizzle ledger)**
 
 ## Tiến Độ Milestone 1
@@ -585,3 +585,26 @@ Triển khai qua `/swarm` 3 tracks song song (`i18n2-ws`, `i18n2-admin`, `i18n2-
 - **Production Cutover LIVE (`main @ e6aafeb`, `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`, `READY` `66s`, `sin1`, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
   - Live Smoke `https://vnitjobs.me` (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` VI (`lang="vi"`) & EN (`lang="en"`) `200`, `/search` / `/companies` / `/salary` EN `200`, `/auth/sign-in` EN `200` + `noindex, nofollow`, `/workspace` & `/admin` & `/candidate/cvs/builder` unauth `307` + `X-Robots-Tag: noindex, nofollow`, `POST /api/ai/copilot` EN `200`, `0` raw i18n keys.
   - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.15 Performance & Instant Interaction (`v2` → `main` · `0` DB Migration · `0` npm Deps) — `DONE (LIVE)`
+
+Triển khai qua `/swarm` 3 tracks tách file 100% (`v215-i18n`, `v215-server`, `v215-inp`) + Verifier độc lập (`v215-verifier`) (`3fc5a78..7fa0762`, **3 atomic commits** trên nhánh `v2`, `0` DB migrations, `0` npm dependencies mới, giữ nguyên `\$0/tháng`):
+
+- **i18n Client Bundle Diet & O(1) Lookup (`3fc5a78`):** Tách `src/lib/i18n-core.ts` (zero JSON imports) & `src/lib/i18n-namespaces.ts`, tiền trải phẳng (pre-flatten) `vi.json`/`en.json` thành bảng tra cứu O(1), chuyển `LocaleProvider` + `LocaleNamespaceProvider` sang Server-Sliced theo 5 layout (`root`, `auth`, `candidate`, mới `workspace/layout.tsx`, `admin`), rút sạch `@/lib/i18n` khỏi toàn bộ 8 client components còn sót + đăng ký fallback translator tại `vitest.setup.ts`, khóa chống tái phát bằng `tests/unit/v215-i18n-bundle-guard.test.ts` (AST 0 client value-import + 100% coverage + trần `<= 95 KB`).
+- **Per-Request `React.cache()` Dedup, 8 Instant `loading.tsx` Skeletons & Hero Composite Fix (`d991598`):** Thêm `getOptionalRequestSession()` với fast-path `0ms` cho khách chưa có session cookie (`getSessionCookie`), bọc `React.cache()` cho `requireSession`/`requireOrgMember` (default headers) và `getPublicJobBySlug`/`getPublicCompanyBySlug`/`getSkillBySlug`/`searchPublicJobs` chống gọi đôi DB giữa `generateMetadata` & `Page`, thêm `8` file `loading.tsx` skeleton sạch, nâng `MAINTENANCE_RAM_CACHE_TTL_MS` từ `10s → 30s`, gỡ `backdrop-blur-*` trên Hero `src/app/page.tsx` đè nền `.vn-daylight-mesh`, và thêm `tests/unit/v215-server-cache.test.ts`.
+- **INP Reflow Fix, Lazy Drawers/`authClient` & Prefetch Storm Containment (`7fa0762`):** Thay `void bar.offsetWidth` forced reflow trong `RouteProgressBar` bằng tracked `requestAnimationFrame`, tách `LazyCopilotDrawer` (giữ `⌘K`, `vnitjobs:open-copilot` `{ prompt }`, và hover/focus `preloadCopilotDrawer()`), lazy-load `JobCompareDrawer`, `JobCompareTray`, `LoginWelcomeSplash`, và `authClient` (chỉ nạp khi bấm Sign Out), đặt `prefetch={false}` trên `JobCard`, kèm `tests/unit/v215-inp-guards.test.ts`.
+
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.15 (`v2 @ 7fa0762` → `main @ 09b6ffa`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings).
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors).
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**96/96 test files · 711/711 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, **6/6** `v213-i18n-parity.test.ts`, và `+14` test guardrail mới `v215-*`).
+- `pnpm build` (`next build`): **PASS** (`0` errors, `4.8s` compile, `12/12` static pages).
+- **Production Cutover LIVE (`main @ 09b6ffa`, `dpl_AVQmmeM8xvrEEhD28HZipeJdaifM`, `READY` `102s`, `sin1`, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live HTTP & API Smoke (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/companies`, `/salary`, `/auth/sign-in` `200`, `/workspace` & `/admin` & `/candidate/cvs/builder` `307`, `POST /api/ai/copilot` EN `200` (`source: "gemini"`).
+  - Live Playwright Before (`v2.14-C`) → After (`v2.15`) trên `https://vnitjobs.me`:
+    - `/` JS decoded: `1,257.0 KB` → **`685.1 KB`** (**`-45.5%`**) · transfer: `388.1 KB` → **`213.7 KB`** (**`-44.9%`**) · largest chunk: `430.9 KB` → **`224.5 KB`** (`react-dom`, **`-47.9%`**) · JS files: `21 → 16` · `backdropCount`: `6 → 3`.
+    - SPA nav: `/` → `/search` **`94 ms`** (`375–683 ms` trước đó), `/search` → `/jobs/[slug]` **`365 ms`** (`1,378 ms` trước đó — **nhanh gấp 3.8x**), `/search` `/jobs/*` prefetches **`0`**.
+    - EN switch & integrity: `lang="en"`, **`0` raw keys**, **`0` console errors**, **`0` page errors**, **`0` HTTP 5xx**.
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_AVQmmeM8xvrEEhD28HZipeJdaifM`): **`0` bản ghi lỗi**.
