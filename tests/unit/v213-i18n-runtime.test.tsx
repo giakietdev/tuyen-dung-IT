@@ -11,6 +11,11 @@ import {
 import { formatCityLabel, getLocationBySlug, getLocationDisplayName } from "@/lib/locations";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { getPortfolioDemoBadgeLabel } from "@/lib/demo-showcase";
+import { formatAuditAction, formatAuditTargetType } from "@/features/admin/audit-formatters";
+import { getModerationReasonPresets } from "@/features/admin/ai-types";
+import { translateAuthError } from "@/features/auth/error-messages";
+import { getCvTemplateLabels } from "@/features/candidate/cvs/builder-types";
+import { CV_TEMPLATE_IDS } from "@/lib/constants";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { PublicShell } from "@/components/layouts/public-shell";
@@ -185,6 +190,79 @@ describe("VN.ITJobs v2.13 — Localized Formatters & Demo Badge", () => {
   it("returns localized portfolio demo badge labels", () => {
     expect(getPortfolioDemoBadgeLabel("en")).toBe("Demo");
     expect(getPortfolioDemoBadgeLabel("vi")).toBe("Mẫu minh họa");
+  });
+
+  it("returns English strings with zero Vietnamese diacritics for admin, auth, and CV builder helpers", () => {
+    const vnDiacriticRe =
+      /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
+
+    const auditActions = [
+      "admin.job.approved",
+      "admin.organization.rejected",
+      "admin.user.sanction_applied",
+      "admin.security.step_up_verified",
+      "job.publish",
+      "ats_applicants_csv_exported",
+    ] as const;
+    for (const action of auditActions) {
+      const display = formatAuditAction(action, "en");
+      expect(display.label.length).toBeGreaterThan(0);
+      expect(vnDiacriticRe.test(display.label)).toBe(false);
+    }
+    for (const targetType of ["organization", "job", "review", "user"] as const) {
+      const label = formatAuditTargetType(targetType, "en");
+      expect(label.length).toBeGreaterThan(0);
+      expect(vnDiacriticRe.test(label)).toBe(false);
+    }
+
+    const presetPairs = [
+      ["organization", "reject"],
+      ["organization", "suspend"],
+      ["job", "reject"],
+      ["job", "hide"],
+      ["review", "approve"],
+      ["review", "reject"],
+      ["review", "hide"],
+      ["review", "restore"],
+    ] as const;
+    for (const [target, decision] of presetPairs) {
+      const presets = getModerationReasonPresets(target, decision, "en");
+      expect(presets.length).toBeGreaterThan(0);
+      for (const preset of presets) {
+        expect(preset.label.length).toBeGreaterThan(0);
+        expect(preset.text.length).toBeGreaterThan(0);
+        expect(vnDiacriticRe.test(preset.label)).toBe(false);
+        expect(vnDiacriticRe.test(preset.text)).toBe(false);
+      }
+    }
+
+    const authErrors = [
+      { code: "INVALID_EMAIL_OR_PASSWORD" },
+      { code: "USER_ALREADY_EXISTS" },
+      { code: "OTP_EXPIRED" },
+      { code: "ACCOUNT_NOT_LINKED" },
+      { code: "ACCOUNT_SUSPENDED" },
+      { message: "Too many requests" },
+      { status: 403 },
+      { status: 500 },
+      null,
+    ];
+    for (const err of authErrors) {
+      const msg = translateAuthError(err, undefined, "en");
+      expect(msg.length).toBeGreaterThan(0);
+      expect(vnDiacriticRe.test(msg)).toBe(false);
+    }
+
+    for (const templateId of CV_TEMPLATE_IDS) {
+      const labels = getCvTemplateLabels(templateId, "en");
+      expect(labels.name.length).toBeGreaterThan(0);
+      expect(labels.subtitle.length).toBeGreaterThan(0);
+      expect(labels.bestFor.length).toBeGreaterThan(0);
+      expect(labels.name.startsWith("cvBuilder.")).toBe(false);
+      expect(vnDiacriticRe.test(labels.name)).toBe(false);
+      expect(vnDiacriticRe.test(labels.subtitle)).toBe(false);
+      expect(vnDiacriticRe.test(labels.bestFor)).toBe(false);
+    }
   });
 });
 

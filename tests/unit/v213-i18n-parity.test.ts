@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import enMessages from "@/messages/en.json";
 import viMessages from "@/messages/vi.json";
@@ -59,6 +60,64 @@ function extractPlaceholders(template: string): string[] {
 
 const VIETNAMESE_DIACRITIC_RE =
   /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
+
+/**
+ * Only files whose static server-rendered asset is intentionally Vietnamese-first
+ * (social preview card image) may be listed here. Never add interactive UI `.tsx` files.
+ */
+const TSX_VIETNAMESE_ALLOWLIST: ReadonlySet<string> = new Set([
+  "src/app/opengraph-image.tsx",
+]);
+
+function collectTsxCommentRanges(
+  source: string,
+  sourceFile: ts.SourceFile,
+  node: ts.Node,
+  out: ts.CommentRange[]
+): void {
+  const leading = ts.getLeadingCommentRanges(source, node.pos);
+  if (leading) {
+    out.push(...leading);
+  }
+  const trailing = ts.getTrailingCommentRanges(source, node.end);
+  if (trailing) {
+    out.push(...trailing);
+  }
+  for (const child of node.getChildren(sourceFile)) {
+    collectTsxCommentRanges(source, sourceFile, child, out);
+  }
+}
+
+/**
+ * Strips all JS/TS/JSX comments (`// ...`, `/* ... *\/`, `{/* ... *\/}`) using the TypeScript
+ * TSX AST so string literals (e.g. `https://...`, `accept="image/*"`) and JSX text with
+ * apostrophes remain intact while preserving original line numbers.
+ */
+function stripTsxComments(source: string, fileName: string): string {
+  const sourceFile = ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX
+  );
+  const ranges: ts.CommentRange[] = [];
+  collectTsxCommentRanges(source, sourceFile, sourceFile, ranges);
+
+  if (ranges.length === 0) {
+    return source;
+  }
+
+  const chars = source.split("");
+  for (const range of ranges) {
+    for (let i = range.pos; i < range.end; i += 1) {
+      if (chars[i] !== "\n") {
+        chars[i] = " ";
+      }
+    }
+  }
+  return chars.join("");
+}
 
 describe("VN.ITJobs v2.13 — i18n Dictionary Parity & Anti-Regression Guards", () => {
   const viFlat = flattenLeafMessages(viMessages);
@@ -189,5 +248,39 @@ describe("VN.ITJobs v2.13 — i18n Dictionary Parity & Anti-Regression Guards", 
 
     expect(totalStaticCalls).toBeGreaterThan(500);
     expect(danglingKeys).toEqual([]);
+  });
+
+  it("forbids hardcoded Vietnamese diacritics in non-comment code across every `src/**/*.tsx` file (except explicit allowlist)", () => {
+    const tsxFiles = walkSourceFiles(SRC_ROOT, new Set([".tsx"]));
+    expect(tsxFiles.length).toBeGreaterThan(150);
+
+    const violations: Array<{ file: string; line: number; snippet: string }> = [];
+    let scannedCount = 0;
+
+    for (const absPath of tsxFiles) {
+      const relPath = path.relative(REPO_ROOT, absPath).replace(/\\/g, "/");
+      if (TSX_VIETNAMESE_ALLOWLIST.has(relPath)) {
+        continue;
+      }
+
+      scannedCount += 1;
+      const rawSource = fs.readFileSync(absPath, "utf8");
+      const stripped = stripTsxComments(rawSource, relPath);
+      const lines = stripped.split(/\r?\n/);
+
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i] ?? "";
+        if (VIETNAMESE_DIACRITIC_RE.test(line)) {
+          violations.push({
+            file: relPath,
+            line: i + 1,
+            snippet: line.trim().slice(0, 140),
+          });
+        }
+      }
+    }
+
+    expect(scannedCount).toBe(tsxFiles.length - TSX_VIETNAMESE_ALLOWLIST.size);
+    expect(violations).toEqual([]);
   });
 });
