@@ -321,6 +321,52 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
         role: "owner",
       });
 
+      // Seed 2 past closed_manual graduated jobs (45d ago) so this org is Trust-Graduated
+      // without consuming active slots or the 30-day monthly publish cap
+      const graduatedAt = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+      await db.insert(jobs).values([
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #1",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-1`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 1 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #2",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-2`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 2 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+      ]);
+
       setActiveRequestHeaders(owner.headers);
 
       // 1. Deterministic scam job persisted per jobId on publish
@@ -580,6 +626,52 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
         role: "owner",
       });
 
+      // Seed 2 past closed_manual graduated jobs (45d ago) so this org is Trust-Graduated
+      // without consuming active slots or the 30-day monthly publish cap
+      const graduatedAt = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+      await db.insert(jobs).values([
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #1",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-1`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 1 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #2",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-2`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 2 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+      ]);
+
       setActiveRequestHeaders(owner.headers);
 
       // Publish 4 initial jobs -> active = 4/5, monthly = 4/10
@@ -728,6 +820,52 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
         role: "owner",
       });
 
+      // Seed 2 past closed_manual graduated jobs (45d ago) so this org is Trust-Graduated
+      // without consuming active slots or the 30-day monthly publish cap
+      const graduatedAt = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+      await db.insert(jobs).values([
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #1",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-1`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 1 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #2",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-2`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 2 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+      ]);
+
       setActiveRequestHeaders(owner.headers);
       const scamDraft = await createWorkspaceJobAction(
         org.slug,
@@ -763,6 +901,52 @@ describe("Task 3: Scam Moderation, Employer Job Posting, Free Quota, Role Lock &
         userId: owner.user.id,
         role: "owner",
       });
+
+      // Seed 2 past closed_manual graduated jobs (45d ago) so this org is Trust-Graduated
+      // without consuming active slots or the 30-day monthly publish cap
+      const graduatedAt = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+      await db.insert(jobs).values([
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #1",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-1`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 1 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #2",
+          slug: `t3-grad-${TEST_RUN_ID}-${crypto.randomUUID().slice(0, 6)}-2`,
+          level: "senior",
+          workingForm: "hybrid",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 2 for quota test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+      ]);
 
       setActiveRequestHeaders(owner.headers);
 

@@ -34,6 +34,11 @@ import {
   type OrganizationQuotaSnapshot,
 } from "@/features/admin/ops-service";
 import type { ReportFeedbackStatus, ReportFeedbackType } from "@/db/schema";
+import {
+  lookupAdminOrgVietQr,
+  type AdminOrgVietQrLookupInput,
+  type AdminOrgVietQrLookupResult,
+} from "@/features/admin/vietqr-admin-service";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
 import { extractTrustedClientIp } from "@/lib/request-ip";
@@ -354,5 +359,20 @@ export async function submitContactFeedbackAction(
     return result;
   } catch (error) {
     return handleOpsActionError(error, "submitContactFeedbackAction");
+  }
+}
+
+export async function lookupAdminOrgVietQrAction(
+  input: AdminOrgVietQrLookupInput
+): Promise<AdminOrgVietQrLookupResult> {
+  try {
+    const reqHeaders = await resolveRequestHeaders();
+    const session = await requirePlatformAdmin({ headers: reqHeaders });
+    return await lookupAdminOrgVietQr({
+      actorUserId: session.user.id,
+      organizationId: input.organizationId,
+    });
+  } catch (error) {
+    return handleOpsActionError(error, "lookupAdminOrgVietQrAction");
   }
 }

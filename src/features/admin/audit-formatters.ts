@@ -22,6 +22,32 @@ const AUDIT_ACTION_MAP: Record<string, AuditActionDisplay> = {
   "admin.user.banned": { label: "Tạm khóa tài khoản người dùng", variant: "danger" },
   "admin.user.unbanned": { label: "Mở khóa tài khoản người dùng", variant: "success" },
   "admin.user.role_updated": { label: "Cập nhật vai trò hệ thống", variant: "warning" },
+  "admin.user.sanction_applied": { label: "Áp dụng hạn chế theo phạm vi", variant: "danger" },
+  "admin.user.sanction_revoked": { label: "Gỡ bỏ hạn chế theo phạm vi", variant: "success" },
+  "admin.security.step_up_verified": {
+    label: "Xác thực lại 2FA quản trị (Step-Up)",
+    variant: "sky",
+  },
+  "admin.filter_rule.created": { label: "Thêm luật lọc kiểm duyệt", variant: "success" },
+  "admin.filter_rule.updated": { label: "Cập nhật luật lọc kiểm duyệt", variant: "warning" },
+  "admin.filter_rule.deleted": { label: "Xóa luật lọc kiểm duyệt", variant: "danger" },
+  "admin.settings.trust_graduation_updated": {
+    label: "Cập nhật ngưỡng duyệt tin doanh nghiệp mới",
+    variant: "warning",
+  },
+  "admin.system.maintenance_updated": {
+    label: "Cập nhật chế độ bảo trì hệ thống",
+    variant: "danger",
+  },
+  "system.user.ban_expired": { label: "Tự động hết hạn khóa tài khoản", variant: "success" },
+  "system.user.sanction_expired": {
+    label: "Tự động hết hạn chế tài phạm vi",
+    variant: "success",
+  },
+  "system.job.report_threshold_alerted": {
+    label: "Cảnh báo tin tuyển dụng đạt ngưỡng báo cáo",
+    variant: "warning",
+  },
   "admin.review.approved": { label: "Phê duyệt đánh giá công ty", variant: "success" },
   "admin.review.rejected": { label: "Từ chối đánh giá công ty", variant: "danger" },
   "admin.review.hidden": { label: "Tạm ẩn đánh giá công ty", variant: "warning" },
@@ -69,6 +95,10 @@ const AUDIT_TARGET_TYPE_MAP: Record<string, string> = {
   user: "Người dùng",
   application: "Đơn ứng tuyển",
   offer: "Thư mời nhận việc",
+  filter_rule: "Luật lọc kiểm duyệt",
+  user_sanction: "Hạn chế người dùng",
+  platform_setting: "Cài đặt hệ thống",
+  admin_security: "Bảo mật quản trị",
 };
 
 function inferAuditVariant(action: string): AuditBadgeVariant {

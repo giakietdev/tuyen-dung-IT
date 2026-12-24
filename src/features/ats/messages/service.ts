@@ -25,6 +25,10 @@ import {
 } from "@/features/ats/messages/schemas";
 import { ForbiddenError, type OrgAccessContext } from "@/features/auth/guards";
 import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
+import {
+  formatSanctionBlockMessage,
+  getActiveUserSanction,
+} from "@/features/moderation/sanctions-gate";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { broadcastRealtimeEvent } from "@/lib/realtime";
 
@@ -61,6 +65,20 @@ export async function sendCandidateApplicationMessage(
     );
   }
   const input = parsed.data;
+
+  const chatSanction = await getActiveUserSanction(userId, "chat_mute", now);
+  if (chatSanction) {
+    throw new AtsMessageServiceError(
+      formatSanctionBlockMessage(chatSanction),
+      403,
+      "USER_SANCTIONED_CHAT_MUTE",
+      {
+        sanctionId: chatSanction.id,
+        scope: chatSanction.scope,
+        expiresAt: chatSanction.expiresAt?.toISOString() ?? null,
+      }
+    );
+  }
 
   const [app] = await db
     .select({
@@ -269,6 +287,20 @@ export async function sendWorkspaceApplicationMessage(
     );
   }
   const input = parsed.data;
+
+  const chatSanction = await getActiveUserSanction(ctx.session.user.id, "chat_mute", now);
+  if (chatSanction) {
+    throw new AtsMessageServiceError(
+      formatSanctionBlockMessage(chatSanction),
+      403,
+      "USER_SANCTIONED_CHAT_MUTE",
+      {
+        sanctionId: chatSanction.id,
+        scope: chatSanction.scope,
+        expiresAt: chatSanction.expiresAt?.toISOString() ?? null,
+      }
+    );
+  }
 
   const [app] = await db
     .select({

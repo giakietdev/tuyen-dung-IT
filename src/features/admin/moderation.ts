@@ -22,6 +22,7 @@ import {
   type GeminiScamClient,
   type ScamEvaluationResult,
 } from "@/features/ai/scam-moderation";
+import { scanTextAgainstDynamicRules } from "@/features/moderation/filter-rules-service";
 import { notifyCompanyFollowersOfNewJob } from "@/features/notifications/job-events";
 import { refreshSkillJobCountsForJobs } from "@/features/trust-metrics/service";
 import {
@@ -389,17 +390,38 @@ async function evaluateReactivationScamNeed(
     .where(eq(jobScreeningQuestions.jobId, job.id))
     .orderBy(asc(jobScreeningQuestions.sortOrder));
 
+  const descriptionPlain = stripHtmlToPlainText(job.descriptionHtml);
+  const screeningQuestions = questionRows.map((row) => row.questionText);
   const deterministic = runDeterministicScamScan({
     title: job.title,
-    descriptionPlain: stripHtmlToPlainText(job.descriptionHtml),
+    descriptionPlain,
     benefits: job.benefits,
-    screeningQuestions: questionRows.map((row) => row.questionText),
+    screeningQuestions,
   });
 
   if (deterministic.riskLevel === "high") {
     return {
       requiresModeration: true,
       reason: `Phát hiện từ khóa rủi ro lừa đảo (${deterministic.matchedRules.join(", ")}); tin được chuyển sang hàng đợi kiểm duyệt.`,
+    };
+  }
+
+  const combinedText = [
+    job.title,
+    descriptionPlain,
+    ...job.benefits,
+    ...screeningQuestions,
+  ]
+    .filter((segment) => Boolean(segment && segment.trim().length > 0))
+    .join(" ");
+
+  const dynamicScan = await scanTextAgainstDynamicRules(combinedText);
+  if (dynamicScan.matches.length > 0) {
+    return {
+      requiresModeration: true,
+      reason:
+        dynamicScan.reasons.join(" ") ||
+        "Nội dung tin tuyển dụng khớp quy tắc bộ lọc kiểm duyệt động; tin được chuyển sang hàng đợi kiểm duyệt.",
     };
   }
 

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { AuthGuardError, requirePlatformAdmin } from "@/features/auth/guards";
+import { requireAdminStepUp } from "@/features/admin/step-up-service";
 import {
   adminHideJob,
   adminRestoreJob,
@@ -165,6 +166,7 @@ export async function suspendOrganizationAction(
   try {
     const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
+    await requireAdminStepUp(session);
     const meta = extractRequestConsentMeta(reqHeaders);
     const parsed = suspendOrganizationSchema.safeParse(input);
     if (!parsed.success) {

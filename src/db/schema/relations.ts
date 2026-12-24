@@ -32,7 +32,15 @@ import {
   jobSkills,
   skills,
 } from "./jobs";
-import { aiAnalysisCache, auditLogs, notifications, reportsFeedbacks } from "./ops";
+import {
+  aiAnalysisCache,
+  auditLogs,
+  moderationFilterRules,
+  notifications,
+  platformSettings,
+  reportsFeedbacks,
+  userSanctions,
+} from "./ops";
 import { companyReviewHelpfulVotes, companyReviews } from "./reviews";
 import { companyTrustMetrics, invitations, members, organizations } from "./workspace";
 
@@ -52,6 +60,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   jobAlerts: many(jobAlerts),
   dataConsentLogs: many(dataConsentLogs),
   notifications: many(notifications),
+  sanctions: many(userSanctions, { relationName: "sanctionedUser" }),
 }));
 
 export const sessionsRelations = relations(sessions, ({ one }) => ({
@@ -372,6 +381,45 @@ export const reportsFeedbacksRelations = relations(reportsFeedbacks, ({ one }) =
   resolvedBy: one(users, {
     fields: [reportsFeedbacks.resolvedByUserId],
     references: [users.id],
+  }),
+}));
+
+export const moderationFilterRulesRelations = relations(moderationFilterRules, ({ one }) => ({
+  createdBy: one(users, {
+    fields: [moderationFilterRules.createdByUserId],
+    references: [users.id],
+    relationName: "filterRuleCreator",
+  }),
+  updatedBy: one(users, {
+    fields: [moderationFilterRules.updatedByUserId],
+    references: [users.id],
+    relationName: "filterRuleUpdater",
+  }),
+}));
+
+export const userSanctionsRelations = relations(userSanctions, ({ one }) => ({
+  user: one(users, {
+    fields: [userSanctions.userId],
+    references: [users.id],
+    relationName: "sanctionedUser",
+  }),
+  createdBy: one(users, {
+    fields: [userSanctions.createdByUserId],
+    references: [users.id],
+    relationName: "sanctionCreator",
+  }),
+  revokedBy: one(users, {
+    fields: [userSanctions.revokedByUserId],
+    references: [users.id],
+    relationName: "sanctionRevoker",
+  }),
+}));
+
+export const platformSettingsRelations = relations(platformSettings, ({ one }) => ({
+  updatedBy: one(users, {
+    fields: [platformSettings.updatedByUserId],
+    references: [users.id],
+    relationName: "platformSettingUpdater",
   }),
 }));
 

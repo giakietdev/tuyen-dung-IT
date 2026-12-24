@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Clock,
   MailCheck,
   MailX,
   RotateCcw,
@@ -26,10 +27,12 @@ import {
   isInteractiveRowTarget,
   type AdminQueueTableHeader,
 } from "@/features/admin/components/admin-queue-primitives";
+import { AdminStepUpDialog } from "@/features/admin/components/admin-step-up-dialog";
 import {
   getPlatformRoleBadge,
   getUserStatusBadge,
   UserDetailDrawer,
+  type ExecuteAdminUserActionOptions,
   type UserRowFeedback,
 } from "@/features/admin/components/user-detail-drawer";
 import {
@@ -124,6 +127,13 @@ export function UserManagementList({
   const [searchInput, setSearchInput] = React.useState(query);
   const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
   const [feedbackByUser, setFeedbackByUser] = React.useState<Record<string, UserRowFeedback>>({});
+  const [pendingStepUp, setPendingStepUp] = React.useState<{
+    userId: string;
+    actionLabel: string;
+    runner: () => Promise<AdminUserServiceResult<object>>;
+    successMessage: string;
+    onSuccess?: () => void;
+  } | null>(null);
 
   const initialTargetUser = targetId
     ? users.find((user) => user.id === targetId) ?? null
@@ -235,12 +245,23 @@ export function UserManagementList({
   async function executeAction<T extends object>(
     userId: string,
     runner: () => Promise<AdminUserServiceResult<T>>,
-    successMessage: string
+    successMessage: string,
+    options?: ExecuteAdminUserActionOptions
   ): Promise<boolean> {
     setBusyUserId(userId);
     try {
       const result = await runner();
       if (!result.ok) {
+        if (result.code === "ADMIN_STEP_UP_REQUIRED") {
+          setPendingStepUp({
+            userId,
+            actionLabel: options?.stepUpActionLabel ?? t("adminStepUp.actions.banUser"),
+            runner: runner as () => Promise<AdminUserServiceResult<object>>,
+            successMessage,
+            onSuccess: options?.onSuccess,
+          });
+          return false;
+        }
         setFeedbackByUser((prev) => ({
           ...prev,
           [userId]: { type: "error", message: result.error },
@@ -259,11 +280,24 @@ export function UserManagementList({
         ...prev,
         [userId]: { type: "success", message: successMessage },
       }));
+      options?.onSuccess?.();
       router.refresh();
       return true;
     } finally {
       setBusyUserId(null);
     }
+  }
+
+  async function handleStepUpVerified() {
+    if (!pendingStepUp) {
+      return;
+    }
+    const pending = pendingStepUp;
+    setPendingStepUp(null);
+    await executeAction(pending.userId, pending.runner, pending.successMessage, {
+      stepUpActionLabel: pending.actionLabel,
+      onSuccess: pending.onSuccess,
+    });
   }
 
   const hasActiveFilters =
@@ -486,6 +520,21 @@ export function UserManagementList({
                   <td className="whitespace-nowrap px-4 py-3">
                     <div className="flex flex-col items-start gap-1">
                       <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                      {user.bannedAt && user.banExpiresAt ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--status-danger-text)] tabular-nums">
+                          <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span>
+                            {t("adminSanctions.banExpiresLabel")}: {formatVnDateTime(user.banExpiresAt)}
+                          </span>
+                        </span>
+                      ) : null}
+                      {(user.activeSanctions?.length ?? 0) > 0 ? (
+                        <Badge variant="warning" className="text-[11px] tabular-nums">
+                          {t("adminSanctions.activeCount", {
+                            count: user.activeSanctions?.length ?? 0,
+                          })}
+                        </Badge>
+                      ) : null}
                       <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                         {user.bannedAt
                           ? formatVnDateTime(user.bannedAt)
@@ -563,6 +612,18 @@ export function UserManagementList({
                         ? t("adminUsers.badges.twoFactorEnabled")
                         : t("adminUsers.badges.twoFactorDisabled")}
                     </Badge>
+                    {user.bannedAt && user.banExpiresAt ? (
+                      <Badge variant="danger" className="text-[11px] tabular-nums">
+                        {t("adminSanctions.banExpiresLabel")}: {formatVnDateTime(user.banExpiresAt)}
+                      </Badge>
+                    ) : null}
+                    {(user.activeSanctions?.length ?? 0) > 0 ? (
+                      <Badge variant="warning" className="text-[11px] tabular-nums">
+                        {t("adminSanctions.activeCount", {
+                          count: user.activeSanctions?.length ?? 0,
+                        })}
+                      </Badge>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2">
@@ -624,6 +685,17 @@ export function UserManagementList({
         onNext={handleDrawerNext}
         onJumpToNextAvailable={handleJumpToNextAvailable}
         onExecuteAction={executeAction}
+      />
+
+      <AdminStepUpDialog
+        open={pendingStepUp !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingStepUp(null);
+          }
+        }}
+        actionLabel={pendingStepUp?.actionLabel}
+        onVerified={handleStepUpVerified}
       />
     </div>
   );

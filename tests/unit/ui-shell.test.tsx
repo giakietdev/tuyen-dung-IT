@@ -362,7 +362,7 @@ describe("WorkspaceShell", () => {
     expect(container.querySelector("button a")).toBeNull();
   });
 
-  it("renders AdminNavLinks 8-tab nav with Duotone SVG icons and tabular-nums counters without font-mono or Sparkles", () => {
+  it("renders AdminNavLinks 9-tab nav with Duotone SVG icons and tabular-nums counters without font-mono or Sparkles", () => {
     const { container } = render(
       <AdminNavLinks
         pendingOrgsCount={3}
@@ -374,8 +374,8 @@ describe("WorkspaceShell", () => {
 
     expect(container.querySelector(".lucide-sparkles")).toBeNull();
     expect(container.querySelector(".font-mono")).toBeNull();
-    expect(container.querySelectorAll("a")).toHaveLength(8);
-    expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(8);
+    expect(container.querySelectorAll("a")).toHaveLength(9);
+    expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(9);
     expect(screen.getByRole("link", { name: /Tổng quan/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Duyệt Công ty/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Duyệt Tin tuyển dụng/i })).toBeInTheDocument();
@@ -384,6 +384,10 @@ describe("WorkspaceShell", () => {
     expect(screen.getByRole("link", { name: /Kỹ năng/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Báo cáo & Góp ý/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Nhật ký kiểm toán/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Cài đặt hệ thống/i })).toHaveAttribute(
+      "href",
+      "/admin/settings",
+    );
     expect(screen.getByText("3").className).toContain("tabular-nums");
     expect(screen.getByText("5").className).toContain("tabular-nums");
     expect(screen.getByText("2").className).toContain("tabular-nums");

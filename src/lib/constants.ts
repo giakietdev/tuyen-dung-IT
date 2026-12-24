@@ -222,3 +222,19 @@ export const NEW_DEVICE_SIGNUP_GRACE_MS = 2 * 60 * 1000;
 export const VIETQR_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const VIETQR_NOT_FOUND_CACHE_TTL_SECONDS = 60 * 60;
 export const VIETQR_TIMEOUT_MS = 5_000;
+
+// v2.14-B Admin Trust Graduation, Dynamic Filters, Timed Sanctions, Step-Up & Maintenance SSOT Constants
+export const DEFAULT_FIRST_N_JOBS_REQUIRE_REVIEW = 2;
+export const MAX_FIRST_N_JOBS_REQUIRE_REVIEW = 20;
+export const MODERATION_FILTER_CACHE_TTL_SECONDS = 600;
+export const MODERATION_FILTER_SMART_UNACCENT_MIN_CHARS = 6;
+export const JOB_REPORT_AUTO_ALERT_THRESHOLD = 3;
+export const JOB_REPORT_ALERT_DEDUPE_SECONDS = 86_400;
+export const ADMIN_STEP_UP_TTL_SECONDS = 900;
+export const ADMIN_STEP_UP_USED_CODE_TTL_SECONDS = 90;
+export const MAINTENANCE_REDIS_KEY = "vnitjobs:maintenance" as const;
+export const MAINTENANCE_RAM_CACHE_TTL_MS = 10_000;
+export const MAINTENANCE_FETCH_TIMEOUT_MS = 800;
+export const MAINTENANCE_DEFAULT_RETRY_AFTER_SECONDS = 300;
+export const SANCTION_DURATION_PRESETS = ["24h", "7d", "30d", "permanent"] as const;
+export type SanctionDurationPreset = (typeof SANCTION_DURATION_PRESETS)[number];

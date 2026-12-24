@@ -59,6 +59,11 @@ import {
   listOrganizationsForAdmin,
   listRecentAuditLogs,
 } from "@/features/admin/queries";
+import {
+  grantAdminStepUpForTests,
+  resetAdminStepUpMemoryForTests,
+} from "@/features/admin/step-up-service";
+import { requirePlatformAdmin } from "@/features/auth/guards";
 import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
 import { buildSitemapIndexXml } from "@/features/seo/sitemaps";
 
@@ -533,11 +538,15 @@ describe("Admin 2FA Moderation Actions, Employer Reactivation Safety & Audit Log
     });
     expect(badReject.ok).toBe(false);
 
+    const adminSession = await requirePlatformAdmin({ headers: adminUser.headers });
+    grantAdminStepUpForTests(adminSession);
+
     const suspendRes = await suspendOrganizationAction({
       organizationId: pendingOrg.id,
       reason: "Tạm khóa kiểm tra vi phạm",
     });
     expect(suspendRes).toEqual({ ok: true });
+    resetAdminStepUpMemoryForTests();
 
     const unbanRes = await unbanOrganizationAction({
       organizationId: pendingOrg.id,

@@ -23,11 +23,23 @@ vi.mock("next/navigation", () => ({
 const mockBanUser = vi.fn();
 const mockUnbanUser = vi.fn();
 const mockUpdateUserRole = vi.fn();
+const mockApplySanction = vi.fn();
+const mockRevokeSanction = vi.fn();
+const mockVerifyStepUp = vi.fn();
 
 vi.mock("@/features/admin/users-actions", () => ({
   banUserAction: (...args: unknown[]) => mockBanUser(...args),
   unbanUserAction: (...args: unknown[]) => mockUnbanUser(...args),
   updateUserPlatformRoleAction: (...args: unknown[]) => mockUpdateUserRole(...args),
+}));
+
+vi.mock("@/features/admin/sanctions-actions", () => ({
+  applyUserSanctionAction: (...args: unknown[]) => mockApplySanction(...args),
+  revokeUserSanctionAction: (...args: unknown[]) => mockRevokeSanction(...args),
+}));
+
+vi.mock("@/features/admin/step-up-actions", () => ({
+  verifyAdminStepUpAction: (...args: unknown[]) => mockVerifyStepUp(...args),
 }));
 
 const mockCreateSkill = vi.fn();
@@ -163,6 +175,7 @@ describe("v2.9-B UserManagementList & UserDetailDrawer (RBAC Gating, 2FA Warning
     await waitFor(() => {
       expect(mockBanUser).toHaveBeenCalledWith({
         userId: SAMPLE_USERS[2]!.id,
+        duration: "permanent",
         reason: expect.stringContaining("tin nhắn rác"),
       });
     });
@@ -229,6 +242,135 @@ describe("v2.9-B UserManagementList & UserDetailDrawer (RBAC Gating, 2FA Warning
         userId: SAMPLE_USERS[2]!.id,
         nextRole: "admin",
         reason: "Cấp quyền kiểm duyệt cho thành viên vận hành mới.",
+      });
+    });
+  });
+
+  it("supports timed ban duration, AdminStepUpDialog retry on ADMIN_STEP_UP_REQUIRED, and soft sanctions apply/revoke", async () => {
+    const sanctionedUsers: AdminUserListItem[] = [
+      ...SAMPLE_USERS.slice(0, 2),
+      {
+        ...SAMPLE_USERS[2]!,
+        activeSanctions: [
+          {
+            id: "44444444-4444-4444-8444-444444444444",
+            scope: "chat_mute",
+            reasonPlain: "Gửi tin nhắn quảng cáo nhiều lần.",
+            startsAt: new Date("2026-07-03T08:00:00.000Z"),
+            expiresAt: new Date("2026-07-10T08:00:00.000Z"),
+            createdAt: new Date("2026-07-03T08:00:00.000Z"),
+          },
+        ],
+      },
+    ];
+
+    mockBanUser
+      .mockResolvedValueOnce({
+        ok: false,
+        error: "Cần xác thực lại mã 2FA (TOTP).",
+        code: "ADMIN_STEP_UP_REQUIRED",
+        statusCode: 403,
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        userId: sanctionedUsers[2]!.id,
+        bannedAt: new Date(),
+        banExpiresAt: new Date("2026-07-10T08:00:00.000Z"),
+        banReason: "Tài khoản phát tán tin nhắn rác.",
+      });
+    mockVerifyStepUp.mockResolvedValue({
+      ok: true,
+      expiresAt: new Date("2026-07-03T08:15:00.000Z").toISOString(),
+      ttlSeconds: 900,
+    });
+    mockRevokeSanction.mockResolvedValue({
+      ok: true,
+      sanctionId: "44444444-4444-4444-8444-444444444444",
+      userId: sanctionedUsers[2]!.id,
+      scope: "chat_mute",
+      revokedAt: new Date(),
+    });
+    mockApplySanction.mockResolvedValue({
+      ok: true,
+      sanction: {
+        id: "55555555-5555-4555-8555-555555555555",
+        userId: sanctionedUsers[2]!.id,
+        scope: "apply_block",
+        reasonPlain: "Spam nộp hồ sơ hàng loạt.",
+        startsAt: new Date(),
+        expiresAt: new Date("2026-07-04T08:00:00.000Z"),
+        createdAt: new Date(),
+      },
+    });
+
+    render(
+      <UserManagementList
+        users={sanctionedUsers}
+        counts={{ all: 3, active: 3, banned: 0, admins: 2 }}
+        currentActorId={sanctionedUsers[0]!.id}
+        currentActorRole="admin"
+        activeStatus="all"
+        activeRole="all"
+        total={3}
+        page={1}
+        pageSize={25}
+      />
+    );
+
+    const tableRegion = screen.getByRole("region", { name: "Danh sách người dùng hệ thống" });
+    const targetRow = tableRegion.querySelector(
+      `tr[data-queue-item-id="${sanctionedUsers[2]!.id}"]`
+    ) as HTMLElement;
+    expect(within(targetRow).getByText("1 hạn chế đang hiệu lực")).toBeInTheDocument();
+
+    fireEvent.click(within(targetRow).getByRole("button", { name: "Chi tiết" }));
+    const drawer = screen.getByRole("dialog");
+
+    // 1. Revoke existing chat_mute sanction
+    expect(within(drawer).getByText("Gửi tin nhắn quảng cáo nhiều lần.")).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Gỡ hạn chế" }));
+    await waitFor(() => {
+      expect(mockRevokeSanction).toHaveBeenCalledWith({
+        sanctionId: "44444444-4444-4444-8444-444444444444",
+      });
+    });
+
+    // 2. Apply apply_block soft sanction
+    fireEvent.change(within(drawer).getByLabelText("Thời hạn áp dụng"), {
+      target: { value: "24h" },
+    });
+    fireEvent.change(within(drawer).getByLabelText("Lý do áp dụng"), {
+      target: { value: "Spam nộp hồ sơ hàng loạt." },
+    });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Áp dụng hạn chế" }));
+    await waitFor(() => {
+      expect(mockApplySanction).toHaveBeenCalledWith({
+        userId: sanctionedUsers[2]!.id,
+        scope: "apply_block",
+        duration: "24h",
+        reason: "Spam nộp hồ sơ hàng loạt.",
+      });
+    });
+
+    // 3. Submit 7d timed ban -> hits ADMIN_STEP_UP_REQUIRED -> opens TOTP dialog -> verifies -> retries banUserAction
+    fireEvent.change(within(drawer).getByLabelText("Thời hạn khóa tài khoản"), {
+      target: { value: "7d" },
+    });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Spam / Lạm dụng" }));
+    fireEvent.click(within(drawer).getByRole("checkbox"));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Tạm khóa tài khoản" }));
+
+    const totpInput = await screen.findByLabelText("Mã xác thực 6 chữ số (TOTP)");
+    fireEvent.change(totpInput, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận & Tiếp tục" }));
+
+    await waitFor(() => {
+      expect(mockVerifyStepUp).toHaveBeenCalledWith({ code: "123456" });
+      expect(mockBanUser).toHaveBeenCalledTimes(2);
+      expect(mockBanUser).toHaveBeenLastCalledWith({
+        userId: sanctionedUsers[2]!.id,
+        duration: "7d",
+        reason: expect.stringContaining("tin nhắn rác"),
       });
     });
   });

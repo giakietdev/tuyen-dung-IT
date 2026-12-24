@@ -1,5 +1,6 @@
 import type { PlatformRole } from "@/db/schema";
 import { APP_DOMAIN, JOB_ALERT_CONFIRM_TTL_HOURS } from "@/lib/constants";
+import { formatVnDateTime } from "@/lib/datetime";
 
 export interface RenderedEmail {
   subject: string;
@@ -1224,6 +1225,7 @@ export interface RenderUserModerationEmailParams {
   recipientName?: string | null;
   decision: UserModerationEmailDecision;
   reasonPlain?: string | null;
+  banExpiresAt?: Date | null;
   newRole?: PlatformRole;
   actionUrl: string;
 }
@@ -1256,17 +1258,38 @@ export function renderUserModerationEmail(
 
   switch (params.decision) {
     case "banned": {
+      const banExpiryLabel = params.banExpiresAt ? formatVnDateTime(params.banExpiresAt) : null;
       subject = "[VN.ITJobs] Tài khoản của bạn đã bị tạm khóa";
       heading = "Tài khoản của bạn đã bị tạm khóa";
       headingColor = "#dc2626";
-      introHtml = `${greetingHtml}tài khoản của bạn trên <strong>VN.ITJobs</strong> hiện đã bị quản trị viên tạm khóa. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và bạn sẽ không thể đăng nhập cho tới khi tài khoản được mở khóa.`;
-      introText = `${greetingText}Tài khoản của bạn trên VN.ITJobs hiện đã bị quản trị viên tạm khóa. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và bạn sẽ không thể đăng nhập cho tới khi tài khoản được mở khóa.`;
-      if (trimmedReason) {
-        detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
-          <strong>Lý do tạm khóa:</strong><br />${escapeMultilinePlainText(trimmedReason)}
-        </div>`;
-        detailTextLines = [`Lý do tạm khóa: ${trimmedReason}`];
+      introHtml = banExpiryLabel
+        ? `${greetingHtml}tài khoản của bạn trên <strong>VN.ITJobs</strong> hiện đã bị quản trị viên tạm khóa có thời hạn đến <strong>${escapeHtml(banExpiryLabel)}</strong>. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và tài khoản sẽ tự động mở khóa sau thời điểm này.`
+        : `${greetingHtml}tài khoản của bạn trên <strong>VN.ITJobs</strong> hiện đã bị quản trị viên tạm khóa. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và bạn sẽ không thể đăng nhập cho tới khi tài khoản được mở khóa.`;
+      introText = banExpiryLabel
+        ? `${greetingText}Tài khoản của bạn trên VN.ITJobs hiện đã bị quản trị viên tạm khóa có thời hạn đến ${banExpiryLabel}. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và tài khoản sẽ tự động mở khóa sau thời điểm này.`
+        : `${greetingText}Tài khoản của bạn trên VN.ITJobs hiện đã bị quản trị viên tạm khóa. Toàn bộ phiên đăng nhập hiện tại đã được thu hồi và bạn sẽ không thể đăng nhập cho tới khi tài khoản được mở khóa.`;
+
+      const detailPartsHtml: string[] = [];
+      if (banExpiryLabel) {
+        detailPartsHtml.push(
+          `<div><strong>Thời hạn tạm khóa:</strong> Đến <strong>${escapeHtml(banExpiryLabel)}</strong> (tự động mở khóa sau thời điểm này)</div>`
+        );
+        detailTextLines.push(
+          `Thời hạn tạm khóa: Đến ${banExpiryLabel} (tự động mở khóa sau thời điểm này)`
+        );
+      } else {
+        detailPartsHtml.push(`<div><strong>Thời hạn tạm khóa:</strong> Vô thời hạn</div>`);
+        detailTextLines.push("Thời hạn tạm khóa: Vô thời hạn");
       }
+      if (trimmedReason) {
+        detailPartsHtml.push(
+          `<div style="margin-top:6px;"><strong>Lý do tạm khóa:</strong><br />${escapeMultilinePlainText(trimmedReason)}</div>`
+        );
+        detailTextLines.push(`Lý do tạm khóa: ${trimmedReason}`);
+      }
+      detailHtml = `<div style="margin:16px 0;padding:14px 16px;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;line-height:1.6;color:#991b1b;">
+        ${detailPartsHtml.join("")}
+      </div>`;
       ctaLabel = "Liên hệ bộ phận hỗ trợ";
       ctaBg = "#1d4ed8";
       break;

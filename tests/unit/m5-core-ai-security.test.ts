@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as healthzGet } from "@/app/api/healthz/route";
 import { runCareerCopilot } from "@/features/ai/copilot";
 import {
@@ -26,6 +26,11 @@ import {
   PDPL_PURGE_BATCH_SIZE,
 } from "@/lib/constants";
 import { renderAccountDeletedEmail } from "@/lib/email-templates";
+import {
+  DEFAULT_MAINTENANCE_STATE,
+  resetMaintenanceRamCacheForTests,
+  setMaintenanceRamCache,
+} from "@/lib/maintenance";
 import {
   checkRateLimit,
   resetInMemoryRateLimitStore,
@@ -299,6 +304,15 @@ describe("renderAccountDeletedEmail", () => {
 });
 
 describe("AGENT_DISCOVERY_LINK_HEADER and proxy() Link attachment", () => {
+  beforeEach(() => {
+    resetMaintenanceRamCacheForTests();
+    setMaintenanceRamCache({ ...DEFAULT_MAINTENANCE_STATE, enabled: false });
+  });
+
+  afterEach(() => {
+    resetMaintenanceRamCacheForTests();
+  });
+
   it("exports all 6 RFC 8288 discovery links", () => {
     expect(AGENT_DISCOVERY_LINK_HEADER).toContain('</.well-known/api-catalog>; rel="api-catalog"');
     expect(AGENT_DISCOVERY_LINK_HEADER).toContain('</openapi.json>; rel="service-desc"');
@@ -312,14 +326,14 @@ describe("AGENT_DISCOVERY_LINK_HEADER and proxy() Link attachment", () => {
     );
   });
 
-  it("attaches Link header on public GET/HEAD responses and omits it on private/API/POST routes", () => {
-    const publicGet = proxy(new NextRequest("https://vnitjobs.me/search?q=go", { method: "GET" }));
+  it("attaches Link header on public GET/HEAD responses and omits it on private/API/POST routes", async () => {
+    const publicGet = await proxy(new NextRequest("https://vnitjobs.me/search?q=go", { method: "GET" }));
     expect(publicGet.headers.get("Link")).toBe(AGENT_DISCOVERY_LINK_HEADER);
 
-    const publicHead = proxy(new NextRequest("https://vnitjobs.me/salary", { method: "HEAD" }));
+    const publicHead = await proxy(new NextRequest("https://vnitjobs.me/salary", { method: "HEAD" }));
     expect(publicHead.headers.get("Link")).toBe(AGENT_DISCOVERY_LINK_HEADER);
 
-    const publicPost = proxy(new NextRequest("https://vnitjobs.me/contact", { method: "POST" }));
+    const publicPost = await proxy(new NextRequest("https://vnitjobs.me/contact", { method: "POST" }));
     expect(publicPost.headers.get("Link")).toBeNull();
 
     const excludedPaths = [
@@ -330,7 +344,7 @@ describe("AGENT_DISCOVERY_LINK_HEADER and proxy() Link attachment", () => {
       "https://vnitjobs.me/candidate/profile",
     ];
     for (const url of excludedPaths) {
-      const res = proxy(new NextRequest(url, { method: "GET" }));
+      const res = await proxy(new NextRequest(url, { method: "GET" }));
       expect(res.headers.get("Link")).toBeNull();
     }
   });

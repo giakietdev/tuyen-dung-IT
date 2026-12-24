@@ -27,6 +27,14 @@ import {
 } from "@/features/ai/scam-moderation";
 import type { OrgAccessContext } from "@/features/auth/guards";
 import {
+  formatSanctionBlockMessage,
+  getActiveUserSanction,
+} from "@/features/moderation/sanctions-gate";
+import {
+  countOrgGraduatedJobs,
+  getFirstNJobsRequireReview,
+} from "@/features/moderation/trust-graduation";
+import {
   notifyApplicantsOfMaterialJobEdit,
   notifyCompanyFollowersOfNewJob,
   type MaterialJobEditField,
@@ -777,6 +785,16 @@ export async function createWorkspaceJob(
 
   const data = parsed.data;
   const now = options.now ?? new Date();
+
+  const activeSanction = await getActiveUserSanction(ctx.session.user.id, "job_post_block", now);
+  if (activeSanction) {
+    throw new WorkspaceJobServiceError(
+      formatSanctionBlockMessage(activeSanction),
+      403,
+      "USER_SANCTIONED_JOB_POST_BLOCK"
+    );
+  }
+
   const sanitizedDescriptionHtml = sanitizeRichHtml(data.descriptionHtml);
   const descriptionPlain = stripHtmlToPlainText(sanitizedDescriptionHtml);
 
@@ -1437,6 +1455,10 @@ function resolvePendingModerationReason(params: {
   scamEvaluation: ScamEvaluationResult;
   verificationStatus: string;
   verifiedEmailDomains: readonly string[];
+  trustGraduation?: {
+    graduatedCount: number;
+    threshold: number;
+  } | null;
 }): string {
   if (params.scamEvaluation.decision !== "allow") {
     return (
@@ -1449,6 +1471,13 @@ function resolvePendingModerationReason(params: {
   }
   if (params.verifiedEmailDomains.length === 0) {
     return "Doanh nghiệp chưa xác minh tên miền email (Verified Domain); tin được chuyển hàng đợi kiểm duyệt.";
+  }
+  if (
+    params.trustGraduation &&
+    params.trustGraduation.threshold > 0 &&
+    params.trustGraduation.graduatedCount < params.trustGraduation.threshold
+  ) {
+    return `Doanh nghiệp mới cần quản trị viên duyệt ${params.trustGraduation.threshold} tin tuyển dụng đầu tiên (đã duyệt ${params.trustGraduation.graduatedCount}/${params.trustGraduation.threshold}) trước khi mở tự động xuất bản.`;
   }
   return "Tin tuyển dụng cần kiểm duyệt thủ công.";
 }
@@ -1463,6 +1492,18 @@ export async function publishWorkspaceJob(
   options: JobServiceExecutionOptions = {}
 ): Promise<PublishWorkspaceJobResult> {
   const now = options.now ?? new Date();
+
+  const activeSanction = await getActiveUserSanction(ctx.session.user.id, "job_post_block", now);
+  if (activeSanction) {
+    throw new WorkspaceJobServiceError(
+      formatSanctionBlockMessage(activeSanction),
+      403,
+      "USER_SANCTIONED_JOB_POST_BLOCK"
+    );
+  }
+
+  // Read Trust Graduation threshold BEFORE opening any DB row locks
+  const firstNJobsRequireReview = await getFirstNJobsRequireReview();
 
   // Pre-load job payload outside the FOR UPDATE lock so any Gemini API call never holds a DB lock
   const [preJob] = await db
@@ -1654,11 +1695,20 @@ export async function publishWorkspaceJob(
     }
 
     const isResubmittingAdminHidden = job.status === "paused" && !job.pausedByEmployer;
+    const requiresTrustGraduationCheck =
+      job.firstPublishedAt === null && firstNJobsRequireReview > 0;
+    const graduatedCount = requiresTrustGraduationCheck
+      ? await countOrgGraduatedJobs(tx, org.id)
+      : firstNJobsRequireReview;
+    const isTrustGraduated =
+      !requiresTrustGraduationCheck || graduatedCount >= firstNJobsRequireReview;
+
     const canAutoPublish =
       !isResubmittingAdminHidden &&
       org.verificationStatus === "verified" &&
       org.verifiedEmailDomains.length > 0 &&
-      scamEvaluation.decision === "allow";
+      scamEvaluation.decision === "allow" &&
+      isTrustGraduated;
 
     const nextStatus: "published" | "pending_moderation" = canAutoPublish
       ? "published"
@@ -1673,6 +1723,9 @@ export async function publishWorkspaceJob(
             scamEvaluation,
             verificationStatus: org.verificationStatus,
             verifiedEmailDomains: org.verifiedEmailDomains,
+            trustGraduation: requiresTrustGraduationCheck
+              ? { graduatedCount, threshold: firstNJobsRequireReview }
+              : null,
           });
 
     const wasFirstPublish = job.firstPublishedAt === null;

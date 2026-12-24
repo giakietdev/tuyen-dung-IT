@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Ban,
   Building2,
+  Clock,
   ExternalLink,
   Info,
   Lock,
@@ -15,6 +16,7 @@ import {
   RotateCcw,
   ScrollText,
   ShieldAlert,
+  ShieldBan,
   ShieldCheck,
   UserCog,
 } from "lucide-react";
@@ -36,6 +38,10 @@ import {
   AdminFeedbackBanner,
 } from "@/features/admin/components/admin-queue-primitives";
 import {
+  applyUserSanctionAction,
+  revokeUserSanctionAction,
+} from "@/features/admin/sanctions-actions";
+import {
   banUserAction,
   unbanUserAction,
   updateUserPlatformRoleAction,
@@ -44,7 +50,17 @@ import type {
   AdminUserListItem,
   AdminUserServiceResult,
 } from "@/features/admin/users-service";
-import { PLATFORM_ROLES, type OrgRole, type PlatformRole } from "@/db/schema";
+import {
+  PLATFORM_ROLES,
+  USER_SANCTION_SCOPES,
+  type OrgRole,
+  type PlatformRole,
+  type UserSanctionScope,
+} from "@/db/schema";
+import {
+  SANCTION_DURATION_PRESETS,
+  type SanctionDurationPreset,
+} from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
 import { useT } from "@/components/i18n/locale-provider";
 import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
@@ -53,6 +69,11 @@ import { cn } from "@/lib/utils";
 export interface UserRowFeedback {
   type: "success" | "error";
   message: string;
+}
+
+export interface ExecuteAdminUserActionOptions {
+  stepUpActionLabel?: string;
+  onSuccess?: () => void;
 }
 
 export interface UserDetailDrawerProps {
@@ -72,12 +93,14 @@ export interface UserDetailDrawerProps {
   onExecuteAction: <T extends object>(
     userId: string,
     runner: () => Promise<AdminUserServiceResult<T>>,
-    successMessage: string
+    successMessage: string,
+    options?: ExecuteAdminUserActionOptions
   ) => Promise<boolean>;
 }
 
 interface BanDraft {
   userId: string;
+  duration: SanctionDurationPreset;
   reason: string;
   confirmed: boolean;
   error: string | null;
@@ -94,6 +117,14 @@ interface RoleDraft {
   nextRole: PlatformRole;
   reason: string;
   confirmed: boolean;
+  error: string | null;
+}
+
+interface SanctionDraft {
+  userId: string;
+  scope: UserSanctionScope;
+  duration: SanctionDurationPreset;
+  reason: string;
   error: string | null;
 }
 
@@ -184,10 +215,13 @@ export function UserDetailDrawer({
   const [banDraft, setBanDraft] = React.useState<BanDraft | null>(null);
   const [unbanDraft, setUnbanDraft] = React.useState<UnbanDraft | null>(null);
   const [roleDraft, setRoleDraft] = React.useState<RoleDraft | null>(null);
+  const [sanctionDraft, setSanctionDraft] = React.useState<SanctionDraft | null>(null);
+  const [revokingSanctionId, setRevokingSanctionId] = React.useState<string | null>(null);
 
   const isBusy = user !== null && busyUserId === user.id;
   const isSelf = user !== null && user.id === currentActorId;
   const isBanned = user !== null && user.bannedAt !== null;
+  const activeSanctions = user?.activeSanctions ?? [];
   const isSuperAdmin = currentActorRole === "superadmin";
   const canModerateTarget =
     user !== null && !isSelf && (isSuperAdmin || user.platformRole === "user");
@@ -196,7 +230,7 @@ export function UserDetailDrawer({
   const activeBanDraft: BanDraft | null = user
     ? banDraft?.userId === user.id
       ? banDraft
-      : { userId: user.id, reason: "", confirmed: false, error: null }
+      : { userId: user.id, duration: "permanent", reason: "", confirmed: false, error: null }
     : null;
 
   const activeUnbanDraft: UnbanDraft | null = user
@@ -213,6 +247,23 @@ export function UserDetailDrawer({
           nextRole: user.platformRole,
           reason: "",
           confirmed: false,
+          error: null,
+        }
+    : null;
+
+  const defaultSanctionScope: UserSanctionScope =
+    USER_SANCTION_SCOPES.find(
+      (scope) => !activeSanctions.some((sanction) => sanction.scope === scope)
+    ) ?? "apply_block";
+
+  const activeSanctionDraft: SanctionDraft | null = user
+    ? sanctionDraft?.userId === user.id
+      ? sanctionDraft
+      : {
+          userId: user.id,
+          scope: defaultSanctionScope,
+          duration: "7d",
+          reason: "",
           error: null,
         }
     : null;
@@ -257,8 +308,17 @@ export function UserDetailDrawer({
 
     const ok = await onExecuteAction(
       user.id,
-      () => banUserAction({ userId: user.id, reason: trimmed }),
-      t("adminUsers.banSuccess")
+      () =>
+        banUserAction({
+          userId: user.id,
+          duration: activeBanDraft.duration,
+          reason: trimmed,
+        }),
+      t("adminUsers.banSuccess"),
+      {
+        stepUpActionLabel: t("adminStepUp.actions.banUser"),
+        onSuccess: () => setBanDraft(null),
+      }
     );
     if (ok) {
       setBanDraft(null);
@@ -333,10 +393,61 @@ export function UserDetailDrawer({
           nextRole: activeRoleDraft.nextRole,
           reason: trimmedReason,
         }),
-      t("adminUsers.roleUpdateSuccess")
+      t("adminUsers.roleUpdateSuccess"),
+      {
+        stepUpActionLabel: t("adminStepUp.actions.updateRole"),
+        onSuccess: () => setRoleDraft(null),
+      }
     );
     if (ok) {
       setRoleDraft(null);
+    }
+  }
+
+  async function handleSubmitApplySanction(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !activeSanctionDraft || !canModerateTarget) {
+      return;
+    }
+
+    const trimmedReason = activeSanctionDraft.reason.trim();
+    if (trimmedReason.length < 5) {
+      setSanctionDraft({
+        ...activeSanctionDraft,
+        error: "Vui lòng nhập lý do áp dụng hạn chế tối thiểu 5 ký tự.",
+      });
+      return;
+    }
+
+    const ok = await onExecuteAction(
+      user.id,
+      () =>
+        applyUserSanctionAction({
+          userId: user.id,
+          scope: activeSanctionDraft.scope,
+          duration: activeSanctionDraft.duration,
+          reason: trimmedReason,
+        }),
+      t("adminSanctions.appliedSuccess")
+    );
+    if (ok) {
+      setSanctionDraft(null);
+    }
+  }
+
+  async function handleRevokeSanction(sanctionId: string) {
+    if (!user || !canModerateTarget) {
+      return;
+    }
+    setRevokingSanctionId(sanctionId);
+    try {
+      await onExecuteAction(
+        user.id,
+        () => revokeUserSanctionAction({ sanctionId }),
+        t("adminSanctions.revokedSuccess")
+      );
+    } finally {
+      setRevokingSanctionId(null);
     }
   }
 
@@ -414,9 +525,19 @@ export function UserDetailDrawer({
 
               {isBanned ? (
                 <section className="flex flex-col gap-1.5 rounded-xl border border-[var(--status-danger)]/25 bg-[var(--status-danger-soft)] p-3.5 text-xs text-[var(--status-danger-text)]">
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <Ban className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{t("adminUsers.drawerBanReasonTitle")}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      <Ban className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{t("adminUsers.drawerBanReasonTitle")}</span>
+                    </div>
+                    <Badge variant="danger" className="text-[11px] tabular-nums">
+                      <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                      <span>
+                        {user.banExpiresAt
+                          ? `${t("adminSanctions.banExpiresLabel")}: ${formatVnDateTime(user.banExpiresAt)}`
+                          : t("adminSanctions.banPermanentLabel")}
+                      </span>
+                    </Badge>
                   </div>
                   <p className="leading-relaxed">
                     {user.banReason?.trim() || "Không ghi nhận lý do cụ thể."}
@@ -588,6 +709,31 @@ export function UserDetailDrawer({
                       </p>
 
                       <div className="flex flex-col gap-1.5">
+                        <Label htmlFor={`ban-duration-${user.id}`}>
+                          {t("adminSanctions.banDurationLabel")}
+                        </Label>
+                        <select
+                          id={`ban-duration-${user.id}`}
+                          value={activeBanDraft.duration}
+                          disabled={isBusy}
+                          onChange={(event) =>
+                            setBanDraft({
+                              ...activeBanDraft,
+                              duration: event.target.value as SanctionDurationPreset,
+                              error: null,
+                            })
+                          }
+                          className={cn(ADMIN_FILTER_SELECT_CLASS, "w-full sm:w-full")}
+                        >
+                          {SANCTION_DURATION_PRESETS.map((preset) => (
+                            <option key={preset} value={preset}>
+                              {t(`adminSanctions.durations.${preset}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-[var(--text-muted)]">
                           {t("adminUsers.presetsLabel")}
                         </span>
@@ -742,6 +888,193 @@ export function UserDetailDrawer({
                         </Button>
                       </div>
                     </form>
+                  ) : null}
+
+                  {activeSanctionDraft ? (
+                    <section className="flex flex-col gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <ShieldBan
+                            className="h-4 w-4 text-[var(--accent-coral)]"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                            {t("adminSanctions.sectionTitle")}
+                          </h3>
+                        </div>
+                        {activeSanctions.length > 0 ? (
+                          <Badge variant="warning" className="text-[11px] tabular-nums">
+                            {t("adminSanctions.activeCount", { count: activeSanctions.length })}
+                          </Badge>
+                        ) : null}
+                      </div>
+
+                      <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                        {t("adminSanctions.sectionDesc")}
+                      </p>
+
+                      {activeSanctions.length === 0 ? (
+                        <p className="rounded-lg border border-dashed border-[var(--border-default)] bg-[var(--bg-subtle)]/50 px-3 py-2.5 text-xs text-[var(--text-muted)]">
+                          {t("adminSanctions.emptyActive")}
+                        </p>
+                      ) : (
+                        <ul className="flex flex-col gap-2">
+                          {activeSanctions.map((sanction) => {
+                            const isRevokingThis = isBusy && revokingSanctionId === sanction.id;
+                            return (
+                              <li
+                                key={sanction.id}
+                                className="flex flex-col gap-2 rounded-lg border border-[#fed7aa] bg-[var(--accent-coral-soft)]/50 p-3 text-xs"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <Badge variant="coral" className="text-[11px]">
+                                      {t(`adminSanctions.scopes.${sanction.scope}`)}
+                                    </Badge>
+                                    <Badge variant="outline" className="text-[11px] tabular-nums">
+                                      <Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                                      <span>
+                                        {sanction.expiresAt
+                                          ? t("adminSanctions.expiresAtPrefix", {
+                                              time: formatVnDateTime(sanction.expiresAt),
+                                            })
+                                          : t("adminSanctions.permanentBadge")}
+                                      </span>
+                                    </Badge>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={isBusy}
+                                    onClick={() => handleRevokeSanction(sanction.id)}
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                    <span>
+                                      {isRevokingThis
+                                        ? t("adminSanctions.revokingAction")
+                                        : t("adminSanctions.revokeAction")}
+                                    </span>
+                                  </Button>
+                                </div>
+                                <p className="leading-relaxed text-[var(--text-primary)]">
+                                  {sanction.reasonPlain}
+                                </p>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+
+                      <form
+                        onSubmit={handleSubmitApplySanction}
+                        className="flex flex-col gap-3 border-t border-[var(--border-default)] pt-3"
+                      >
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`sanction-scope-${user.id}`}>
+                              {t("adminSanctions.scopeLabel")}
+                            </Label>
+                            <select
+                              id={`sanction-scope-${user.id}`}
+                              value={activeSanctionDraft.scope}
+                              disabled={isBusy}
+                              onChange={(event) =>
+                                setSanctionDraft({
+                                  ...activeSanctionDraft,
+                                  scope: event.target.value as UserSanctionScope,
+                                  error: null,
+                                })
+                              }
+                              className={cn(ADMIN_FILTER_SELECT_CLASS, "w-full sm:w-full")}
+                            >
+                              {USER_SANCTION_SCOPES.map((scopeOption) => (
+                                <option key={scopeOption} value={scopeOption}>
+                                  {t(`adminSanctions.scopes.${scopeOption}`)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`sanction-duration-${user.id}`}>
+                              {t("adminSanctions.durationLabel")}
+                            </Label>
+                            <select
+                              id={`sanction-duration-${user.id}`}
+                              value={activeSanctionDraft.duration}
+                              disabled={isBusy}
+                              onChange={(event) =>
+                                setSanctionDraft({
+                                  ...activeSanctionDraft,
+                                  duration: event.target.value as SanctionDurationPreset,
+                                  error: null,
+                                })
+                              }
+                              className={cn(ADMIN_FILTER_SELECT_CLASS, "w-full sm:w-full")}
+                            >
+                              {SANCTION_DURATION_PRESETS.map((preset) => (
+                                <option key={preset} value={preset}>
+                                  {t(`adminSanctions.durations.${preset}`)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {t(`adminSanctions.scopeDescriptions.${activeSanctionDraft.scope}`)}
+                        </p>
+
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor={`sanction-reason-${user.id}`}>
+                            {t("adminSanctions.reasonLabel")}
+                          </Label>
+                          <textarea
+                            id={`sanction-reason-${user.id}`}
+                            value={activeSanctionDraft.reason}
+                            onChange={(event) =>
+                              setSanctionDraft({
+                                ...activeSanctionDraft,
+                                reason: event.target.value,
+                                error: null,
+                              })
+                            }
+                            placeholder={t("adminSanctions.reasonPlaceholder")}
+                            maxLength={500}
+                            disabled={isBusy}
+                            className={TEXTAREA_CLASS}
+                          />
+                        </div>
+
+                        {activeSanctionDraft.error ? (
+                          <p
+                            role="alert"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-danger)]"
+                          >
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{activeSanctionDraft.error}</span>
+                          </p>
+                        ) : null}
+
+                        <div className="flex justify-end">
+                          <Button
+                            type="submit"
+                            size="sm"
+                            variant="outline"
+                            disabled={isBusy || activeSanctionDraft.reason.trim().length < 5}
+                          >
+                            <ShieldBan className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>
+                              {isBusy
+                                ? t("adminSanctions.applyingAction")
+                                : t("adminSanctions.applyAction")}
+                            </span>
+                          </Button>
+                        </div>
+                      </form>
+                    </section>
                   ) : null}
 
                   {canChangeRole && activeRoleDraft ? (

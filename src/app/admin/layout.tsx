@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   ShieldAlert,
   ShieldCheck,
@@ -16,6 +17,7 @@ import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { SignOutButton } from "@/components/layouts/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { getMaintenanceStateFromDb } from "@/features/admin/maintenance-service";
 import { getAdminModerationSummary } from "@/features/admin/queries";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { getUnreadNotificationsCount } from "@/features/notifications/service";
@@ -81,6 +83,7 @@ export default async function AdminLayout({
   const summary = await getAdminModerationSummary();
   // Run sequentially after getAdminModerationSummary() to preserve PM-011 (<= 4 concurrent queries)
   const unreadNotificationsCount = await getUnreadNotificationsCount(session.user.id);
+  const maintenanceState = await getMaintenanceStateFromDb();
   const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
 
   const roleDisplayLabel =
@@ -138,6 +141,36 @@ export default async function AdminLayout({
           openReportsCount={summary.openReportsCount}
         />
       </header>
+
+      {maintenanceState.enabled ? (
+        <div
+          role="alert"
+          className="border-b border-[#fdba74] bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)]"
+        >
+          <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-coral)]"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 text-sm">
+                <span className="font-semibold">{t("maintenance.adminBannerTitle")}</span>
+                <span className="mx-1.5 hidden text-[var(--accent-coral)]/70 sm:inline">·</span>
+                <span className="block text-xs text-[var(--accent-coral-text)]/90 sm:inline sm:text-sm">
+                  {t("maintenance.adminBannerDesc")}
+                </span>
+              </div>
+            </div>
+            <Link
+              href="/admin/settings"
+              className="inline-flex shrink-0 items-center rounded-lg border border-[#fdba74] bg-white/90 px-3 py-1 text-xs font-semibold text-[var(--accent-coral-text)] transition-colors hover:bg-white"
+            >
+              {t("maintenance.adminBannerManageLink")}
+            </Link>
+          </div>
+        </div>
+      ) : null}
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}

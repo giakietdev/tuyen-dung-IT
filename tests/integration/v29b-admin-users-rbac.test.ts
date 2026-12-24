@@ -34,6 +34,10 @@ import { GET as authGet, POST as authPost } from "@/app/api/auth/[...all]/route"
 import { closeDb, db } from "@/db";
 import { auditLogs, notifications, sessions, users } from "@/db/schema";
 import {
+  grantAdminStepUpForTests,
+  resetAdminStepUpMemoryForTests,
+} from "@/features/admin/step-up-service";
+import {
   banUserAction,
   unbanUserAction,
   updateUserPlatformRoleAction,
@@ -140,7 +144,13 @@ beforeEach(() => {
   hoisted.revalidatedPaths = [];
   hoisted.sentEmails = [];
   resetInMemoryRateLimitStore();
+  resetAdminStepUpMemoryForTests();
 });
+
+async function grantStepUpForHeaders(reqHeaders: Headers): Promise<void> {
+  const session = await requirePlatformAdmin({ headers: reqHeaders });
+  grantAdminStepUpForTests(session);
+}
 
 afterAll(async () => {
   if (createdUserIds.length > 0) {
@@ -221,6 +231,8 @@ describe("v2.9-B Admin Users RBAC, Session Ban Enforcement & Concurrency Safety"
       .set({ platformRole: "superadmin", twoFactorEnabled: true })
       .where(eq(users.id, superTarget.user.id));
 
+    await grantStepUpForHeaders(adminActor.headers);
+    await grantStepUpForHeaders(superTarget.headers);
     hoisted.currentHeaders = adminActor.headers;
 
     // Self-protection: ban, unban, role update
@@ -463,6 +475,7 @@ describe("v2.9-B Admin Users RBAC, Session Ban Enforcement & Concurrency Safety"
     expect(preBanTokenRes.status).toBe(200);
 
     // Execute banUserAction
+    await grantStepUpForHeaders(superActor.headers);
     hoisted.currentHeaders = superActor.headers;
     const banReason = "Phát hiện hành vi mạo danh nhà tuyển dụng trên hệ thống.";
     const banRes = await banUserAction({
@@ -591,6 +604,7 @@ describe("v2.9-B Admin Users RBAC, Session Ban Enforcement & Concurrency Safety"
     const beforeDowngrade = await requirePlatformAdmin({ headers: targetAdmin.headers });
     expect(beforeDowngrade.user.platformRole).toBe("admin");
 
+    await grantStepUpForHeaders(superActor.headers);
     hoisted.currentHeaders = superActor.headers;
     const downgradeReason = "Kết thúc nhiệm kỳ trực kiểm duyệt quý 2.";
     const downgradeRes = await updateUserPlatformRoleAction({

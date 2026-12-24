@@ -401,6 +401,51 @@ describe("Red Team Track 4 — PDF Security, AI Consent, Job Scam, Blind Scoreca
         role: "owner",
       });
 
+      // Seed 2 past closed_manual graduated jobs (45d ago) so this org is Trust-Graduated
+      const graduatedAt = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+      await db.insert(jobs).values([
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #1",
+          slug: `rt-grad-${TEST_RUN_ID}-1`,
+          level: "senior",
+          workingForm: "remote",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 1 for RT test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+        {
+          organizationId: org.id,
+          createdByUserId: owner.user.id,
+          title: "Past Graduated Job #2",
+          slug: `rt-grad-${TEST_RUN_ID}-2`,
+          level: "senior",
+          workingForm: "remote",
+          citySlug: "ho-chi-minh",
+          salaryCurrency: "VND",
+          salaryType: "gross",
+          isNegotiable: true,
+          benefits: [],
+          descriptionHtml: "<p>Past graduated job 2 for RT test org.</p>",
+          headcount: 1,
+          hiredCount: 0,
+          status: "closed_manual",
+          pausedByEmployer: false,
+          publishedAt: graduatedAt,
+          firstPublishedAt: graduatedAt,
+        },
+      ]);
+
       const ownerCtx = await requireOrgMember(org.slug, undefined, {
         headers: owner.headers,
       });
