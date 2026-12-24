@@ -113,6 +113,51 @@ async function createVerifiedTestOrg(tag: string) {
     throw new Error("Failed to create test organization");
   }
   createdOrgIds.push(org.id);
+
+  // Seed 2 past closed_manual graduated jobs (45d ago) so test orgs are Trust-Graduated
+  // without consuming active slots or 30-day publish quota
+  const graduatedAt = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+  await db.insert(jobs).values([
+    {
+      organizationId: org.id,
+      title: `Past Graduated Job ${tag} #1`,
+      slug: `v214a-grad-${TEST_RUN_ID}-${tag}-1`,
+      level: "senior",
+      workingForm: "hybrid",
+      citySlug: "ho-chi-minh",
+      salaryCurrency: "VND",
+      salaryType: "gross",
+      isNegotiable: true,
+      benefits: [],
+      descriptionHtml: "<p>Past graduated job 1 for v214a test org.</p>",
+      headcount: 1,
+      hiredCount: 0,
+      status: "closed_manual",
+      pausedByEmployer: false,
+      publishedAt: graduatedAt,
+      firstPublishedAt: graduatedAt,
+    },
+    {
+      organizationId: org.id,
+      title: `Past Graduated Job ${tag} #2`,
+      slug: `v214a-grad-${TEST_RUN_ID}-${tag}-2`,
+      level: "senior",
+      workingForm: "hybrid",
+      citySlug: "ho-chi-minh",
+      salaryCurrency: "VND",
+      salaryType: "gross",
+      isNegotiable: true,
+      benefits: [],
+      descriptionHtml: "<p>Past graduated job 2 for v214a test org.</p>",
+      headcount: 1,
+      hiredCount: 0,
+      status: "closed_manual",
+      pausedByEmployer: false,
+      publishedAt: graduatedAt,
+      firstPublishedAt: graduatedAt,
+    },
+  ]);
+
   return org;
 }
 
