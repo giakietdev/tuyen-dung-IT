@@ -3,6 +3,7 @@ import { and, isNotNull, lte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { companyReviews } from "@/db/schema";
+import { expireTimedBansAndSanctions } from "@/features/admin/sanctions-service";
 import { dispatchDueJobAlerts } from "@/features/candidate/engagement/service";
 import { dispatchRetentionReminders } from "@/features/notifications/retention-reminders";
 import {
@@ -73,6 +74,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
       .where(and(isNotNull(companyReviews.editableUntil), lte(companyReviews.editableUntil, now)))
       .returning({ id: companyReviews.id });
     const clearedReviewEditWindows = clearedReviews.length;
+    const expiredSanctions = await expireTimedBansAndSanctions(now);
     const jobAlerts = await dispatchDueJobAlerts(now);
     const retentionReminders = await dispatchRetentionReminders(now);
 
@@ -82,6 +84,8 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         trustMetricsUpdated: trustMetrics.updatedCount,
         trustMetricsSkippedZeroApps: trustMetrics.skippedZeroAppsCount,
         skillCountsUpdated: skillCounts.updatedSkillsCount,
+        expiredTimedBansCount: expiredSanctions.expiredBansCount,
+        expiredSanctionsCount: expiredSanctions.expiredSanctionsCount,
         jobAlertsSent: jobAlerts.sentCount,
         jobAlertsChecked: jobAlerts.checkedCount,
         retentionExpiringJobsNotified: retentionReminders.expiringJobsNotified,
@@ -104,6 +108,7 @@ async function handleDailyCron(request: Request): Promise<NextResponse> {
         expiredJobs,
         trustMetrics,
         skillCounts,
+        expiredSanctions,
         jobAlerts,
         retentionReminders,
         pdplPurge,

@@ -34,6 +34,10 @@ import {
 } from "@/features/applications/schemas";
 import { checkCandidateBlocksOrganization } from "@/features/candidate/privacy/matcher";
 import { getInFlightFreezeStatus } from "@/features/moderation/in-flight-guard";
+import {
+  formatSanctionBlockMessage,
+  getActiveUserSanction,
+} from "@/features/moderation/sanctions-gate";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import {
   COOLDOWN_DAYS,
@@ -329,6 +333,20 @@ export async function submitDirectApplication(
       "Bạn cần đồng ý điều khoản xử lý dữ liệu cá nhân (Luật 91/2025/QH15) trước khi nộp hồ sơ.",
       400,
       "PDPL_CONSENT_REQUIRED"
+    );
+  }
+
+  const applySanction = await getActiveUserSanction(userId, "apply_block", now);
+  if (applySanction) {
+    throw new ApplicationServiceError(
+      formatSanctionBlockMessage(applySanction),
+      403,
+      "USER_SANCTIONED_APPLY_BLOCK",
+      {
+        sanctionId: applySanction.id,
+        scope: applySanction.scope,
+        expiresAt: applySanction.expiresAt?.toISOString() ?? null,
+      }
     );
   }
 
