@@ -44,7 +44,7 @@ import type { AdminJobListItem, AdminJobScamSummary } from "@/features/admin/que
 import type { JobStatusFilter } from "@/features/admin/schemas";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { formatVnDate } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { cn } from "@/lib/utils";
@@ -117,7 +117,7 @@ export function JobModerationList({
   page = 1,
   pageSize = 20,
 }: JobModerationListProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const jobFilterTabs = React.useMemo<
     ReadonlyArray<{ value: NonNullable<JobStatusFilter>; label: string }>
@@ -535,13 +535,16 @@ export function JobModerationList({
             headers={jobTableHeaders}
           >
             {jobs.map((job) => {
-              const salary = formatSalaryDisplay({
-                salaryCurrency: job.salaryCurrency,
-                salaryType: job.salaryType,
-                salaryMin: job.salaryMin,
-                salaryMax: job.salaryMax,
-                isNegotiable: job.isNegotiable,
-              });
+              const salary = formatSalaryDisplay(
+                {
+                  salaryCurrency: job.salaryCurrency,
+                  salaryType: job.salaryType,
+                  salaryMin: job.salaryMin,
+                  salaryMax: job.salaryMax,
+                  isNegotiable: job.isNegotiable,
+                },
+                locale
+              );
               const effectiveScamAssessment = scamOverrideByJobId[job.id] ?? job.scamAssessment;
               const statusBadge = getJobVisibilityBadge(job, t);
               const isBusy = busyJobId === job.id;
@@ -583,7 +586,7 @@ export function JobModerationList({
                         ) : null}
                       </div>
                       <p className="line-clamp-1 text-xs text-[var(--text-muted)]">
-                        {formatCityLabel(job.citySlug)} · {t(`jobs.workingForms.${job.workingForm}`)}{" "}
+                        {formatCityLabel(job.citySlug, locale)} · {t(`jobs.workingForms.${job.workingForm}`)}{" "}
                         · {t(`jobs.levels.${job.level}`)}
                       </p>
                       {feedback ? (
@@ -644,13 +647,16 @@ export function JobModerationList({
 
           <div className="flex flex-col gap-3 md:hidden">
             {jobs.map((job) => {
-              const salary = formatSalaryDisplay({
-                salaryCurrency: job.salaryCurrency,
-                salaryType: job.salaryType,
-                salaryMin: job.salaryMin,
-                salaryMax: job.salaryMax,
-                isNegotiable: job.isNegotiable,
-              });
+              const salary = formatSalaryDisplay(
+                {
+                  salaryCurrency: job.salaryCurrency,
+                  salaryType: job.salaryType,
+                  salaryMin: job.salaryMin,
+                  salaryMax: job.salaryMax,
+                  isNegotiable: job.isNegotiable,
+                },
+                locale
+              );
               const effectiveScamAssessment = scamOverrideByJobId[job.id] ?? job.scamAssessment;
               const statusBadge = getJobVisibilityBadge(job, t);
               const isBusy = busyJobId === job.id;
@@ -695,7 +701,7 @@ export function JobModerationList({
                       ) : null}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{formatCityLabel(job.citySlug)}</span>
+                    <span>{formatCityLabel(job.citySlug, locale)}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-semibold text-[var(--status-success-text)] tabular-nums">
                       {salary.primaryText}

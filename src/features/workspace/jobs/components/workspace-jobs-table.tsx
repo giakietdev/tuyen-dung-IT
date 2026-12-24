@@ -627,13 +627,16 @@ export function WorkspaceJobsTable({
             </thead>
             <tbody className="flex flex-col gap-3 md:table-row-group md:divide-y md:divide-[var(--border-default)]">
               {visibleJobs.map((job) => {
-                const salary = formatSalaryDisplay({
-                  salaryCurrency: job.salaryCurrency,
-                  salaryType: job.salaryType,
-                  salaryMin: job.salaryMin,
-                  salaryMax: job.salaryMax,
-                  isNegotiable: job.isNegotiable,
-                });
+                const salary = formatSalaryDisplay(
+                  {
+                    salaryCurrency: job.salaryCurrency,
+                    salaryType: job.salaryType,
+                    salaryMin: job.salaryMin,
+                    salaryMax: job.salaryMax,
+                    isNegotiable: job.isNegotiable,
+                  },
+                  locale
+                );
                 const isBusy = pendingJobId === job.id;
                 const isAdminHidden = job.status === "paused" && !job.pausedByEmployer;
                 const isClosedReadOnly = CLOSED_READ_ONLY_STATUSES.has(job.status);

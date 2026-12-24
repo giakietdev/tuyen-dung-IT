@@ -44,7 +44,7 @@ import {
   FREE_MONTHLY_PUBLISH_CAP,
 } from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import type { Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
@@ -151,7 +151,7 @@ export function OrgModerationList({
   page = 1,
   pageSize = 20,
 }: OrgModerationListProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const orgFilterTabs = React.useMemo<
     ReadonlyArray<{ value: NonNullable<OrgStatusFilter>; label: string }>
@@ -543,7 +543,7 @@ export function OrgModerationList({
                         {org.taxCode ?? t("adminFull.common.notProvided")}
                       </span>
                       <span className="tabular-nums">
-                        {org.citySlug ? `${formatCityLabel(org.citySlug)} · ` : ""}
+                        {org.citySlug ? `${formatCityLabel(org.citySlug, locale)} · ` : ""}
                         {t("adminFull.org.membersAndJobsCount", {
                           members: org.membersCount,
                           jobs: org.jobsCount,

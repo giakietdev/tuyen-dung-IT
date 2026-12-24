@@ -37,7 +37,7 @@ import type { AdminJobListItem, AdminJobScamSummary } from "@/features/admin/que
 import type { JdLintGrade } from "@/features/ai/jd-assistant";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { formatVnDate } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 
@@ -177,16 +177,19 @@ export function JobDetailDrawer({
   onChangeReasonDraft,
   onConfirmReason,
 }: JobDetailDrawerProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const statusBadge = job ? getJobVisibilityBadge(job, t) : null;
   const salary = job
-    ? formatSalaryDisplay({
-        salaryCurrency: job.salaryCurrency,
-        salaryType: job.salaryType,
-        salaryMin: job.salaryMin,
-        salaryMax: job.salaryMax,
-        isNegotiable: job.isNegotiable,
-      })
+    ? formatSalaryDisplay(
+        {
+          salaryCurrency: job.salaryCurrency,
+          salaryType: job.salaryType,
+          salaryMin: job.salaryMin,
+          salaryMax: job.salaryMax,
+          isNegotiable: job.isNegotiable,
+        },
+        locale
+      )
     : null;
   const fullScamBadge = effectiveScamAssessment
     ? getFullScamBadgeInfo(effectiveScamAssessment, t)
@@ -239,7 +242,7 @@ export function JobDetailDrawer({
                   ) : null}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{formatCityLabel(job.citySlug)}</span>
+                <span>{formatCityLabel(job.citySlug, locale)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{t(`jobs.workingForms.${job.workingForm}`)}</span>
                 <span aria-hidden="true">·</span>

@@ -45,8 +45,8 @@ import type { AdminOrganizationListItem } from "@/features/admin/queries";
 import type { CompanyModel, OrgVerificationStatus } from "@/db/schema";
 import { ADMIN_MAX_QUOTA_LIMIT } from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
-import { useT } from "@/components/i18n/locale-provider";
-import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { DEFAULT_LOCALE, translate, type Locale, type Translator } from "@/lib/i18n";
 import { formatCityLabel } from "@/lib/locations";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 
@@ -135,15 +135,22 @@ function normalizeLocationCompare(raw: string): string {
 function formatOrgAddressWithCity(
   address: string | null | undefined,
   citySlug: string | null | undefined,
-  fallback: string
+  fallback: string,
+  locale: Locale
 ): string {
   const trimmedAddress = address?.trim() || "";
-  const cityLabel = citySlug ? formatCityLabel(citySlug) : "";
+  const cityLabel = citySlug ? formatCityLabel(citySlug, locale) : "";
 
   if (trimmedAddress && cityLabel) {
     const normalizedAddress = normalizeLocationCompare(trimmedAddress);
-    const normalizedCity = normalizeLocationCompare(cityLabel);
-    if (normalizedCity && normalizedAddress.includes(normalizedCity)) {
+    const candidateLabels = [
+      cityLabel,
+      citySlug ? formatCityLabel(citySlug, "vi") : "",
+      citySlug ? formatCityLabel(citySlug, "en") : "",
+    ]
+      .map(normalizeLocationCompare)
+      .filter(Boolean);
+    if (candidateLabels.some((label) => normalizedAddress.includes(label))) {
       return trimmedAddress;
     }
     return `${trimmedAddress}, ${cityLabel}`;
@@ -166,7 +173,7 @@ export function OrgDetailDrawer({
   onJumpToNextAvailable,
   onExecuteAction,
 }: OrgDetailDrawerProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const [reasonDraft, setReasonDraft] = React.useState<ReasonDraft | null>(null);
   const [quotaDraft, setQuotaDraft] = React.useState<QuotaDraft | null>(null);
   const [stepUpOpen, setStepUpOpen] = React.useState(false);
@@ -755,7 +762,8 @@ export function OrgDetailDrawer({
                     {formatOrgAddressWithCity(
                       org.address,
                       org.citySlug,
-                      t("adminFull.common.notUpdated")
+                      t("adminFull.common.notUpdated"),
+                      locale
                     )}
                   </dd>
                 </div>
