@@ -35,7 +35,7 @@ import { ReportAiTriagePanel } from "@/features/admin/components/report-ai-triag
 import type { AdminReportFeedbackItem } from "@/features/admin/ops-service";
 import { formatVnDateTime } from "@/lib/datetime";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
-import { DEFAULT_LOCALE, translate, type MessageKey, type Translator } from "@/lib/i18n";
+import { getFallbackTranslator, type MessageKey, type Translator } from "@/lib/i18n-core";
 import { cn } from "@/lib/utils";
 
 export interface ReportDraft {
@@ -111,7 +111,7 @@ export function getReportStatusLabel(
   status: ReportFeedbackStatus,
   translator?: Translator,
 ): string {
-  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
+  const tr: Translator = translator ?? getFallbackTranslator();
   switch (status) {
     case "open":
       return tr("adminOps.reportStatuses.open");

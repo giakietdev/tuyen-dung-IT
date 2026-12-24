@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -110,20 +111,7 @@ export interface PlatformAdminGuardOptions extends GuardHeaderOptions {
   allowRedirect?: boolean;
 }
 
-async function resolveRequestHeaders(override?: Headers): Promise<Headers> {
-  if (override) {
-    return override;
-  }
-  return await headers();
-}
-
-/**
- * Verifies the active Better Auth session and loads authoritative user security fields
- * (platformRole, twoFactorEnabled, bannedAt, deletedAt) from PostgreSQL so cookie-cache
- * lag never delays ban or 2FA enforcement.
- */
-export async function requireSession(options?: GuardHeaderOptions): Promise<VerifiedSession> {
-  const reqHeaders = await resolveRequestHeaders(options?.headers);
+async function resolveVerifiedSession(reqHeaders: Headers): Promise<VerifiedSession> {
   const result = await auth.api.getSession({
     headers: reqHeaders,
   });
@@ -215,6 +203,24 @@ export async function requireSession(options?: GuardHeaderOptions): Promise<Veri
   };
 }
 
+const getCachedRequestVerifiedSession = cache(async (): Promise<VerifiedSession> => {
+  const reqHeaders = await headers();
+  return resolveVerifiedSession(reqHeaders);
+});
+
+/**
+ * Verifies the active Better Auth session and loads authoritative user security fields
+ * (platformRole, twoFactorEnabled, bannedAt, deletedAt) from PostgreSQL so cookie-cache
+ * lag never delays ban or 2FA enforcement.
+ * Deduplicated per RSC request via React.cache() when `options.headers` is omitted.
+ */
+export async function requireSession(options?: GuardHeaderOptions): Promise<VerifiedSession> {
+  if (options?.headers) {
+    return resolveVerifiedSession(options.headers);
+  }
+  return getCachedRequestVerifiedSession();
+}
+
 /**
  * Enforces Platform Admin access: requires platformRole IN ('admin', 'superadmin')
  * AND twoFactorEnabled === true. Redirects page requests to 2FA setup when allowRedirect is true.
@@ -254,18 +260,10 @@ export async function requireSuperAdmin(
   return verified;
 }
 
-/**
- * URL-scoped multi-tenant guard.
- * Authorizes (userId, orgSlug) directly against organizations JOIN members.
- * NEVER reads session.activeOrganizationId to prevent cross-tab tenant leakage.
- */
-export async function requireOrgMember(
+async function resolveOrgMembership(
   orgSlug: string,
-  allowedRoles?: readonly OrgRole[],
-  options?: GuardHeaderOptions
+  verified: VerifiedSession
 ): Promise<OrgAccessContext> {
-  const verified = await requireSession({ headers: options?.headers });
-
   const [row] = await db
     .select({
       organizationId: organizations.id,
@@ -298,10 +296,6 @@ export async function requireOrgMember(
     throw new ForbiddenError("This organization workspace has been suspended");
   }
 
-  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(row.memberRole)) {
-    throw new ForbiddenError("Insufficient role permissions for this workspace action");
-  }
-
   return {
     session: verified,
     organization: {
@@ -319,6 +313,35 @@ export async function requireOrgMember(
       workEmailDomain: row.workEmailDomain,
     },
   };
+}
+
+const getCachedRequestOrgMembership = cache(
+  async (orgSlug: string): Promise<OrgAccessContext> => {
+    const verified = await getCachedRequestVerifiedSession();
+    return resolveOrgMembership(orgSlug, verified);
+  }
+);
+
+/**
+ * URL-scoped multi-tenant guard.
+ * Authorizes (userId, orgSlug) directly against organizations JOIN members.
+ * NEVER reads session.activeOrganizationId to prevent cross-tab tenant leakage.
+ * Deduplicated per RSC request via React.cache() keyed by `orgSlug` when `options.headers` is omitted.
+ */
+export async function requireOrgMember(
+  orgSlug: string,
+  allowedRoles?: readonly OrgRole[],
+  options?: GuardHeaderOptions
+): Promise<OrgAccessContext> {
+  const ctx = options?.headers
+    ? await resolveOrgMembership(orgSlug, await resolveVerifiedSession(options.headers))
+    : await getCachedRequestOrgMembership(orgSlug);
+
+  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(ctx.member.role)) {
+    throw new ForbiddenError("Insufficient role permissions for this workspace action");
+  }
+
+  return ctx;
 }
 
 /**

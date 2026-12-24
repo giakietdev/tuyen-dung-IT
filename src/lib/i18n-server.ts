@@ -6,7 +6,9 @@ import {
   getIntlLocale,
   LOCALE_COOKIE_NAME,
   normalizeLocale,
+  pickClientMessages,
   type Locale,
+  type MessageSlice,
   type Translator,
 } from "@/lib/i18n";
 
@@ -34,3 +36,10 @@ export const getServerI18n = cache(
     };
   }
 );
+
+export async function getClientMessages(
+  namespaces: readonly MessageSlice[]
+): Promise<Record<string, string>> {
+  const locale = await getRequestLocale();
+  return pickClientMessages(locale, namespaces);
+}

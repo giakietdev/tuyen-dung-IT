@@ -29,17 +29,30 @@ export function RouteProgressBar() {
   const pathname = usePathname();
   const barRef = React.useRef<HTMLDivElement>(null);
   const timersRef = React.useRef<number[]>([]);
+  const rafRef = React.useRef<number | null>(null);
 
   const clearTimers = React.useCallback(() => {
     for (const id of timersRef.current) {
       window.clearTimeout(id);
     }
     timersRef.current = [];
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
   }, []);
 
   const finish = React.useCallback(() => {
     const bar = barRef.current;
-    if (!bar || bar.dataset.state !== "loading") {
+    if (!bar) {
+      return;
+    }
+    if (rafRef.current !== null) {
+      clearTimers();
+      bar.dataset.state = "idle";
+      return;
+    }
+    if (bar.dataset.state !== "loading") {
       return;
     }
     clearTimers();
@@ -86,9 +99,13 @@ export function RouteProgressBar() {
       }
       clearTimers();
       bar.dataset.state = "idle";
-      // Force a style flush so the next state restarts the scaleX transition from 0.
-      void bar.offsetWidth;
-      bar.dataset.state = "loading";
+      // Defer to the next animation frame instead of forcing a synchronous layout flush on click.
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        if (barRef.current) {
+          barRef.current.dataset.state = "loading";
+        }
+      });
       timersRef.current.push(window.setTimeout(finish, SAFETY_TIMEOUT_MS));
     };
 

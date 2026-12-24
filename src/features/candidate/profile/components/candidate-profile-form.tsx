@@ -73,7 +73,7 @@ import {
   MAX_CV_COUNT_PER_CANDIDATE,
   PROFILE_COMPLETENESS_HIGH_TIER,
 } from "@/lib/constants";
-import { translate, type MessageKey } from "@/lib/i18n";
+import { getFallbackTranslator, type MessageKey } from "@/lib/i18n-core";
 import { getLocationDisplayName, VN_LOCATIONS } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
@@ -130,7 +130,7 @@ export function normalizeWorkExperienceItems(
   presentLabel?: string
 ): CandidateWorkExperienceItem[] {
   const resolvedPresentLabel =
-    presentLabel ?? translate("vi", "miscFull.presentLabel");
+    presentLabel ?? getFallbackTranslator()("miscFull.presentLabel");
   return items.map((item) => {
     const derivedPeriod = [
       item.from?.trim(),

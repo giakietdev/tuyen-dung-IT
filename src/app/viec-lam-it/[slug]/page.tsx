@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight, ChevronLeft, Info, Briefcase } from "lucide-react";
@@ -9,15 +8,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import {
-  getSkillBySlug,
+  getCachedSearchPublicJobs,
+  getCachedSkillBySlug,
   listSkillsWithActiveCounts,
-  searchPublicJobs,
 } from "@/features/jobs/queries";
-import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { VN_LOCATIONS, getLocationBySlug, getLocationDisplayName } from "@/lib/locations";
 import { getServerI18n } from "@/lib/i18n-server";
+import { getOptionalRequestSession } from "@/lib/request-session";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +46,7 @@ async function resolveSeoTarget(rawSlug: string) {
     };
   }
 
-  const skill = await getSkillBySlug(normalized);
+  const skill = await getCachedSkillBySlug(normalized);
   if (!skill) {
     return null;
   }
@@ -76,8 +75,17 @@ export async function generateMetadata({
 
   const result =
     target.kind === "city"
-      ? await searchPublicJobs({ city: target.location.slug, page: 1, pageSize: 1 })
-      : await searchPublicJobs({ skills: [target.skill.canonicalSlug], page: 1, pageSize: 1 });
+      ? await getCachedSearchPublicJobs(
+          JSON.stringify({ city: target.location.slug, page: 1, pageSize: 20, sort: "newest" })
+        )
+      : await getCachedSearchPublicJobs(
+          JSON.stringify({
+            skills: [target.skill.canonicalSlug],
+            page: 1,
+            pageSize: 20,
+            sort: "newest",
+          })
+        );
 
   const cityName = target.kind === "city" ? getLocationDisplayName(target.location, locale) : "";
   const title =
@@ -133,10 +141,19 @@ export default async function SeoSlugPage({
 
   const [result, allSkills, sessionResult] = await Promise.all([
     target.kind === "city"
-      ? searchPublicJobs({ city: target.location.slug, page, pageSize: 20, sort: "newest" })
-      : searchPublicJobs({ skills: [target.skill.canonicalSlug], page, pageSize: 20, sort: "newest" }),
+      ? getCachedSearchPublicJobs(
+          JSON.stringify({ city: target.location.slug, page, pageSize: 20, sort: "newest" })
+        )
+      : getCachedSearchPublicJobs(
+          JSON.stringify({
+            skills: [target.skill.canonicalSlug],
+            page,
+            pageSize: 20,
+            sort: "newest",
+          })
+        ),
     listSkillsWithActiveCounts(),
-    auth.api.getSession({ headers: await headers() }).catch(() => null),
+    getOptionalRequestSession(),
   ]);
 
   const sessionUserId = sessionResult?.user?.id ?? null;

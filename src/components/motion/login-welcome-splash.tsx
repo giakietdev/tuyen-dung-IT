@@ -7,7 +7,12 @@ import { BrandMascot, type MascotMood } from "@/components/brand/brand-mascot";
 import { useI18n } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { translate, type Locale } from "@/lib/i18n";
+import {
+  DEFAULT_LOCALE,
+  getFallbackTranslator,
+  type Locale,
+  type Translator,
+} from "@/lib/i18n-core";
 import { cn } from "@/lib/utils";
 import { consumeLoginWelcome, releaseLoginWelcomeVeil } from "@/lib/welcome-splash";
 
@@ -119,35 +124,42 @@ export interface TimeOfDayGreeting {
  * - 18:00–21:59: Chào buổi tối
  * - 22:00–04:59: Chào buổi tối (cú đêm)
  */
-export function getTimeOfDayGreeting(hour: number, locale: Locale = "vi"): TimeOfDayGreeting {
+export function getTimeOfDayGreeting(
+  hour: number,
+  localeOrTranslator: Locale | Translator = DEFAULT_LOCALE
+): TimeOfDayGreeting {
+  const tr: Translator =
+    typeof localeOrTranslator === "function"
+      ? localeOrTranslator
+      : getFallbackTranslator(localeOrTranslator);
   const normalized = ((Math.floor(hour) % 24) + 24) % 24;
   if (normalized >= 5 && normalized < 11) {
     return {
-      salutation: translate(locale, "shellUi.welcome.salutationMorning"),
-      bubble: translate(locale, "shellUi.welcome.bubbleMorning"),
+      salutation: tr("shellUi.welcome.salutationMorning"),
+      bubble: tr("shellUi.welcome.bubbleMorning"),
     };
   }
   if (normalized >= 11 && normalized < 14) {
     return {
-      salutation: translate(locale, "shellUi.welcome.salutationNoon"),
-      bubble: translate(locale, "shellUi.welcome.bubbleNoon"),
+      salutation: tr("shellUi.welcome.salutationNoon"),
+      bubble: tr("shellUi.welcome.bubbleNoon"),
     };
   }
   if (normalized >= 14 && normalized < 18) {
     return {
-      salutation: translate(locale, "shellUi.welcome.salutationAfternoon"),
-      bubble: translate(locale, "shellUi.welcome.bubbleAfternoon"),
+      salutation: tr("shellUi.welcome.salutationAfternoon"),
+      bubble: tr("shellUi.welcome.bubbleAfternoon"),
     };
   }
   if (normalized >= 18 && normalized < 22) {
     return {
-      salutation: translate(locale, "shellUi.welcome.salutationEvening"),
-      bubble: translate(locale, "shellUi.welcome.bubbleEvening"),
+      salutation: tr("shellUi.welcome.salutationEvening"),
+      bubble: tr("shellUi.welcome.bubbleEvening"),
     };
   }
   return {
-    salutation: translate(locale, "shellUi.welcome.salutationEvening"),
-    bubble: translate(locale, "shellUi.welcome.bubbleNight"),
+    salutation: tr("shellUi.welcome.salutationEvening"),
+    bubble: tr("shellUi.welcome.bubbleNight"),
   };
 }
 
@@ -186,7 +198,7 @@ export function LoginWelcomeSplash({
   durationMs = 3500,
   initialOpen = false,
 }: LoginWelcomeSplashProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const [splashState, setSplashState] = React.useState<{
     phase: "hidden" | "visible" | "exiting";
     reducedMotion: boolean;
@@ -194,7 +206,7 @@ export function LoginWelcomeSplash({
     bubbleText: string;
     manualBubble: boolean;
   }>(() => {
-    const initialGreeting = getTimeOfDayGreeting(getVietnamHour(), locale);
+    const initialGreeting = getTimeOfDayGreeting(getVietnamHour(), t);
     return {
       phase: initialOpen ? "visible" : "hidden",
       reducedMotion: false,
@@ -302,7 +314,7 @@ export function LoginWelcomeSplash({
       if (cancelled || dismissedRef.current) {
         return;
       }
-      const clientGreeting = getTimeOfDayGreeting(new Date().getHours(), locale);
+      const clientGreeting = getTimeOfDayGreeting(new Date().getHours(), t);
       setSplashState((current) => ({
         phase: "visible",
         reducedMotion: prefersReduced,
@@ -320,7 +332,7 @@ export function LoginWelcomeSplash({
       cancelled = true;
       clearHoldTimer();
     };
-  }, [durationMs, startHoldTimer, clearHoldTimer, locale]);
+  }, [durationMs, startHoldTimer, clearHoldTimer, t]);
 
   // Release the root Daylight transition veil only once the real splash overlay is mounted
   React.useEffect(() => {

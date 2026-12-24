@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe("PublicShell and CopilotDrawer", () => {
-  it("renders Trợ lý AI trigger in header without floating z-[9000] button, toggles with Ctrl+K and closes on Escape", () => {
+  it("renders Trợ lý AI trigger in header without floating z-[9000] button, toggles with Ctrl+K and closes on Escape", async () => {
     const { container } = render(
       <PublicShell>
         <div>Nội dung trang công khai</div>
@@ -71,7 +71,9 @@ describe("PublicShell and CopilotDrawer", () => {
 
     // Open with Ctrl+K
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.getByRole("dialog", { name: /Trợ lý nghề nghiệp AI/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("dialog", { name: /Trợ lý nghề nghiệp AI/i }),
+    ).toBeInTheDocument();
 
     // Close with Escape
     fireEvent.keyDown(window, { key: "Escape" });
@@ -79,7 +81,9 @@ describe("PublicShell and CopilotDrawer", () => {
 
     // Open by clicking trigger button and close by clicking backdrop
     fireEvent.click(trigger);
-    expect(screen.getByRole("dialog", { name: /Trợ lý nghề nghiệp AI/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("dialog", { name: /Trợ lý nghề nghiệp AI/i }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("sheet-backdrop"));
     expect(screen.queryByRole("dialog", { name: /Trợ lý nghề nghiệp AI/i })).not.toBeInTheDocument();
   });

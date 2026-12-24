@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -14,7 +15,6 @@ import {
 import { toast } from "sonner";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { CopilotCompassMark } from "@/components/icons/craft-icons";
-import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,11 +32,18 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { CopilotDrawer } from "@/features/ai/components/copilot-drawer";
-import { authClient } from "@/lib/auth-client";
+import {
+  LazyCopilotDrawer,
+  preloadCopilotDrawer,
+} from "@/features/ai/components/lazy-copilot-drawer";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useT } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
+
+const DynamicLoginWelcomeSplash = dynamic(
+  () => import("@/components/motion/login-welcome-splash").then((mod) => mod.LoginWelcomeSplash),
+  { ssr: false },
+);
 
 export interface PublicShellUser {
   name: string;
@@ -119,6 +126,7 @@ function SignOutMenuItem() {
 
   async function handleSignOut() {
     try {
+      const { authClient } = await import("@/lib/auth-client");
       await authClient.signOut();
     } catch {
       toast.error(t("common.signOutError"));
@@ -152,6 +160,7 @@ function SignOutActionButton({
 
   async function handleSignOut() {
     try {
+      const { authClient } = await import("@/lib/auth-client");
       await authClient.signOut();
     } catch {
       toast.error(t("common.signOutError"));
@@ -265,6 +274,8 @@ export function PublicShell({
             <button
               type="button"
               onClick={() => setCopilotOpen(true)}
+              onMouseEnter={preloadCopilotDrawer}
+              onFocus={preloadCopilotDrawer}
               className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 sm:w-auto sm:px-3")}
             >
               <CopilotCompassMark className="h-4 w-4 shrink-0" />
@@ -528,9 +539,9 @@ export function PublicShell({
         </div>
       </footer>
 
-      <CopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />
+      <LazyCopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />
       {user ? (
-        <LoginWelcomeSplash
+        <DynamicLoginWelcomeSplash
           userName={user.name}
           role={
             user.platformRole === "admin" || user.platformRole === "superadmin"

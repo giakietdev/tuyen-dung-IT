@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight, ChevronLeft, Info, Briefcase } from "lucide-react";
@@ -8,11 +7,11 @@ import { JobCard } from "@/components/jobs/job-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { getSavedJobIds } from "@/features/candidate/engagement/queries";
-import { getSkillBySlug, searchPublicJobs } from "@/features/jobs/queries";
-import { auth } from "@/lib/auth";
+import { getCachedSearchPublicJobs, getCachedSkillBySlug } from "@/features/jobs/queries";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getLocationBySlug, getLocationDisplayName } from "@/lib/locations";
 import { getServerI18n } from "@/lib/i18n-server";
+import { getOptionalRequestSession } from "@/lib/request-session";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +38,7 @@ async function resolveSkillAndCity(rawSlug: string, rawCity: string) {
     return null;
   }
 
-  const skill = await getSkillBySlug(normalizedSlug);
+  const skill = await getCachedSkillBySlug(normalizedSlug);
   if (!skill) {
     return null;
   }
@@ -62,12 +61,15 @@ export async function generateMetadata({
     };
   }
 
-  const result = await searchPublicJobs({
-    skills: [resolved.skill.canonicalSlug],
-    city: resolved.location.slug,
-    page: 1,
-    pageSize: 1,
-  });
+  const result = await getCachedSearchPublicJobs(
+    JSON.stringify({
+      skills: [resolved.skill.canonicalSlug],
+      city: resolved.location.slug,
+      page: 1,
+      pageSize: 20,
+      sort: "newest",
+    })
+  );
 
   const cityName = getLocationDisplayName(resolved.location, locale);
   return {
@@ -115,14 +117,16 @@ export default async function SkillCitySeoPage({
     permanentRedirect(page > 1 ? `${canonicalPath}?page=${page}` : canonicalPath);
   }
   const [result, sessionResult] = await Promise.all([
-    searchPublicJobs({
-      skills: [resolved.skill.canonicalSlug],
-      city: resolved.location.slug,
-      page,
-      pageSize: 20,
-      sort: "newest",
-    }),
-    auth.api.getSession({ headers: await headers() }).catch(() => null),
+    getCachedSearchPublicJobs(
+      JSON.stringify({
+        skills: [resolved.skill.canonicalSlug],
+        city: resolved.location.slug,
+        page,
+        pageSize: 20,
+        sort: "newest",
+      })
+    ),
+    getOptionalRequestSession(),
   ]);
 
   const sessionUserId = sessionResult?.user?.id ?? null;

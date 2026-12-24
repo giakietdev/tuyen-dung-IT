@@ -1,11 +1,20 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { useT } from "@/components/i18n/locale-provider";
 import { MAX_COMPARE_JOBS } from "@/lib/constants";
-import { JobCompareDrawer } from "@/features/jobs/components/job-compare-drawer";
-import { JobCompareTray } from "@/features/jobs/components/job-compare-tray";
+
+const DynamicJobCompareDrawer = dynamic(
+  () => import("@/features/jobs/components/job-compare-drawer").then((mod) => mod.JobCompareDrawer),
+  { ssr: false }
+);
+
+const DynamicJobCompareTray = dynamic(
+  () => import("@/features/jobs/components/job-compare-tray").then((mod) => mod.JobCompareTray),
+  { ssr: false }
+);
 
 export interface CompareJobPreview {
   id: string;
@@ -164,6 +173,7 @@ export function JobCompareProvider({ children }: { children: React.ReactNode }) 
     getServerCompareSnapshot
   );
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
+  const [hasOpenedDrawer, setHasOpenedDrawer] = React.useState(false);
 
   const isSelected = React.useCallback(
     (jobId: string) => items.some((item) => item.id === jobId),
@@ -199,6 +209,7 @@ export function JobCompareProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const openDrawer = React.useCallback(() => {
+    setHasOpenedDrawer(true);
     setIsDrawerOpen(true);
   }, []);
 
@@ -224,8 +235,8 @@ export function JobCompareProvider({ children }: { children: React.ReactNode }) 
   return (
     <JobCompareContext.Provider value={value}>
       {children}
-      <JobCompareTray />
-      <JobCompareDrawer />
+      {items.length > 0 ? <DynamicJobCompareTray /> : null}
+      {hasOpenedDrawer || isDrawerOpen ? <DynamicJobCompareDrawer /> : null}
     </JobCompareContext.Provider>
   );
 }

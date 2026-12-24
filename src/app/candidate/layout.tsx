@@ -2,10 +2,12 @@ import * as React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { LocaleNamespaceProvider } from "@/components/i18n/locale-provider";
 import { CandidateShell } from "@/components/layouts/candidate-shell";
 import { ForbiddenError, requireSession, UnauthorizedError } from "@/features/auth/guards";
 import { getUnreadNotificationsCount } from "@/features/notifications/service";
-import { getServerI18n } from "@/lib/i18n-server";
+import { CANDIDATE_CLIENT_NAMESPACES } from "@/lib/i18n-namespaces";
+import { getClientMessages, getServerI18n } from "@/lib/i18n-server";
 import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const metadata: Metadata = {
@@ -39,22 +41,25 @@ export default async function CandidateLayout({
     throw error;
   }
 
-  const [reqHeaders, initialUnreadNotificationsCount] = await Promise.all([
+  const [reqHeaders, initialUnreadNotificationsCount, candidateMessages] = await Promise.all([
     headers(),
     getUnreadNotificationsCount(session.user.id),
+    getClientMessages(CANDIDATE_CLIENT_NAMESPACES),
   ]);
   const initialWelcomeOpen = reqHeaders.get(WELCOME_HEADER_NAME) === "1";
 
   return (
-    <CandidateShell
-      user={{
-        name: session.user.name,
-        email: session.user.email,
-      }}
-      initialWelcomeOpen={initialWelcomeOpen}
-      initialUnreadNotificationsCount={initialUnreadNotificationsCount}
-    >
-      {children}
-    </CandidateShell>
+    <LocaleNamespaceProvider messages={candidateMessages}>
+      <CandidateShell
+        user={{
+          name: session.user.name,
+          email: session.user.email,
+        }}
+        initialWelcomeOpen={initialWelcomeOpen}
+        initialUnreadNotificationsCount={initialUnreadNotificationsCount}
+      >
+        {children}
+      </CandidateShell>
+    </LocaleNamespaceProvider>
   );
 }

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -27,18 +26,18 @@ import {
   getSavedJobIds,
   isFollowingCompany,
 } from "@/features/candidate/engagement/queries";
-import { getPublicCompanyBySlug } from "@/features/companies/queries";
+import { getCachedPublicCompanyBySlug } from "@/features/companies/queries";
 import { CompanyReviewsSection } from "@/features/reviews/components/company-reviews-section";
 import {
   getCompanyReviewsPageData,
   type CompanyReviewSortOption,
 } from "@/features/reviews/queries";
 import { buildOrganizationJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
-import { auth } from "@/lib/auth";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { resolveCompanyMapLocation } from "@/lib/google-maps";
 import { formatCityLabel } from "@/lib/locations";
+import { getOptionalRequestSession } from "@/lib/request-session";
 import { toSafeHttpUrl } from "@/lib/safe-url";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 import { getServerI18n } from "@/lib/i18n-server";
@@ -75,7 +74,7 @@ export async function generateMetadata({
   params: CompanyDetailParams;
 }): Promise<Metadata> {
   const [{ t }, { slug }] = await Promise.all([getServerI18n(), params]);
-  const company = await getPublicCompanyBySlug(slug);
+  const company = await getCachedPublicCompanyBySlug(slug);
 
   if (!company) {
     return {
@@ -105,26 +104,6 @@ export async function generateMetadata({
 
 function formatNumberTrimmed(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-async function getOptionalAuthUser(): Promise<{
-  id: string;
-  email: string;
-  name: string;
-} | null> {
-  try {
-    const result = await auth.api.getSession({ headers: await headers() });
-    if (!result?.user) {
-      return null;
-    }
-    return {
-      id: result.user.id,
-      email: result.user.email,
-      name: result.user.name,
-    };
-  } catch {
-    return null;
-  }
 }
 
 async function canUserReplyAsEmployer(
@@ -157,10 +136,18 @@ export default async function CompanyDetailPage({
     params,
     searchParams,
   ]);
-  const [company, sessionUser] = await Promise.all([
-    getPublicCompanyBySlug(slug),
-    getOptionalAuthUser(),
+  const [company, session] = await Promise.all([
+    getCachedPublicCompanyBySlug(slug),
+    getOptionalRequestSession(),
   ]);
+
+  const sessionUser = session?.user
+    ? {
+        id: session.user.id,
+        email: session.user.email,
+        name: session.user.name,
+      }
+    : null;
 
   if (!company) {
     notFound();

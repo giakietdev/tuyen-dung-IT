@@ -45,6 +45,8 @@ import { cn } from "@/lib/utils";
 export interface CopilotDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialPrompt?: string | null;
+  disableGlobalHotkeys?: boolean;
 }
 
 interface CopilotChatMessage {
@@ -519,7 +521,12 @@ function CopilotCompanyTrustCardItem({
   );
 }
 
-export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
+export function CopilotDrawer({
+  open,
+  onOpenChange,
+  initialPrompt = null,
+  disableGlobalHotkeys = false,
+}: CopilotDrawerProps) {
   const pathname = usePathname();
   const { locale, intlLocale, t } = useI18n();
   const defaultQuickActions = React.useMemo<readonly CopilotQuickAction[]>(
@@ -531,14 +538,25 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
   );
   const pageContext = React.useMemo(() => deriveCopilotPageContext(pathname), [pathname]);
   const [messages, setMessages] = React.useState<CopilotChatMessage[]>([]);
-  const [inputValue, setInputValue] = React.useState("");
+  const [inputValue, setInputValue] = React.useState(initialPrompt ?? "");
+  const [prevInitialPrompt, setPrevInitialPrompt] = React.useState<string | null>(initialPrompt);
   const [interactionId, setInteractionId] = React.useState<string | null>(null);
   const [isSending, setIsSending] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const scrollAnchorRef = React.useRef<HTMLDivElement | null>(null);
   const messageIdCounterRef = React.useRef(1);
 
+  if (initialPrompt !== prevInitialPrompt) {
+    setPrevInitialPrompt(initialPrompt);
+    if (initialPrompt && typeof initialPrompt === "string") {
+      setInputValue(initialPrompt);
+    }
+  }
+
   React.useEffect(() => {
+    if (disableGlobalHotkeys) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -548,7 +566,7 @@ export function CopilotDrawer({ open, onOpenChange }: CopilotDrawerProps) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
+  }, [open, onOpenChange, disableGlobalHotkeys]);
 
   React.useEffect(() => {
     const handleOpenEvent = (event: Event) => {

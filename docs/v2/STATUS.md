@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.14-B Admin Trust, Safety & Platform Ops — DONE & LIVE**) · **Production Live:** `main` (`a779d53`, **v2.14-B LIVE**, deploy `dpl_E6KWTM7a4Xvsaa7rNKQu9GHyTixu`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.14-B LIVE 100% trên `https://vnitjobs.me` (`main @ a779d53` · Migration `0006` `46/46` RLS · `0` npm deps mới · `0` monetization · `93/93` files · `695/695` tests PASS · `build` PASS · Local Playwright Visual QA 9/9 màn hình PASS · Live Smoke `9/9` PASS · Vercel Runtime Logs `0` lỗi)**
+- **Nhánh đang phát triển:** `v2` (**v2.14-C Full EN/VI UI Remediation & TSX Static Guardrail — DONE & LIVE**) · **Production Live:** `main` (`e6aafeb`, **v2.14-C LIVE**, deploy `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.14-C LIVE 100% trên `https://vnitjobs.me` (`main @ e6aafeb` · `0` DB migrations · `3,695/3,695` khóa song ngữ VI/EN parity 100% · `190/191` file `src/**/*.tsx` sạch 0 dấu VN qua TypeScript AST CI Guardrail · `93/93` files · `697/697` tests PASS · `build` PASS · Local Playwright Visual QA 9/9 màn EN PASS · Live Smoke `11/11` PASS · Vercel Runtime Logs `0` lỗi)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0006`, **46/46 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0006`, `46/46 RLS`, `7/7` Drizzle ledger)**
 
 ## Tiến Độ Milestone 1
@@ -565,3 +565,23 @@ Triển khai qua `/swarm` 3 giai đoạn không xung đột + Verifier độc l�
   - Supabase Cloud `hfgtywnktevcdicyhosr`: Migration `0006_v214b_trust_sanctions_and_maintenance` applied (`46/46` RLS, `7/7` Drizzle ledger, `8` luật BLLĐ 2019 active, `maintenance_mode.enabled = false`, `trust_graduation = 2`).
   - Live Smoke `https://vnitjobs.me` (**9/9 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` VI & EN `200`, `/search` & `/companies` `200`, `/maintenance` `200`, `/admin/settings` unauth `307` → `/auth/sign-in?next=%2Fadmin%2Fsettings` + `X-Robots-Tag: noindex, nofollow`, `/robots.txt` & `/sitemap.xml` `200`.
   - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_E6KWTM7a4Xvsaa7rNKQu9GHyTixu`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.14-C Full EN/VI UI Remediation & TSX Static Guardrail (`v2` → `main` · `0` DB Migration · `0` npm Deps) — `DONE (LIVE)`
+
+Triển khai qua `/swarm` 3 tracks song song (`i18n2-ws`, `i18n2-admin`, `i18n2-misc`) + Verifier độc lập (`i18n2-verifier`) + Local Playwright Visual QA 9/9 màn EN (`a16e03c..5d8670b`, **5 atomic commits** trên nhánh `v2`, `0` DB migrations, `0` npm dependencies mới):
+
+- **Quét sạch 100% chuỗi tiếng Việt hardcoded trên UI `.tsx`:** Bản địa hóa toàn bộ **19 component Workspace/HR/ATS** (`a16e03c`, gồm `create-org-form.tsx`, `job-form.tsx`, `ats-right-rail.tsx`, `workspace-jobs-table.tsx`, `availability-manager.tsx`, `company-settings-form.tsx`), **14 component Admin Ops** (`64a7324`, gồm toàn bộ queue tables & side drawers + `audit-formatters.ts` & `ai-types.ts` nhận `locale`), và **6 component Public/Auth/CV Builder sót lẻ** (`ef221e2`, cùng `auth/error-messages.ts` & `builder-types.ts` nhận `locale`). Bổ sung `+767` leaf keys dưới `wsFull`/`adminFull`/`miscFull` nâng tổng từ điển song ngữ lên **`3,695 / 3,695`** leaf keys parity 100% (`0` dấu tiếng Việt lọt `en.json`).
+- **TypeScript AST Static Guardrail chống tái phát (`a1f1373`):** Bổ sung bộ quét AST tách comment trong `tests/unit/v213-i18n-parity.test.ts` quét tự động toàn bộ **`190 / 191` file `src/**/*.tsx`** (allowlist chặt duy nhất `src/app/opengraph-image.tsx` → **`0` violations**), kèm runtime zero-diacritic tests cho các helper EN trong `v213-i18n-runtime.test.tsx`.
+- **Fix-the-Class từ Local Playwright Visual QA (`5d8670b`):** Bắt sống và truyền đồng bộ `locale` cho `formatSalaryDisplay` & `formatCityLabel` trên 6 component Workspace/Admin (vá sạch nhãn `"triệu"` ở bảng Job Postings & tên thành phố tiếng Việt ở bảng/drawer Admin) và chống lặp đuôi `", Hanoi"` sau `"Hà Nội"` trong `OrgDetailDrawer`.
+
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.14-C (`v2 @ 5d8670b` → `main @ e6aafeb`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings).
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors).
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**93/93 test files · 697/697 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, **6/6** `v213-i18n-parity.test.ts` + TSX AST Guardrail, **13/13** `v213-i18n-runtime.test.tsx`).
+- `pnpm build` (`next build`): **PASS** (`0` errors, `12/12` static pages).
+- Local Playwright Visual QA (`http://localhost:3000`, `vnitjobs_locale=en`, Desktop `1440×900` + Mobile `390×844`): **PASS 9/9 màn hình** (`0` console/page/5xx errors, `0px` tràn ngang Mobile, `0` raw i18n keys).
+- **Production Cutover LIVE (`main @ e6aafeb`, `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`, `READY` `66s`, `sin1`, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live Smoke `https://vnitjobs.me` (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` VI (`lang="vi"`) & EN (`lang="en"`) `200`, `/search` / `/companies` / `/salary` EN `200`, `/auth/sign-in` EN `200` + `noindex, nofollow`, `/workspace` & `/admin` & `/candidate/cvs/builder` unauth `307` + `X-Robots-Tag: noindex, nofollow`, `POST /api/ai/copilot` EN `200`, `0` raw i18n keys.
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`): **`0` bản ghi lỗi**.

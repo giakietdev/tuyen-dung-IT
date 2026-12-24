@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Briefcase, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
@@ -14,10 +13,10 @@ import {
   serializeJobSearchParams,
   type JobSearchFilters,
 } from "@/features/jobs/schemas";
-import { listSkillsWithActiveCounts, searchPublicJobs } from "@/features/jobs/queries";
-import { auth } from "@/lib/auth";
+import { getCachedSearchPublicJobs, listSkillsWithActiveCounts } from "@/features/jobs/queries";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { getServerI18n } from "@/lib/i18n-server";
+import { getOptionalRequestSession } from "@/lib/request-session";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +44,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const [{ t }, raw] = await Promise.all([getServerI18n(), searchParams]);
   const filters = parseJobSearchParams(raw);
-  const result = await searchPublicJobs(filters);
+  const result = await getCachedSearchPublicJobs(JSON.stringify(filters));
   const activeFacets = countActiveFilterFacets(filters);
   const shouldNoindex = activeFacets > 1 || result.total === 0;
 
@@ -61,18 +60,6 @@ export async function generateMetadata({
   };
 }
 
-async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
-  try {
-    const result = await auth.api.getSession({ headers: await headers() });
-    if (!result?.user) {
-      return null;
-    }
-    return { id: result.user.id, email: result.user.email };
-  } catch {
-    return null;
-  }
-}
-
 export default async function SearchPage({
   searchParams,
 }: {
@@ -81,11 +68,15 @@ export default async function SearchPage({
   const [{ t }, raw] = await Promise.all([getServerI18n(), searchParams]);
   const filters = parseJobSearchParams(raw);
 
-  const [result, skillsOptions, sessionUser] = await Promise.all([
-    searchPublicJobs(filters),
+  const [result, skillsOptions, session] = await Promise.all([
+    getCachedSearchPublicJobs(JSON.stringify(filters)),
     listSkillsWithActiveCounts(),
-    getOptionalAuthUser(),
+    getOptionalRequestSession(),
   ]);
+
+  const sessionUser = session?.user
+    ? { id: session.user.id, email: session.user.email }
+    : null;
 
   const savedJobIdList = sessionUser
     ? await getSavedJobIds(

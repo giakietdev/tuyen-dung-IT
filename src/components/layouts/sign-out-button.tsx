@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/components/i18n/locale-provider";
-import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 export interface SignOutButtonProps {
@@ -22,6 +21,7 @@ export function SignOutButton({ className, compact = false }: SignOutButtonProps
     if (pending) return;
     setPending(true);
     try {
+      const { authClient } = await import("@/lib/auth-client");
       await authClient.signOut();
     } catch {
       setPending(false);
