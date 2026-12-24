@@ -14,6 +14,11 @@ import {
   organizations,
   users,
 } from "@/db/schema";
+import {
+  clearExpiredTimedBanIfDue,
+  isUserActivelyBanned,
+  isUserTimedBanExpired,
+} from "@/features/auth/ban-expiry";
 import { auth, getUserSessionRevocationStamp } from "@/lib/auth";
 
 export class AuthGuardError extends Error {
@@ -63,6 +68,7 @@ export interface VerifiedSession {
     platformRole: PlatformRole;
     twoFactorEnabled: boolean;
     bannedAt: Date | null;
+    banExpiresAt?: Date | null;
     deletedAt: Date | null;
   };
 }
@@ -137,6 +143,7 @@ export async function requireSession(options?: GuardHeaderOptions): Promise<Veri
       platformRole: users.platformRole,
       twoFactorEnabled: users.twoFactorEnabled,
       bannedAt: users.bannedAt,
+      banExpiresAt: users.banExpiresAt,
       deletedAt: users.deletedAt,
       updatedAt: users.updatedAt,
     })
@@ -148,7 +155,16 @@ export async function requireSession(options?: GuardHeaderOptions): Promise<Veri
     throw new UnauthorizedError("Account is no longer active");
   }
 
-  if (dbUser.bannedAt !== null) {
+  const now = new Date();
+  if (isUserTimedBanExpired(dbUser, now)) {
+    const cleared = await clearExpiredTimedBanIfDue(dbUser.id, now);
+    if (cleared) {
+      dbUser.bannedAt = null;
+      dbUser.banExpiresAt = null;
+    }
+  }
+
+  if (isUserActivelyBanned(dbUser, now)) {
     throw new ForbiddenError("Account has been suspended");
   }
 

@@ -4,6 +4,11 @@ import { toNextJsHandler } from "better-auth/next-js";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import {
+  clearExpiredTimedBanIfDue,
+  isUserActivelyBanned,
+  isUserTimedBanExpired,
+} from "@/features/auth/ban-expiry";
+import {
   auth,
   getUserSessionRevocationStamp,
   revokeUserSecondarySessions,
@@ -136,6 +141,7 @@ async function guardAuthenticatedAuthRoute(
       id: users.id,
       deletedAt: users.deletedAt,
       bannedAt: users.bannedAt,
+      banExpiresAt: users.banExpiresAt,
       platformRole: users.platformRole,
       updatedAt: users.updatedAt,
     })
@@ -143,7 +149,16 @@ async function guardAuthenticatedAuthRoute(
     .where(eq(users.id, userId))
     .limit(1);
 
-  if (!dbUser || dbUser.deletedAt !== null || dbUser.bannedAt !== null) {
+  const now = new Date();
+  if (dbUser && dbUser.deletedAt === null && isUserTimedBanExpired(dbUser, now)) {
+    const cleared = await clearExpiredTimedBanIfDue(userId, now);
+    if (cleared) {
+      dbUser.bannedAt = null;
+      dbUser.banExpiresAt = null;
+    }
+  }
+
+  if (!dbUser || dbUser.deletedAt !== null || isUserActivelyBanned(dbUser, now)) {
     // Always await secondaryStorage session revocation before responding (Serverless-safe)
     await revokeUserSecondarySessions(userId);
     const headers = buildRevokedAuthHeaders();

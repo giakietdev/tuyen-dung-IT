@@ -9,6 +9,11 @@ import { twoFactor } from "better-auth/plugins/two-factor";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { auditLogs, notifications, users } from "@/db/schema";
+import {
+  clearExpiredTimedBanIfDue,
+  isUserActivelyBanned,
+  isUserTimedBanExpired,
+} from "@/features/auth/ban-expiry";
 import { handleNewDeviceLoginAlert } from "@/features/auth/new-device-alert";
 import { ac, orgRoles } from "@/features/auth/permissions";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
@@ -372,6 +377,11 @@ export const auth = betterAuth({
         required: false,
         input: false,
       },
+      banExpiresAt: {
+        type: "date",
+        required: false,
+        input: false,
+      },
       banReason: {
         type: "string",
         required: false,
@@ -395,7 +405,11 @@ export const auth = betterAuth({
       create: {
         before: async (session) => {
           const [dbUser] = await db
-            .select({ bannedAt: users.bannedAt, deletedAt: users.deletedAt })
+            .select({
+              bannedAt: users.bannedAt,
+              banExpiresAt: users.banExpiresAt,
+              deletedAt: users.deletedAt,
+            })
             .from(users)
             .where(eq(users.id, session.userId))
             .limit(1);
@@ -407,7 +421,16 @@ export const auth = betterAuth({
             });
           }
 
-          if (dbUser.bannedAt !== null) {
+          const now = new Date();
+          if (isUserTimedBanExpired(dbUser, now)) {
+            const cleared = await clearExpiredTimedBanIfDue(session.userId, now);
+            if (cleared) {
+              dbUser.bannedAt = null;
+              dbUser.banExpiresAt = null;
+            }
+          }
+
+          if (isUserActivelyBanned(dbUser, now)) {
             throw new APIError("FORBIDDEN", {
               code: "ACCOUNT_SUSPENDED",
               message:
@@ -547,13 +570,23 @@ export const auth = betterAuth({
             .select({
               platformRole: users.platformRole,
               bannedAt: users.bannedAt,
+              banExpiresAt: users.banExpiresAt,
               deletedAt: users.deletedAt,
             })
             .from(users)
             .where(eq(users.id, user.id))
             .limit(1);
 
-          if (!dbUser || dbUser.deletedAt !== null || dbUser.bannedAt !== null) {
+          const now = new Date();
+          if (dbUser && dbUser.deletedAt === null && isUserTimedBanExpired(dbUser, now)) {
+            const cleared = await clearExpiredTimedBanIfDue(user.id, now);
+            if (cleared) {
+              dbUser.bannedAt = null;
+              dbUser.banExpiresAt = null;
+            }
+          }
+
+          if (!dbUser || dbUser.deletedAt !== null || isUserActivelyBanned(dbUser, now)) {
             throw new APIError("FORBIDDEN", {
               code: "ACCOUNT_INACTIVE",
               message: "Account is inactive",

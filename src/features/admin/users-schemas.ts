@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PLATFORM_ROLES } from "@/db/schema";
+import { SANCTION_DURATION_PRESETS } from "@/lib/constants";
 
 export const USER_STATUS_FILTERS = ["all", "active", "banned"] as const;
 export type UserStatusFilter = (typeof USER_STATUS_FILTERS)[number];
@@ -51,6 +52,7 @@ export const listUsersAdminFilterSchema = z.object({
 
 export const banUserSchema = z.object({
   userId: z.uuid("ID người dùng không hợp lệ."),
+  duration: z.enum(SANCTION_DURATION_PRESETS).default("permanent"),
   reason: z
     .string()
     .trim()

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import type { PlatformRole } from "@/db/schema";
+import { requireAdminStepUp } from "@/features/admin/step-up-service";
 import {
   AuthGuardError,
   requirePlatformAdmin,
@@ -68,10 +69,18 @@ function handleUserActionError(
 
 export async function banUserAction(
   input: BanUserInput
-): Promise<AdminUserServiceResult<{ userId: string; bannedAt: Date; banReason: string }>> {
+): Promise<
+  AdminUserServiceResult<{
+    userId: string;
+    bannedAt: Date;
+    banExpiresAt: Date | null;
+    banReason: string;
+  }>
+> {
   try {
     const reqHeaders = await resolveRequestHeaders();
     const session = await requirePlatformAdmin({ headers: reqHeaders });
+    await requireAdminStepUp(session);
 
     const rateLimit = await checkRateLimit("admin_user_ops", session.user.id);
     if (!rateLimit.allowed) {
@@ -149,6 +158,7 @@ export async function updateUserPlatformRoleAction(
   try {
     const reqHeaders = await resolveRequestHeaders();
     const session = await requireSuperAdmin({ headers: reqHeaders });
+    await requireAdminStepUp(session);
 
     const rateLimit = await checkRateLimit("admin_user_ops", session.user.id);
     if (!rateLimit.allowed) {

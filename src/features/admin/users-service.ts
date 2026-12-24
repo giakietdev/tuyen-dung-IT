@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gt,
   ilike,
   inArray,
   isNotNull,
@@ -21,8 +22,10 @@ import {
   organizations,
   sessions,
   users,
+  userSanctions,
   type OrgRole,
   type PlatformRole,
+  type UserSanctionScope,
 } from "@/db/schema";
 import type { AdminAuditContext } from "@/features/admin/ops-service";
 import {
@@ -35,6 +38,10 @@ import {
   type UnbanUserInput,
   type UpdateUserPlatformRoleInput,
 } from "@/features/admin/users-schemas";
+import {
+  computeDurationExpiresAt,
+  isUserActivelyBanned,
+} from "@/features/auth/ban-expiry";
 import { revokeUserSecondarySessions } from "@/lib/auth";
 import {
   renderUserModerationEmail,
@@ -70,6 +77,15 @@ export interface AdminUserOrgMembership {
   role: OrgRole;
 }
 
+export interface AdminUserActiveSanction {
+  id: string;
+  scope: UserSanctionScope;
+  reasonPlain: string;
+  startsAt: Date;
+  expiresAt: Date | null;
+  createdAt: Date;
+}
+
 export interface AdminUserListItem {
   id: string;
   email: string;
@@ -79,11 +95,13 @@ export interface AdminUserListItem {
   platformRole: PlatformRole;
   twoFactorEnabled: boolean;
   bannedAt: Date | null;
+  banExpiresAt?: Date | null;
   banReason: string | null;
   createdAt: Date;
   updatedAt: Date;
   memberships: AdminUserOrgMembership[];
   applicationsCount: number;
+  activeSanctions?: AdminUserActiveSanction[];
 }
 
 export interface AdminUsersCounts {
@@ -108,6 +126,7 @@ interface LockedUserRow {
   platformRole: PlatformRole;
   twoFactorEnabled: boolean;
   bannedAt: Date | null;
+  banExpiresAt: Date | null;
   banReason: string | null;
   deletedAt: Date | null;
 }
@@ -135,6 +154,7 @@ async function lockUsersForModeration(
       platformRole: users.platformRole,
       twoFactorEnabled: users.twoFactorEnabled,
       bannedAt: users.bannedAt,
+      banExpiresAt: users.banExpiresAt,
       banReason: users.banReason,
       deletedAt: users.deletedAt,
     })
@@ -153,10 +173,14 @@ async function lockUsersForModeration(
     .for("update");
 }
 
-function countActiveSuperadmins(rows: readonly LockedUserRow[]): number {
+function countActiveSuperadmins(rows: readonly LockedUserRow[], now: Date): number {
   let activeCount = 0;
   for (const row of rows) {
-    if (row.platformRole === "superadmin" && row.bannedAt === null && row.deletedAt === null) {
+    if (
+      row.platformRole === "superadmin" &&
+      !isUserActivelyBanned(row, now) &&
+      row.deletedAt === null
+    ) {
       activeCount += 1;
     }
   }
@@ -260,6 +284,7 @@ export async function listUsersForAdminPaginated(
         platformRole: users.platformRole,
         twoFactorEnabled: users.twoFactorEnabled,
         bannedAt: users.bannedAt,
+        banExpiresAt: users.banExpiresAt,
         banReason: users.banReason,
         createdAt: users.createdAt,
         updatedAt: users.updatedAt,
@@ -289,10 +314,11 @@ export async function listUsersForAdminPaginated(
     };
   }
 
+  const now = new Date();
   const userIds = rows.map((row) => row.id);
 
-  // Batch-load memberships and applicationsCount for the current page (0 N+1)
-  const [membershipRows, applicationCountRows] = await Promise.all([
+  // Batch-load memberships, applicationsCount, and activeSanctions for the current page (3 concurrent queries, 0 N+1)
+  const [membershipRows, applicationCountRows, activeSanctionRows] = await Promise.all([
     db
       .select({
         userId: members.userId,
@@ -313,6 +339,25 @@ export async function listUsersForAdminPaginated(
       .from(applications)
       .where(inArray(applications.candidateUserId, userIds))
       .groupBy(applications.candidateUserId),
+    db
+      .select({
+        id: userSanctions.id,
+        userId: userSanctions.userId,
+        scope: userSanctions.scope,
+        reasonPlain: userSanctions.reasonPlain,
+        startsAt: userSanctions.startsAt,
+        expiresAt: userSanctions.expiresAt,
+        createdAt: userSanctions.createdAt,
+      })
+      .from(userSanctions)
+      .where(
+        and(
+          inArray(userSanctions.userId, userIds),
+          isNull(userSanctions.revokedAt),
+          or(isNull(userSanctions.expiresAt), gt(userSanctions.expiresAt, now))
+        )
+      )
+      .orderBy(desc(userSanctions.createdAt)),
   ]);
 
   const membershipsByUserId = new Map<string, AdminUserOrgMembership[]>();
@@ -331,11 +376,26 @@ export async function listUsersForAdminPaginated(
     applicationCountRows.map((row) => [row.userId, row.total])
   );
 
+  const activeSanctionsByUserId = new Map<string, AdminUserActiveSanction[]>();
+  for (const row of activeSanctionRows) {
+    const list = activeSanctionsByUserId.get(row.userId) ?? [];
+    list.push({
+      id: row.id,
+      scope: row.scope,
+      reasonPlain: row.reasonPlain,
+      startsAt: row.startsAt,
+      expiresAt: row.expiresAt,
+      createdAt: row.createdAt,
+    });
+    activeSanctionsByUserId.set(row.userId, list);
+  }
+
   return {
     items: rows.map((row) => ({
       ...row,
       memberships: membershipsByUserId.get(row.id) ?? [],
       applicationsCount: applicationsCountByUserId.get(row.id) ?? 0,
+      activeSanctions: activeSanctionsByUserId.get(row.id) ?? [],
     })),
     total,
     page: safePage,
@@ -346,9 +406,17 @@ export async function listUsersForAdminPaginated(
 
 export async function banUser(
   params: BanUserInput & AdminAuditContext & { actorUserId: string }
-): Promise<AdminUserServiceResult<{ userId: string; bannedAt: Date; banReason: string }>> {
+): Promise<
+  AdminUserServiceResult<{
+    userId: string;
+    bannedAt: Date;
+    banExpiresAt: Date | null;
+    banReason: string;
+  }>
+> {
   const parsed = banUserSchema.safeParse({
     userId: params.userId,
+    duration: params.duration,
     reason: params.reason,
   });
   if (!parsed.success) {
@@ -360,7 +428,7 @@ export async function banUser(
     };
   }
 
-  const { userId: targetUserId, reason } = parsed.data;
+  const { userId: targetUserId, duration, reason } = parsed.data;
   if (params.actorUserId === targetUserId) {
     return {
       ok: false,
@@ -371,6 +439,7 @@ export async function banUser(
   }
 
   const now = new Date();
+  const banExpiresAt = computeDurationExpiresAt(duration, now);
   const txResult = await db.transaction(async (tx) => {
     const lockedRows = await lockUsersForModeration(tx, params.actorUserId, targetUserId);
     const actor = lockedRows.find((row) => row.id === params.actorUserId);
@@ -413,7 +482,7 @@ export async function banUser(
       };
     }
 
-    if (target.bannedAt !== null) {
+    if (isUserActivelyBanned(target, now)) {
       return {
         ok: false as const,
         error: "Tài khoản này hiện đã ở trạng thái tạm khóa.",
@@ -422,7 +491,7 @@ export async function banUser(
       };
     }
 
-    if (target.platformRole === "superadmin" && countActiveSuperadmins(lockedRows) <= 1) {
+    if (target.platformRole === "superadmin" && countActiveSuperadmins(lockedRows, now) <= 1) {
       return {
         ok: false as const,
         error:
@@ -432,7 +501,7 @@ export async function banUser(
       };
     }
 
-    if (actor.bannedAt !== null) {
+    if (isUserActivelyBanned(actor, now)) {
       return {
         ok: false as const,
         error: "Tài khoản quản trị thực hiện thao tác đã bị tạm khóa.",
@@ -446,6 +515,7 @@ export async function banUser(
       .update(users)
       .set({
         bannedAt: now,
+        banExpiresAt,
         banReason: reason,
         updatedAt: now,
       })
@@ -463,6 +533,8 @@ export async function banUser(
       userAgent: params.userAgent ?? null,
       metadataJson: {
         reason,
+        duration,
+        banExpiresAt: banExpiresAt ? banExpiresAt.toISOString() : null,
         targetEmail: target.email,
         targetName: target.name,
         targetRole: target.platformRole,
@@ -489,6 +561,7 @@ export async function banUser(
       recipientName: txResult.targetName,
       decision: "banned",
       reasonPlain: reason,
+      banExpiresAt,
       actionUrl: "/contact",
     },
   });
@@ -497,6 +570,7 @@ export async function banUser(
     ok: true,
     userId: targetUserId,
     bannedAt: now,
+    banExpiresAt,
     banReason: reason,
   };
 }
@@ -533,7 +607,7 @@ export async function unbanUser(
     const actor = lockedRows.find((row) => row.id === params.actorUserId);
     const target = lockedRows.find((row) => row.id === targetUserId);
 
-    if (!actor || actor.deletedAt !== null || actor.bannedAt !== null) {
+    if (!actor || actor.deletedAt !== null || isUserActivelyBanned(actor, now)) {
       return {
         ok: false as const,
         error: "Tài khoản quản trị thực hiện thao tác không còn hoạt động.",
@@ -584,6 +658,7 @@ export async function unbanUser(
       .update(users)
       .set({
         bannedAt: null,
+        banExpiresAt: null,
         banReason: null,
         updatedAt: now,
       })
@@ -728,8 +803,8 @@ export async function updateUserPlatformRole(
     if (
       target.platformRole === "superadmin" &&
       nextRole !== "superadmin" &&
-      target.bannedAt === null &&
-      countActiveSuperadmins(lockedRows) <= 1
+      !isUserActivelyBanned(target, now) &&
+      countActiveSuperadmins(lockedRows, now) <= 1
     ) {
       return {
         ok: false as const,
@@ -740,7 +815,7 @@ export async function updateUserPlatformRole(
       };
     }
 
-    if (actor.bannedAt !== null) {
+    if (isUserActivelyBanned(actor, now)) {
       return {
         ok: false as const,
         error: "Tài khoản quản trị thực hiện thao tác đã bị tạm khóa.",
