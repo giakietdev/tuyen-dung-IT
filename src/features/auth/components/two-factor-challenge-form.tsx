@@ -13,7 +13,12 @@ import { Label } from "@/components/ui/label";
 import { POST_LOGIN_DEFAULT_PATH } from "@/features/auth/post-login";
 import { twoFactorBackupSchema, twoFactorTotpSchema } from "@/features/auth/schemas";
 import { authClient } from "@/lib/auth-client";
-import { translate, type Locale } from "@/lib/i18n";
+import {
+  DEFAULT_LOCALE,
+  getFallbackTranslator,
+  type Locale,
+  type Translator,
+} from "@/lib/i18n-core";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 import { markLoginWelcomePending } from "@/lib/welcome-splash";
 
@@ -21,27 +26,29 @@ export interface TwoFactorChallengeFormProps {
   nextPath?: string;
 }
 
-export const TWO_FACTOR_SERVER_ERROR_MESSAGE = translate(
-  "vi",
+export const TWO_FACTOR_SERVER_ERROR_MESSAGE = getFallbackTranslator()(
   "authUi.forms.twoFactorServerError"
 );
-export const TWO_FACTOR_INVALID_CODE_MESSAGE = translate(
-  "vi",
+export const TWO_FACTOR_INVALID_CODE_MESSAGE = getFallbackTranslator()(
   "authUi.forms.twoFactorInvalidCode"
 );
 
 export function resolveTwoFactorErrorMessage(
   error: { status?: number | null; message?: string | null } | null | undefined,
-  locale: Locale = "vi"
+  localeOrTranslator: Locale | Translator = DEFAULT_LOCALE
 ): string {
+  const tr: Translator =
+    typeof localeOrTranslator === "function"
+      ? localeOrTranslator
+      : getFallbackTranslator(localeOrTranslator);
   if (typeof error?.status === "number" && error.status >= 500) {
-    return translate(locale, "authUi.forms.twoFactorServerError");
+    return tr("authUi.forms.twoFactorServerError");
   }
-  return translate(locale, "authUi.forms.twoFactorInvalidCode");
+  return tr("authUi.forms.twoFactorInvalidCode");
 }
 
 export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, POST_LOGIN_DEFAULT_PATH);
 
@@ -90,7 +97,7 @@ export function TwoFactorChallengeForm({ nextPath }: TwoFactorChallengeFormProps
           });
 
       if (result.error) {
-        const message = resolveTwoFactorErrorMessage(result.error, locale);
+        const message = resolveTwoFactorErrorMessage(result.error, t);
         setFormError(message);
         shake();
         return;

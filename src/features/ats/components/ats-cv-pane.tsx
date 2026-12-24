@@ -50,11 +50,10 @@ import {
 } from "@/lib/constants";
 import { useT } from "@/components/i18n/locale-provider";
 import {
-  createTranslator,
-  DEFAULT_LOCALE,
+  getFallbackTranslator,
   type MessageKey,
   type Translator,
-} from "@/lib/i18n";
+} from "@/lib/i18n-core";
 import { cn } from "@/lib/utils";
 
 export interface AtsCvPaneProps {
@@ -102,11 +101,9 @@ const REJECTION_REASON_LABEL_KEYS: Record<RejectionReasonCode, MessageKey> = {
   other: "wsFull.rejectionReasons.other",
 };
 
-const DEFAULT_TRANSLATOR = createTranslator(DEFAULT_LOCALE);
-
 export function formatScreeningAnswer(
   answer: string | number | boolean | null | undefined,
-  t: Translator = DEFAULT_TRANSLATOR,
+  t: Translator = getFallbackTranslator(),
 ): string {
   if (answer === null || answer === undefined) {
     return t("wsFull.common.unanswered");

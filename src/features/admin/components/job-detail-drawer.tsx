@@ -38,7 +38,7 @@ import type { JdLintGrade } from "@/features/ai/jd-assistant";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
 import { formatVnDate } from "@/lib/datetime";
 import { useI18n } from "@/components/i18n/locale-provider";
-import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
+import { getFallbackTranslator, type Translator } from "@/lib/i18n-core";
 import { formatCityLabel } from "@/lib/locations";
 
 export type JobReasonMode = "reject" | "hide";
@@ -79,7 +79,7 @@ export function getJobVisibilityBadge(
   variant: "warning" | "success" | "danger" | "secondary" | "outline";
   label: string;
 } {
-  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
+  const tr: Translator = translator ?? getFallbackTranslator();
   if (job.status === "published" && job.organization.verificationStatus !== "verified") {
     return {
       variant: "warning",

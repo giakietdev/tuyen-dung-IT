@@ -1,10 +1,42 @@
 import enMessages from "@/messages/en.json";
 import viMessages from "@/messages/vi.json";
+import {
+  createTranslatorFromMap,
+  DEFAULT_LOCALE,
+  flattenMessageTree,
+  getFallbackTranslator,
+  getIntlLocale,
+  interpolateTemplate,
+  LOCALE_COOKIE_NAME,
+  normalizeLocale,
+  registerFallbackTranslator,
+  SUPPORTED_LOCALES,
+  type FlatMessageMap,
+  type Locale,
+  type MessageKey,
+  type MessageNamespace,
+  type MessageSlice,
+  type Translator,
+} from "./i18n-core";
 
-export type Locale = "vi" | "en";
-export const SUPPORTED_LOCALES = ["vi", "en"] as const;
-export const DEFAULT_LOCALE: Locale = "vi";
-export const LOCALE_COOKIE_NAME = "vnitjobs_locale";
+export {
+  createTranslatorFromMap,
+  DEFAULT_LOCALE,
+  flattenMessageTree,
+  getFallbackTranslator,
+  getIntlLocale,
+  interpolateTemplate,
+  LOCALE_COOKIE_NAME,
+  normalizeLocale,
+  registerFallbackTranslator,
+  SUPPORTED_LOCALES,
+  type FlatMessageMap,
+  type Locale,
+  type MessageKey,
+  type MessageNamespace,
+  type MessageSlice,
+  type Translator,
+};
 
 type NestedKeyOf<T> = T extends object
   ? {
@@ -26,34 +58,114 @@ const LOCALE_MESSAGE_PARITY_VERIFIED: AssertExactMessageKeys<
 > = true;
 void LOCALE_MESSAGE_PARITY_VERIFIED;
 
-export type MessageKey = NestedKeyOf<typeof viMessages>;
-export type Translator = (key: MessageKey, params?: Record<string, string | number>) => string;
+function buildNamespaceFlatCache(
+  bundle: Record<string, unknown>
+): Record<string, Record<string, string>> {
+  const byNamespace: Record<string, Record<string, string>> = {};
+  for (const [namespace, value] of Object.entries(bundle)) {
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      byNamespace[namespace] = flattenMessageTree(
+        value as Record<string, unknown>,
+        namespace
+      );
+    } else if (typeof value === "string") {
+      byNamespace[namespace] = { [namespace]: value };
+    }
+  }
+  return byNamespace;
+}
 
-const MESSAGE_BUNDLES: Readonly<Record<Locale, Record<string, unknown>>> = {
-  vi: viMessages as unknown as Record<string, unknown>,
-  en: enMessages as unknown as Record<string, unknown>,
+const VI_ROOT = viMessages as unknown as Record<string, unknown>;
+const EN_ROOT = enMessages as unknown as Record<string, unknown>;
+
+// Pre-flatten both dictionaries once at module load for O(1) runtime lookups.
+const FLAT_BUNDLES: Readonly<Record<Locale, Record<string, string>>> = {
+  vi: flattenMessageTree(VI_ROOT),
+  en: flattenMessageTree(EN_ROOT),
 };
 
-export function normalizeLocale(raw: string | null | undefined): Locale {
-  return raw?.trim().toLowerCase() === "en" ? "en" : "vi";
-}
+const NAMESPACE_FLAT_CACHE: Readonly<
+  Record<Locale, Record<string, Record<string, string>>>
+> = {
+  vi: buildNamespaceFlatCache(VI_ROOT),
+  en: buildNamespaceFlatCache(EN_ROOT),
+};
 
-export function getIntlLocale(locale: Locale): "vi-VN" | "en-US" {
-  return locale === "en" ? "en-US" : "vi-VN";
-}
+const SLICE_CACHE: Readonly<Record<Locale, Map<string, Record<string, string>>>> = {
+  vi: new Map(),
+  en: new Map(),
+};
 
-function lookupMessage(locale: Locale, key: string): string {
-  const parts = key.split(".");
-  let current: unknown = MESSAGE_BUNDLES[locale];
+const TRANSLATORS: Readonly<Record<Locale, Translator>> = {
+  vi: createTranslatorFromMap(FLAT_BUNDLES.vi),
+  en: createTranslatorFromMap(FLAT_BUNDLES.en),
+};
 
-  for (const part of parts) {
-    if (typeof current !== "object" || current === null || !(part in current)) {
-      return key;
-    }
-    current = (current as Record<string, unknown>)[part];
+function getSubSliceFlatMap(
+  locale: Locale,
+  slice: string
+): Record<string, string> | undefined {
+  const localeCache = SLICE_CACHE[locale];
+  const cached = localeCache.get(slice);
+  if (cached) {
+    return cached;
   }
 
-  return typeof current === "string" ? current : key;
+  const flatBundle = FLAT_BUNDLES[locale];
+  if (Object.prototype.hasOwnProperty.call(flatBundle, slice)) {
+    const single = { [slice]: flatBundle[slice]! };
+    localeCache.set(slice, single);
+    return single;
+  }
+
+  const dotIdx = slice.indexOf(".");
+  if (dotIdx === -1) {
+    return undefined;
+  }
+
+  const topNs = slice.slice(0, dotIdx);
+  const topMap = NAMESPACE_FLAT_CACHE[locale][topNs];
+  if (!topMap) {
+    return undefined;
+  }
+
+  const prefix = `${slice}.`;
+  const subMap: Record<string, string> = {};
+  for (const [key, value] of Object.entries(topMap)) {
+    if (key.startsWith(prefix)) {
+      subMap[key] = value;
+    }
+  }
+  localeCache.set(slice, subMap);
+  return subMap;
+}
+
+/**
+ * Extracts a minimal flat key-value message slice for the given locale and namespaces
+ * (top-level `MessageNamespace` or dotted sub-slices/keys). Intended for server layouts
+ * passing scoped props into `<LocaleProvider>` / `<LocaleNamespaceProvider>`.
+ */
+export function pickClientMessages(
+  locale: Locale,
+  namespaces: readonly MessageSlice[]
+): Record<string, string> {
+  const resolvedLocale: Locale = locale === "en" ? "en" : "vi";
+  const namespaceMap = NAMESPACE_FLAT_CACHE[resolvedLocale];
+  const result: Record<string, string> = {};
+
+  for (const slice of namespaces) {
+    if (Object.prototype.hasOwnProperty.call(namespaceMap, slice)) {
+      Object.assign(result, namespaceMap[slice]);
+      continue;
+    }
+
+    const subMap = getSubSliceFlatMap(resolvedLocale, slice);
+    if (subMap) {
+      Object.assign(result, subMap);
+    }
+  }
+
+  return result;
 }
 
 export function translate(
@@ -61,20 +173,19 @@ export function translate(
   key: MessageKey,
   params?: Record<string, string | number>
 ): string {
-  const template = lookupMessage(locale, key);
-  if (!params) {
-    return template;
+  const flatBundle = Object.prototype.hasOwnProperty.call(FLAT_BUNDLES, locale)
+    ? FLAT_BUNDLES[locale]
+    : undefined;
+  if (!flatBundle || !Object.prototype.hasOwnProperty.call(flatBundle, key)) {
+    return key;
   }
-
-  return template.replace(/\{(\w+)\}/g, (match, token: string) => {
-    if (Object.prototype.hasOwnProperty.call(params, token)) {
-      return String(params[token]);
-    }
-    return match;
-  });
+  return interpolateTemplate(flatBundle[key]!, params);
 }
 
 export function createTranslator(locale: Locale): Translator {
+  if (Object.prototype.hasOwnProperty.call(TRANSLATORS, locale)) {
+    return TRANSLATORS[locale];
+  }
   return (key, params) => translate(locale, key, params);
 }
 

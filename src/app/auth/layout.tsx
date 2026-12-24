@@ -5,8 +5,10 @@ import { ArrowLeft } from "lucide-react";
 import { AuthKineticStream, AuthSpotlight } from "@/components/auth/auth-kinetic-stream";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { LocaleNamespaceProvider } from "@/components/i18n/locale-provider";
 import { VerifiedSealIcon } from "@/components/icons/craft-icons";
-import { getServerI18n } from "@/lib/i18n-server";
+import { AUTH_CLIENT_NAMESPACES } from "@/lib/i18n-namespaces";
+import { getClientMessages, getServerI18n } from "@/lib/i18n-server";
 
 export const metadata: Metadata = {
   robots: {
@@ -23,10 +25,14 @@ export const metadata: Metadata = {
 export default async function AuthLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { t } = await getServerI18n();
+  const [{ t }, authMessages] = await Promise.all([
+    getServerI18n(),
+    getClientMessages(AUTH_CLIENT_NAMESPACES),
+  ]);
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-surface)] text-[var(--text-primary)] lg:grid lg:grid-cols-[1.12fr_1fr]">
+    <LocaleNamespaceProvider messages={authMessages}>
+      <div className="min-h-dvh bg-[var(--bg-surface)] text-[var(--text-primary)] lg:grid lg:grid-cols-[1.12fr_1fr]">
       <AuthSpotlight className="vn-daylight-hero hidden border-r border-[var(--border-default)] text-[var(--text-primary)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:px-10 lg:py-9 xl:px-14">
         <div aria-hidden="true" className="vn-daylight-mesh pointer-events-none absolute inset-0 -z-20" />
 
@@ -106,5 +112,6 @@ export default async function AuthLayout({
         </footer>
       </div>
     </div>
+    </LocaleNamespaceProvider>
   );
 }

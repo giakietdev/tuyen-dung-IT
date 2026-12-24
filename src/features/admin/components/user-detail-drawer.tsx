@@ -63,7 +63,7 @@ import {
 } from "@/lib/constants";
 import { formatVnDateTime } from "@/lib/datetime";
 import { useT } from "@/components/i18n/locale-provider";
-import { DEFAULT_LOCALE, translate, type Translator } from "@/lib/i18n";
+import { getFallbackTranslator, type Translator } from "@/lib/i18n-core";
 import { cn } from "@/lib/utils";
 
 export interface UserRowFeedback {
@@ -174,7 +174,7 @@ export function getPlatformRoleBadge(
   variant: "outline" | "sky" | "coral";
   label: string;
 } {
-  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
+  const tr: Translator = translator ?? getFallbackTranslator();
   switch (role) {
     case "superadmin":
       return { variant: "coral", label: tr("adminUsers.roles.superadmin") };
@@ -192,7 +192,7 @@ export function getUserStatusBadge(
   variant: "success" | "danger";
   label: string;
 } {
-  const tr: Translator = translator ?? ((key, params) => translate(DEFAULT_LOCALE, key, params));
+  const tr: Translator = translator ?? getFallbackTranslator();
   if (bannedAt !== null) {
     return { variant: "danger", label: tr("adminUsers.statuses.banned") };
   }

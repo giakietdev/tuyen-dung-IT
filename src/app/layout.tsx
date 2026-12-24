@@ -7,7 +7,8 @@ import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
 import { JobCompareProvider } from "@/features/jobs/components/job-compare-context";
 import { APP_URL_DEFAULT } from "@/lib/constants";
 import { sanitizeEnvString } from "@/lib/env";
-import { getRequestLocale, getServerI18n } from "@/lib/i18n-server";
+import { ROOT_CLIENT_NAMESPACES } from "@/lib/i18n-namespaces";
+import { getClientMessages, getRequestLocale, getServerI18n } from "@/lib/i18n-server";
 import "./globals.css";
 
 // Unified geometric-humanist typeface for Display & UI/Body: round bowls,
@@ -88,7 +89,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getRequestLocale();
+  const [locale, rootMessages] = await Promise.all([
+    getRequestLocale(),
+    getClientMessages(ROOT_CLIENT_NAMESPACES),
+  ]);
 
   return (
     <html
@@ -97,7 +101,7 @@ export default async function RootLayout({
     >
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)]">
         <RouteProgressBar />
-        <LocaleProvider initialLocale={locale}>
+        <LocaleProvider initialLocale={locale} messages={rootMessages}>
           <JobCompareProvider>{children}</JobCompareProvider>
         </LocaleProvider>
         <ServiceWorkerRegistrar />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/i18n/locale-provider";
-import { SUPPORTED_LOCALES, type Locale } from "@/lib/i18n";
+import { SUPPORTED_LOCALES, type Locale } from "@/lib/i18n-core";
 
 export interface LanguageSwitcherProps {
   tone?: "light" | "dark";

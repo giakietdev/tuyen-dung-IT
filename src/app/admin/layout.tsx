@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { LocaleNamespaceProvider } from "@/components/i18n/locale-provider";
 import { NavAdminConsoleCraftIcon } from "@/components/icons/craft-icons";
 import { AdminNavLinks } from "./admin-nav-links";
 import { LoginWelcomeSplash } from "@/components/motion/login-welcome-splash";
@@ -26,7 +27,8 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
-import { getServerI18n } from "@/lib/i18n-server";
+import { ADMIN_CLIENT_NAMESPACES } from "@/lib/i18n-namespaces";
+import { getClientMessages, getServerI18n } from "@/lib/i18n-server";
 import { WELCOME_HEADER_NAME } from "@/lib/welcome-splash";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +87,7 @@ export default async function AdminLayout({
   const unreadNotificationsCount = await getUnreadNotificationsCount(session.user.id);
   const maintenanceState = await getMaintenanceStateFromDb();
   const initialWelcomeOpen = (await headers()).get(WELCOME_HEADER_NAME) === "1";
+  const adminMessages = await getClientMessages(ADMIN_CLIENT_NAMESPACES);
 
   const roleDisplayLabel =
     session.user.platformRole === "superadmin"
@@ -92,7 +95,8 @@ export default async function AdminLayout({
       : t("adminUi.roleAdmin");
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <LocaleNamespaceProvider messages={adminMessages}>
+      <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 w-full max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -180,6 +184,7 @@ export default async function AdminLayout({
         role="admin"
         initialOpen={initialWelcomeOpen}
       />
-    </div>
+      </div>
+    </LocaleNamespaceProvider>
   );
 }
