@@ -306,8 +306,22 @@ async function loadPublicCompanyBySlug(
   };
 }
 
-const getCachedPublicCompanyBySlug = cache((normalizedSlug: string) =>
+const loadCachedPublicCompanyByNormalizedSlug = cache((normalizedSlug: string) =>
   loadPublicCompanyBySlug(normalizedSlug, new Date())
+);
+
+/**
+ * Per-request React.cache() wrapper keyed by slug string so `generateMetadata`
+ * and `CompanyDetailPage` execute at most one company detail query per request.
+ */
+export const getCachedPublicCompanyBySlug = cache(
+  (slug: string): Promise<PublicCompanyDetail | null> => {
+    const normalizedSlug = slug.trim().toLowerCase();
+    if (!normalizedSlug) {
+      return Promise.resolve(null);
+    }
+    return loadCachedPublicCompanyByNormalizedSlug(normalizedSlug);
+  }
 );
 
 /**
@@ -325,7 +339,7 @@ export async function getPublicCompanyBySlug(
   }
 
   if (now === undefined) {
-    return getCachedPublicCompanyBySlug(normalizedSlug);
+    return loadCachedPublicCompanyByNormalizedSlug(normalizedSlug);
   }
 
   return loadPublicCompanyBySlug(normalizedSlug, now);

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -22,13 +21,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getJobApplyContext } from "@/features/applications/queries";
 import { getSavedJobIds } from "@/features/candidate/engagement/queries";
-import { getPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/queries";
+import { getCachedPublicJobBySlug, getRelatedActiveJobs } from "@/features/jobs/queries";
 import { buildJobPostingJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
-import { auth } from "@/lib/auth";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { APP_URL_DEFAULT, PUBLIC_JOB_VIEWS_MIN_DISPLAY } from "@/lib/constants";
 import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
+import { getOptionalRequestSession } from "@/lib/request-session";
 import { sanitizeRichHtml, stripHtmlToPlainText } from "@/lib/sanitize-html";
 import { getServerI18n } from "@/lib/i18n-server";
 import { cn } from "@/lib/utils";
@@ -44,7 +43,7 @@ export async function generateMetadata({
   params: JobDetailParams;
 }): Promise<Metadata> {
   const [{ locale, t }, { slug }] = await Promise.all([getServerI18n(), params]);
-  const job = await getPublicJobBySlug(slug);
+  const job = await getCachedPublicJobBySlug(slug);
 
   if (!job) {
     return {
@@ -99,28 +98,20 @@ function formatJobLocationLine(cityLabel: string, address: string | null): strin
   return `${cityLabel} · ${trimmedAddress}`;
 }
 
-async function getOptionalAuthUser(): Promise<{ id: string; email: string } | null> {
-  try {
-    const result = await auth.api.getSession({ headers: await headers() });
-    if (!result?.user) {
-      return null;
-    }
-    return { id: result.user.id, email: result.user.email };
-  } catch {
-    return null;
-  }
-}
-
 export default async function JobDetailPage({
   params,
 }: {
   params: JobDetailParams;
 }) {
   const [{ locale, t }, { slug }] = await Promise.all([getServerI18n(), params]);
-  const [job, sessionUser] = await Promise.all([
-    getPublicJobBySlug(slug),
-    getOptionalAuthUser(),
+  const [job, session] = await Promise.all([
+    getCachedPublicJobBySlug(slug),
+    getOptionalRequestSession(),
   ]);
+
+  const sessionUser = session?.user
+    ? { id: session.user.id, email: session.user.email }
+    : null;
 
   if (!job) {
     notFound();

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { activeJobWhere } from "@/db/queries/active-job-where";
@@ -799,3 +800,15 @@ export async function getSkillBySlug(slug: string): Promise<PublicSkillRecord | 
 
   return row ?? null;
 }
+
+/**
+ * Per-request React.cache() wrappers keyed by primitive strings so `generateMetadata`
+ * and `Page` share a single Postgres round-trip within the same RSC render pass.
+ */
+export const getCachedPublicJobBySlug = cache((slug: string) => getPublicJobBySlug(slug));
+
+export const getCachedSkillBySlug = cache((slug: string) => getSkillBySlug(slug));
+
+export const getCachedSearchPublicJobs = cache((serializedFilters: string) =>
+  searchPublicJobs(JSON.parse(serializedFilters) as Partial<JobSearchFilters>)
+);

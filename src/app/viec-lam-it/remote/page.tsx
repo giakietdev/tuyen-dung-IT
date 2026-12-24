@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { ChevronRight, ChevronLeft, Globe, Info, Briefcase } from "lucide-react";
 import { PublicShellServer } from "@/components/jobs/public-shell-server";
@@ -7,12 +6,12 @@ import { JobCard } from "@/components/jobs/job-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { getSavedJobIds } from "@/features/candidate/engagement/queries";
-import { listSkillsWithActiveCounts, searchPublicJobs } from "@/features/jobs/queries";
-import { auth } from "@/lib/auth";
+import { getCachedSearchPublicJobs, listSkillsWithActiveCounts } from "@/features/jobs/queries";
 import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { VN_LOCATIONS, getLocationDisplayName } from "@/lib/locations";
 import { getServerI18n } from "@/lib/i18n-server";
+import { getOptionalRequestSession } from "@/lib/request-session";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +27,14 @@ function parsePage(raw: Record<string, string | string[] | undefined>): number {
 export async function generateMetadata(): Promise<Metadata> {
   const [{ t }, result] = await Promise.all([
     getServerI18n(),
-    searchPublicJobs({
-      workingForm: ["remote"],
-      page: 1,
-      pageSize: 1,
-    }),
+    getCachedSearchPublicJobs(
+      JSON.stringify({
+        workingForm: ["remote"],
+        page: 1,
+        pageSize: 20,
+        sort: "newest",
+      })
+    ),
   ]);
 
   return {
@@ -57,9 +59,16 @@ export default async function RemoteJobsSeoPage({
   const page = parsePage(raw);
 
   const [result, allSkills, sessionResult] = await Promise.all([
-    searchPublicJobs({ workingForm: ["remote"], page, pageSize: 20, sort: "newest" }),
+    getCachedSearchPublicJobs(
+      JSON.stringify({
+        workingForm: ["remote"],
+        page,
+        pageSize: 20,
+        sort: "newest",
+      })
+    ),
     listSkillsWithActiveCounts(),
-    auth.api.getSession({ headers: await headers() }).catch(() => null),
+    getOptionalRequestSession(),
   ]);
 
   const sessionUserId = sessionResult?.user?.id ?? null;

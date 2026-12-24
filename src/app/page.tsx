@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -42,7 +41,6 @@ import {
 import { RecommendedJobsSection } from "@/features/jobs/components/recommended-jobs-section";
 import { listVerifiedCompanies } from "@/features/companies/queries";
 import { formatSalaryDisplay } from "@/features/salary/calculator-2026";
-import { auth } from "@/lib/auth";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import {
   getPortfolioDemoBadgeLabel,
@@ -52,6 +50,7 @@ import {
 import { VN_LOCATIONS, formatCityLabel, getLocationDisplayName } from "@/lib/locations";
 import { APP_URL_DEFAULT, FREE_ACTIVE_JOB_LIMIT } from "@/lib/constants";
 import { getServerI18n } from "@/lib/i18n-server";
+import { getOptionalRequestSession } from "@/lib/request-session";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -163,7 +162,7 @@ export default async function HomePage() {
 
   let personalizedJobs: PersonalizedJobsResult | null = null;
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
+    const session = await getOptionalRequestSession();
     if (session?.user?.id) {
       personalizedJobs = await getPersonalizedJobsForCandidate(session.user.id, { limit: 4 });
     }
@@ -264,7 +263,7 @@ export default async function HomePage() {
         <section className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-4 pb-12 pt-10 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:px-8 lg:pt-16">
           {/* Left column: playful rotating headline + elevated search + chips */}
           <div className="text-left">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[var(--status-success-text)] shadow-[0_2px_10px_-4px_rgba(5,150,105,0.22)] backdrop-blur-sm">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--status-success-text)] shadow-[0_2px_10px_-4px_rgba(5,150,105,0.22)]">
               <span className="h-2 w-2 rounded-full bg-[var(--accent-signal)]" aria-hidden="true" />
               <span>{t("homeUi.heroBadge")}</span>
             </div>
@@ -279,7 +278,7 @@ export default async function HomePage() {
               action="/search"
               method="get"
               role="search"
-              className="mt-7 flex flex-col gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white/95 p-1.5 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16),0_0_0_1px_rgba(15,23,42,0.03)] backdrop-blur-sm sm:flex-row sm:items-center"
+              className="mt-7 flex flex-col gap-1.5 rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16),0_0_0_1px_rgba(15,23,42,0.03)] sm:flex-row sm:items-center"
             >
               <div className="relative min-w-0 flex-1">
                 <Search
@@ -331,6 +330,7 @@ export default async function HomePage() {
                 <Link
                   key={href}
                   href={href}
+                  prefetch={false}
                   className={cn(
                     "vn-spring-lift inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-white/95 px-3.5 text-sm font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:text-[var(--text-primary)] hover:shadow-sm",
                     hoverClass,
@@ -347,7 +347,7 @@ export default async function HomePage() {
           <PlayfulHeroStage jobs={heroDeckJobs} />
         </section>
 
-        <div className="border-t border-[var(--border-default)]/70 bg-white/65 py-6 backdrop-blur-xs">
+        <div className="border-t border-[var(--border-default)]/70 bg-white/95 py-6">
           <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
             <HomeMarqueeBand skills={marqueeSkills} />
           </div>
@@ -530,6 +530,7 @@ export default async function HomePage() {
                     <Link
                       key={skill.id}
                       href={`/viec-lam-it/${skill.canonicalSlug}`}
+                      prefetch={false}
                       className={cn(
                         "inline-flex items-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] shadow-[0_1px_2px_rgba(9,9,11,0.04)] transition-colors duration-150",
                         tone.hoverLight,
@@ -571,6 +572,7 @@ export default async function HomePage() {
                     <Link
                       key={company.id}
                       href={`/companies/${company.slug}`}
+                      prefetch={false}
                       className="vn-spring-lift group flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] hover:border-[#bae6fd] hover:shadow-[var(--shadow-raised)]"
                     >
                       <div className="flex items-start justify-between gap-3">
