@@ -25,6 +25,7 @@ export const users = pgTable(
     platformRole: text("platform_role").$type<PlatformRole>().notNull().default("user"),
     twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
     bannedAt: timestamp("banned_at", { withTimezone: true }),
+    banExpiresAt: timestamp("ban_expires_at", { withTimezone: true }),
     banReason: text("ban_reason"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -35,6 +36,13 @@ export const users = pgTable(
       "chk_users_platform_role",
       sql`${t.platformRole} IN ('user', 'admin', 'superadmin')`
     ),
+    check(
+      "chk_users_ban_expires_requires_banned",
+      sql`(${t.banExpiresAt} IS NULL) OR (${t.bannedAt} IS NOT NULL)`
+    ),
+    index("idx_users_ban_expires_at")
+      .on(t.banExpiresAt)
+      .where(sql`${t.banExpiresAt} IS NOT NULL`),
   ]
 );
 

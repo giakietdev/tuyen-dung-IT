@@ -12,15 +12,20 @@ import {
   interviewerAvailabilitySlots,
   jobDailyStats,
   jobs,
+  moderationFilterRules,
   offers,
   organizations,
+  platformSettings,
   talentInvites,
+  userSanctions,
   users,
 } from "@/db/schema";
 
 const TEST_RUN_ID = crypto.randomUUID().slice(0, 8);
 const createdUserIds: string[] = [];
 const createdOrgIds: string[] = [];
+const createdFilterRuleIds: string[] = [];
+const createdSettingKeys: string[] = [];
 
 function getPgErrorCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") {
@@ -112,6 +117,16 @@ async function createTestJob(
 }
 
 afterAll(async () => {
+  if (createdFilterRuleIds.length > 0) {
+    await db
+      .delete(moderationFilterRules)
+      .where(inArray(moderationFilterRules.id, createdFilterRuleIds));
+  }
+  if (createdSettingKeys.length > 0) {
+    await db
+      .delete(platformSettings)
+      .where(inArray(platformSettings.key, createdSettingKeys));
+  }
   if (createdOrgIds.length > 0) {
     await db.delete(organizations).where(inArray(organizations.id, createdOrgIds));
   }
@@ -121,8 +136,8 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe("PostgreSQL 43-table schema, constraints, triggers, and RLS", () => {
-  it("1. provisions exactly 43 physical tables in public with 100% RLS enabled", async () => {
+describe("PostgreSQL 46-table schema, constraints, triggers, and RLS", () => {
+  it("1. provisions exactly 46 physical tables in public with 100% RLS enabled", async () => {
     const result = await db.execute<{ tablename: string; relrowsecurity: boolean }>(sql`
       SELECT c.relname AS tablename, c.relrowsecurity
       FROM pg_class AS c
@@ -133,7 +148,7 @@ describe("PostgreSQL 43-table schema, constraints, triggers, and RLS", () => {
     `);
 
     const rows = result.rows;
-    expect(rows).toHaveLength(43);
+    expect(rows).toHaveLength(46);
 
     const tablesWithoutRls = rows.filter((row) => !row.relrowsecurity).map((row) => row.tablename);
     expect(tablesWithoutRls).toEqual([]);
@@ -584,5 +599,187 @@ describe("PostgreSQL 43-table schema, constraints, triggers, and RLS", () => {
       .from(jobDailyStats)
       .where(eq(jobDailyStats.jobId, job.id));
     expect(remainingStats).toEqual([]);
+  });
+
+  it("9. enforces v2.14-B constraints (users.ban_expires_at, moderation_filter_rules, user_sanctions, platform_settings) and idempotent seeds", async () => {
+    const sanctionedUser = await createTestUser("v214b-sanctions");
+    const bannedAt = new Date("2026-06-20T10:00:00Z");
+    const banExpiresAt = new Date("2026-06-27T10:00:00Z");
+
+    // 9a. users.ban_expires_at requires banned_at IS NOT NULL (23514)
+    await expectPgErrorCode(
+      db
+        .update(users)
+        .set({ banExpiresAt })
+        .where(eq(users.id, sanctionedUser.id)),
+      "23514"
+    );
+
+    const [timedBannedUser] = await db
+      .update(users)
+      .set({ bannedAt, banExpiresAt, banReason: "Timed ban check" })
+      .where(eq(users.id, sanctionedUser.id))
+      .returning();
+    expect(timedBannedUser?.banExpiresAt?.toISOString()).toBe(banExpiresAt.toISOString());
+
+    // 9b. moderation_filter_rules: CHECK category/severity + unique (normalized_term, category) + 8 seeded discrimination rules
+    const seededRules = await db
+      .select({
+        normalizedTerm: moderationFilterRules.normalizedTerm,
+        severity: moderationFilterRules.severity,
+        matchUnaccented: moderationFilterRules.matchUnaccented,
+      })
+      .from(moderationFilterRules)
+      .where(eq(moderationFilterRules.category, "discrimination"));
+    expect(seededRules.length).toBeGreaterThanOrEqual(8);
+    expect(seededRules.some((r) => r.normalizedTerm === "chi tuyen nam" && r.severity === "severe")).toBe(true);
+    expect(seededRules.some((r) => r.normalizedTerm === "uu tien nam gioi" && r.severity === "mild")).toBe(true);
+
+    const uniqueTerm = `test-rule-${TEST_RUN_ID}`;
+    const [insertedRule] = await db
+      .insert(moderationFilterRules)
+      .values({
+        term: uniqueTerm,
+        normalizedTerm: uniqueTerm,
+        category: "custom_blocked",
+        severity: "mild",
+        matchUnaccented: true,
+      })
+      .returning();
+    if (insertedRule) {
+      createdFilterRuleIds.push(insertedRule.id);
+    }
+
+    await expectPgErrorCode(
+      db.insert(moderationFilterRules).values({
+        term: uniqueTerm,
+        normalizedTerm: uniqueTerm,
+        category: "custom_blocked",
+        severity: "severe",
+        matchUnaccented: true,
+      }),
+      "23505"
+    );
+
+    await expectPgErrorCode(
+      db.insert(moderationFilterRules).values({
+        term: `bad-cat-${TEST_RUN_ID}`,
+        normalizedTerm: `bad-cat-${TEST_RUN_ID}`,
+        category: "invalid_category" as never,
+        severity: "severe",
+      }),
+      "23514"
+    );
+
+    await expectPgErrorCode(
+      db.insert(moderationFilterRules).values({
+        term: `bad-sev-${TEST_RUN_ID}`,
+        normalizedTerm: `bad-sev-${TEST_RUN_ID}`,
+        category: "custom_blocked",
+        severity: "critical" as never,
+      }),
+      "23514"
+    );
+
+    // 9c. user_sanctions: CHECK scope, CHECK expires_at > starts_at, partial unique active (user_id, scope)
+    const startsAt = new Date("2026-06-20T12:00:00Z");
+    await expectPgErrorCode(
+      db.insert(userSanctions).values({
+        userId: sanctionedUser.id,
+        scope: "invalid_scope" as never,
+        reasonPlain: "Invalid scope",
+        startsAt,
+      }),
+      "23514"
+    );
+
+    await expectPgErrorCode(
+      db.insert(userSanctions).values({
+        userId: sanctionedUser.id,
+        scope: "apply_block",
+        reasonPlain: "Expiry before startsAt",
+        startsAt,
+        expiresAt: new Date("2026-06-20T11:00:00Z"),
+      }),
+      "23514"
+    );
+
+    const [activeSanction] = await db
+      .insert(userSanctions)
+      .values({
+        userId: sanctionedUser.id,
+        scope: "apply_block",
+        reasonPlain: "Spamming applications",
+        startsAt,
+        expiresAt: new Date("2026-06-27T12:00:00Z"),
+      })
+      .returning();
+    expect(activeSanction?.id).toBeTruthy();
+
+    // Duplicate unrevoked sanction for same (user_id, scope) rejected (23505)
+    await expectPgErrorCode(
+      db.insert(userSanctions).values({
+        userId: sanctionedUser.id,
+        scope: "apply_block",
+        reasonPlain: "Duplicate active sanction",
+        startsAt,
+      }),
+      "23505"
+    );
+
+    // Once revoked, a new active sanction for the same scope is allowed
+    if (!activeSanction) {
+      throw new Error("Expected activeSanction to exist");
+    }
+    await db
+      .update(userSanctions)
+      .set({ revokedAt: new Date("2026-06-21T00:00:00Z"), revokeReasonPlain: "Appeal accepted" })
+      .where(eq(userSanctions.id, activeSanction.id));
+
+    const [reappliedSanction] = await db
+      .insert(userSanctions)
+      .values({
+        userId: sanctionedUser.id,
+        scope: "apply_block",
+        reasonPlain: "Repeat violation",
+        startsAt: new Date("2026-06-22T00:00:00Z"),
+      })
+      .returning();
+    expect(reappliedSanction?.id).toBeTruthy();
+
+    // 9d. platform_settings: CHECK key regex + seeded default rows
+    await expectPgErrorCode(
+      db.insert(platformSettings).values({
+        key: "Invalid-Key!",
+        valueJson: { test: true },
+      }),
+      "23514"
+    );
+
+    const customSettingKey = `test_setting_${TEST_RUN_ID.replace(/-/g, "_")}`;
+    const [insertedSetting] = await db
+      .insert(platformSettings)
+      .values({
+        key: customSettingKey,
+        valueJson: { ok: true },
+      })
+      .returning();
+    if (insertedSetting) {
+      createdSettingKeys.push(insertedSetting.key);
+    }
+
+    const seededSettings = await db
+      .select({ key: platformSettings.key, valueJson: platformSettings.valueJson })
+      .from(platformSettings)
+      .where(inArray(platformSettings.key, ["maintenance_mode", "trust_graduation"]));
+
+    const settingsByKey = new Map(seededSettings.map((row) => [row.key, row.valueJson]));
+    expect(settingsByKey.get("maintenance_mode")).toMatchObject({
+      enabled: false,
+      retryAfterSeconds: 300,
+    });
+    expect(settingsByKey.get("trust_graduation")).toMatchObject({
+      firstNJobsRequireReview: 2,
+    });
   });
 });

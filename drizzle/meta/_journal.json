@@ -43,6 +43,13 @@
       "when": 1797930000000,
       "tag": "0005_v214a_views_stats_and_pause_at",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798020000000,
+      "tag": "0006_v214b_trust_sanctions_and_maintenance",
+      "breakpoints": true
     }
   ]
 }

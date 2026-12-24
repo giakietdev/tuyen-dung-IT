@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -7,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { applications } from "./ats";
@@ -39,6 +41,21 @@ export type ReportFeedbackType = (typeof REPORT_FEEDBACK_TYPES)[number];
 
 export const REPORT_FEEDBACK_STATUSES = ["open", "in_review", "resolved", "dismissed"] as const;
 export type ReportFeedbackStatus = (typeof REPORT_FEEDBACK_STATUSES)[number];
+
+export const MODERATION_FILTER_CATEGORIES = [
+  "fee_deposit",
+  "gambling",
+  "classic_scam",
+  "discrimination",
+  "custom_blocked",
+] as const;
+export type ModerationFilterCategory = (typeof MODERATION_FILTER_CATEGORIES)[number];
+
+export const MODERATION_FILTER_SEVERITIES = ["severe", "mild"] as const;
+export type ModerationFilterSeverity = (typeof MODERATION_FILTER_SEVERITIES)[number];
+
+export const USER_SANCTION_SCOPES = ["apply_block", "chat_mute", "job_post_block"] as const;
+export type UserSanctionScope = (typeof USER_SANCTION_SCOPES)[number];
 
 export const aiAnalysisCache = pgTable(
   "ai_analysis_cache",
@@ -138,5 +155,98 @@ export const reportsFeedbacks = pgTable(
       "chk_reports_feedbacks_status",
       sql`${t.status} IN ('open', 'in_review', 'resolved', 'dismissed')`
     ),
+  ]
+);
+
+export const moderationFilterRules = pgTable(
+  "moderation_filter_rules",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    term: text("term").notNull(),
+    normalizedTerm: text("normalized_term").notNull(),
+    category: text("category").$type<ModerationFilterCategory>().notNull(),
+    severity: text("severity").$type<ModerationFilterSeverity>().notNull().default("severe"),
+    matchUnaccented: boolean("match_unaccented").notNull().default(true),
+    reasonTemplate: text("reason_template"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedByUserId: uuid("updated_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("uq_moderation_filter_rules_normalized_cat").on(t.normalizedTerm, t.category),
+    index("idx_moderation_filter_rules_active")
+      .on(t.category, t.severity)
+      .where(sql`${t.isActive} = true`),
+    check(
+      "chk_moderation_filter_rules_category",
+      sql`${t.category} IN ('fee_deposit', 'gambling', 'classic_scam', 'discrimination', 'custom_blocked')`
+    ),
+    check(
+      "chk_moderation_filter_rules_severity",
+      sql`${t.severity} IN ('severe', 'mild')`
+    ),
+  ]
+);
+
+export const userSanctions = pgTable(
+  "user_sanctions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scope: text("scope").$type<UserSanctionScope>().notNull(),
+    reasonPlain: text("reason_plain").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedByUserId: uuid("revoked_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    revokeReasonPlain: text("revoke_reason_plain"),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "chk_user_sanctions_scope",
+      sql`${t.scope} IN ('apply_block', 'chat_mute', 'job_post_block')`
+    ),
+    check(
+      "chk_user_sanctions_expires_after_starts",
+      sql`${t.expiresAt} IS NULL OR ${t.expiresAt} > ${t.startsAt}`
+    ),
+    uniqueIndex("uq_user_sanctions_active_user_scope")
+      .on(t.userId, t.scope)
+      .where(sql`${t.revokedAt} IS NULL`),
+    index("idx_user_sanctions_active_lookup")
+      .on(t.userId, t.scope, t.expiresAt)
+      .where(sql`${t.revokedAt} IS NULL`),
+    index("idx_user_sanctions_expires_at")
+      .on(t.expiresAt)
+      .where(sql`${t.revokedAt} IS NULL AND ${t.expiresAt} IS NOT NULL`),
+  ]
+);
+
+export const platformSettings = pgTable(
+  "platform_settings",
+  {
+    key: text("key").primaryKey(),
+    valueJson: jsonb("value_json").$type<Record<string, unknown>>().notNull(),
+    updatedByUserId: uuid("updated_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("chk_platform_settings_key", sql`${t.key} ~ '^[a-z0-9_]{2,64}$'`),
   ]
 );
