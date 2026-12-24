@@ -85,8 +85,11 @@ export function AdminStepUpDialog({
 
       setCode("");
       setError(null);
-      onOpenChange(false);
-      await onVerified();
+      try {
+        await onVerified();
+      } finally {
+        onOpenChange(false);
+      }
     } catch {
       setError(t("adminStepUp.errors.generic"));
     } finally {
