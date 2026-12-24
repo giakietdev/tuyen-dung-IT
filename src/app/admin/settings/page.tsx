@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Settings } from "lucide-react";
+import { FilterRulesManager } from "@/features/admin/components/filter-rules-manager";
 import { MaintenanceModeCard } from "@/features/admin/components/maintenance-mode-card";
 import { getMaintenanceStateFromDb } from "@/features/admin/maintenance-service";
 import {
@@ -8,6 +9,8 @@ import {
   requirePlatformAdmin,
   UnauthorizedError,
 } from "@/features/auth/guards";
+import { listModerationFilterRules } from "@/features/moderation/filter-rules-service";
+import { getFirstNJobsRequireReview } from "@/features/moderation/trust-graduation";
 import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +41,10 @@ export default async function AdminSettingsPage() {
     throw error;
   }
 
+  // Run sequentially to preserve PM-011 (<= 4 concurrent DB queries on Supavisor pooler)
   const maintenanceState = await getMaintenanceStateFromDb();
+  const initialRules = await listModerationFilterRules();
+  const initialFirstNJobsRequireReview = await getFirstNJobsRequireReview();
   const isSuperAdmin = session.user.platformRole === "superadmin";
 
   return (
@@ -59,8 +65,10 @@ export default async function AdminSettingsPage() {
 
       <MaintenanceModeCard initialState={maintenanceState} isSuperAdmin={isSuperAdmin} />
 
-      {/* WAVE-3-SLOT: Mount Track A's <FilterRulesManager /> (Trust Graduation + Dynamic Filter Rules + Sandbox) here after merging Track A + Track C */}
-      <section aria-label="Moderation settings slot" data-slot="filter-rules-manager" />
+      <FilterRulesManager
+        initialRules={initialRules}
+        initialFirstNJobsRequireReview={initialFirstNJobsRequireReview}
+      />
     </div>
   );
 }
