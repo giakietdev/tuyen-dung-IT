@@ -115,6 +115,7 @@ export function buildStaticSitemapXml(baseUrl?: string): string {
   const staticEntries: SitemapUrlEntry[] = [
     { loc: `${origin}/`, changefreq: "daily", priority: "1.0" },
     { loc: `${origin}/search`, changefreq: "hourly", priority: "0.9" },
+    { loc: `${origin}/employers`, changefreq: "weekly", priority: "0.8" },
     { loc: `${origin}/companies`, changefreq: "daily", priority: "0.8" },
     { loc: `${origin}/salary`, changefreq: "monthly", priority: "0.7" },
     { loc: `${origin}/blog`, changefreq: "weekly", priority: "0.6" },

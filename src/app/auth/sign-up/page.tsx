@@ -19,15 +19,21 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 interface SignUpPageProps {
-  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
+  searchParams: Promise<{
+    next?: string | string[];
+    error?: string | string[];
+    role?: string | string[];
+  }>;
 }
 
 export default async function SignUpPage({ searchParams }: SignUpPageProps) {
   const { t } = await getServerI18n();
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
+  const rawRole = Array.isArray(params.role) ? params.role[0] : params.role;
   const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
-  const nextPath = sanitizeNextPath(rawNext, "/candidate");
+  const defaultNext = rawRole === "employer" ? "/workspace" : "/candidate";
+  const nextPath = sanitizeNextPath(rawNext, defaultNext);
   const initialError = rawError
     ? translateAuthError({ code: rawError, message: rawError })
     : undefined;
