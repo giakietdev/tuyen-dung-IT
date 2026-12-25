@@ -196,9 +196,9 @@ export default async function HomePage() {
           className="vn-neo-dotgrid pointer-events-none absolute inset-0 -z-10"
         />
 
-        <section className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-4 pb-12 pt-10 sm:px-6 sm:pb-16 sm:pt-14 lg:grid-cols-[1.04fr_0.96fr] lg:gap-12 lg:px-8 lg:pt-16">
+        <section className="mx-auto grid w-full max-w-[1200px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-12 pt-10 sm:px-6 sm:pb-14 sm:pt-12 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:gap-12 lg:px-8 lg:pt-14">
           {/* Left column: Neo-Craft headline + Command Search + chips + HR doorway */}
-          <div className="text-left">
+          <div className="min-w-0 text-left">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--status-success-text)] shadow-[0_2px_10px_-4px_rgba(5,150,105,0.22)]">
               <span
                 className="h-2 w-2 rounded-full bg-[var(--accent-signal)]"
@@ -217,7 +217,7 @@ export default async function HomePage() {
               action="/search"
               method="get"
               role="search"
-              className="mt-7 flex flex-col gap-1.5 rounded-2xl border-2 border-[#09090b]/85 bg-white p-1.5 shadow-[4px_4px_0_0_rgba(9,9,11,0.08)] sm:flex-row sm:items-center"
+              className="mt-7 flex min-w-0 max-w-full flex-col gap-1.5 rounded-2xl border-2 border-[#09090b]/85 bg-white p-1.5 shadow-[4px_4px_0_0_rgba(9,9,11,0.08)] sm:flex-row sm:items-center"
             >
               <div className="relative min-w-0 flex-1">
                 <Search
@@ -234,7 +234,7 @@ export default async function HomePage() {
                 />
               </div>
 
-              <div className="relative sm:w-52">
+              <div className="relative min-w-0 sm:w-44">
                 <MapPin
                   className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
                   strokeWidth={1.75}

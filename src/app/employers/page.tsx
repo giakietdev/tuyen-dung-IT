@@ -99,7 +99,7 @@ export default async function EmployersPage() {
 
             <h1 className="mt-4 font-display text-3xl font-extrabold leading-[1.18] tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl lg:text-[46px]">
               {t("employersPage.heroTitle")}{" "}
-              <span className="mt-1 inline-block rounded-xl border-2 border-[#0f172a] bg-[#fff7ed] px-2.5 py-0.5 text-[var(--accent-coral-text)] shadow-[3px_3px_0_0_rgba(15,23,42,0.14)]">
+              <span className="mt-2 inline-block max-w-full rounded-xl border-2 border-[#0f172a] bg-[#fff7ed] px-3.5 py-1.5 text-[clamp(1.75rem,3.1vw,2.6rem)] leading-[1.2] text-[var(--accent-coral-text)] shadow-[3px_3px_0_0_rgba(15,23,42,0.14)]">
                 {t("employersPage.heroHighlight")}
               </span>
             </h1>

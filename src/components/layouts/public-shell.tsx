@@ -210,7 +210,7 @@ export function PublicShell({
 
   const getNavLinkClass = (isActive: boolean) =>
     cn(
-      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm transition-colors duration-150",
+      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[13.5px] transition-colors duration-150",
       isActive
         ? isDark
           ? "border-white/20 bg-white/[0.12] font-semibold text-[var(--stage-text)]"
@@ -238,8 +238,8 @@ export function PublicShell({
             : "border-[var(--border-default)] bg-white/90 text-[var(--text-primary)] backdrop-blur-md",
         )}
       >
-        <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-4 xl:gap-6">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3.5 xl:gap-5">
             <Link
               href="/"
               className={cn(
@@ -251,7 +251,7 @@ export function PublicShell({
               <BrandWordmark className="text-[20px] sm:text-[21px]" />
             </Link>
 
-            <nav aria-label={t("common.mainNav")} className="hidden items-center gap-0.5 lg:flex">
+            <nav aria-label={t("common.mainNav")} className="hidden items-center gap-0.5 xl:flex">
               {PUBLIC_NAV_ITEMS.map(({ href, labelKey, matchPrefixes }) => {
                 const isActive = isPublicNavActive(pathname, matchPrefixes);
                 return (
@@ -268,11 +268,11 @@ export function PublicShell({
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
             <span
               aria-hidden="true"
               className={cn(
-                "hidden h-5 w-px lg:block",
+                "hidden h-5 w-px xl:block",
                 isDark ? "bg-white/15" : "bg-[var(--border-default)]",
               )}
             />
@@ -280,7 +280,7 @@ export function PublicShell({
               <Link
                 href="/"
                 className={cn(
-                  "hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-colors duration-150 lg:inline-flex xl:px-3 xl:text-[13px]",
+                  "hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-semibold transition-colors duration-150 xl:inline-flex",
                   isDark
                     ? "border-[#34d399]/40 bg-[#10b981]/15 text-[#a7f3d0] hover:border-[#34d399] hover:bg-[#10b981]/25"
                     : "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46] hover:border-[#34d399] hover:bg-[#d1fae5]",
@@ -293,7 +293,7 @@ export function PublicShell({
               <Link
                 href="/employers"
                 className={cn(
-                  "hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-colors duration-150 lg:inline-flex xl:px-3 xl:text-[13px]",
+                  "hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-semibold transition-colors duration-150 xl:inline-flex",
                   isDark
                     ? "border-[#fb923c]/40 bg-[#ea580c]/15 text-[#fed7aa] hover:border-[#fb923c] hover:bg-[#ea580c]/25"
                     : "border-[#fed7aa] bg-[#fff7ed] text-[var(--accent-coral-text)] hover:border-[#fb923c] hover:bg-[#ffedd5]",
@@ -368,7 +368,7 @@ export function PublicShell({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="hidden items-center gap-1.5 lg:flex">
+              <div className="hidden items-center gap-1.5 xl:flex">
                 <Link
                   href="/auth/sign-in"
                   className={cn(
@@ -390,7 +390,7 @@ export function PublicShell({
               aria-label={t("publicUi.openNavMenu")}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
-              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 lg:hidden")}
+              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 xl:hidden")}
             >
               <Menu className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             </button>

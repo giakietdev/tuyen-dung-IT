@@ -67,7 +67,7 @@ const BUCKET_SPECS: readonly BucketSpec[] = [
   },
   {
     id: "go",
-    label: "Go / Backend",
+    label: "Go",
     iconName: "Go",
     tone: "emerald",
     primarySlug: "go",
@@ -89,7 +89,7 @@ const BUCKET_SPECS: readonly BucketSpec[] = [
   },
   {
     id: "ai",
-    label: "AI / Python",
+    label: "Python AI",
     iconName: "Python AI",
     tone: "amber",
     primarySlug: "python",
@@ -109,7 +109,7 @@ const BUCKET_SPECS: readonly BucketSpec[] = [
   },
   {
     id: "devops",
-    label: "DevOps / Cloud",
+    label: "DevOps",
     iconName: "Docker",
     tone: "coral",
     primarySlug: "devops",

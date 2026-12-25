@@ -116,11 +116,11 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
   return (
     <section
       aria-label={t("homeUi.pulseAria")}
-      className="vn-tactile-frame rounded-2xl bg-white p-5 sm:p-6"
+      className="vn-tactile-frame min-w-0 w-full max-w-full overflow-hidden rounded-2xl bg-white p-5 sm:p-6"
     >
       {/* Header row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <h2 className="font-display text-base font-extrabold tracking-[-0.01em] text-[var(--text-primary)]">
             {t("homeUi.pulseTitle")}
           </h2>
@@ -142,7 +142,7 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
       <div
         role="tablist"
         aria-label={t("homeUi.pulseStackTablistAria")}
-        className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4"
       >
         {buckets.map((bucket, idx) => {
           const isSelected = bucket.id === active.id;
@@ -162,7 +162,7 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
               onClick={() => setSelectedId(bucket.id)}
               onKeyDown={(event) => handleKeyDown(event, idx)}
               className={cn(
-                "vn-tactile-key flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-bold",
+                "vn-tactile-key flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-bold",
                 isSelected ? toneStyle.active : toneStyle.idle,
               )}
             >
@@ -179,12 +179,12 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
         role="tabpanel"
         id={`pulse-panel-${active.id}`}
         aria-labelledby={`pulse-tab-${active.id}`}
-        className="vn-panel-in mt-4 space-y-4"
+        className="vn-panel-in mt-4 min-w-0 space-y-4"
       >
         {/* 2-column Gross & 2026 Net readout */}
-        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+        <div className="min-w-0 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-4">
+          <div className="grid min-w-0 grid-cols-2 gap-3">
+            <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--text-muted)]">
                 {t("homeUi.pulseGrossLabel")}
               </p>
@@ -192,7 +192,7 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
                 {grossDisplay}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--text-muted)]">
                 {t("homeUi.pulseNetLabel")}
               </p>
@@ -218,19 +218,19 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
         </div>
 
         {/* Top 2 live matched roles */}
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <p className="text-xs font-semibold text-[var(--text-muted)]">
             {t("homeUi.pulseTopJobsLabel")}
           </p>
 
           {active.topJobs.length > 0 ? (
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               {active.topJobs.map((job) => (
                 <Link
                   key={job.id}
                   href={job.href}
                   prefetch={false}
-                  className="group flex items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-white px-3.5 py-2.5 transition-colors duration-150 hover:border-[#a7f3d0] hover:bg-[#ecfdf5]/40"
+                  className="group flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-white px-3.5 py-2.5 transition-colors duration-150 hover:border-[#a7f3d0] hover:bg-[#ecfdf5]/40"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <CompanyLogo

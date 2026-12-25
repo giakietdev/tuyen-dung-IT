@@ -244,24 +244,24 @@ describe("LiveStackPulse", () => {
       "/viec-lam-it/nextjs",
     );
 
-    // ArrowRight moves focus & selection to Go / Backend
+    // ArrowRight moves focus & selection to Go
     fireEvent.keyDown(nextTab, { key: "ArrowRight" });
-    const goTab = screen.getByRole("tab", { name: /Go \/ Backend/i });
+    const goTab = screen.getByRole("tab", { name: /^Go$/i });
     expect(goTab).toHaveAttribute("aria-selected", "true");
     expect(screen.getAllByText("60 – 90 triệu").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Staff Go Engineer")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Xem tất cả việc Go \/ Backend/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Xem tất cả việc Go$/i })).toHaveAttribute(
       "href",
       "/viec-lam-it/go",
     );
 
     // Click DevOps (empty bucket) -> renders clean empty stack notice + fallback link
-    fireEvent.click(screen.getByRole("tab", { name: /DevOps \/ Cloud/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /^DevOps$/i }));
     expect(screen.getAllByText("Thỏa thuận")).toHaveLength(2);
     expect(
       screen.getByText(/Chưa có tin khớp nhóm này — khám phá toàn bộ việc IT đang mở\./i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Xem tất cả việc DevOps \/ Cloud/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Xem tất cả việc DevOps$/i })).toHaveAttribute(
       "href",
       "/search?q=DevOps",
     );
