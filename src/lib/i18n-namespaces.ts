@@ -125,3 +125,7 @@ export const ADMIN_CLIENT_NAMESPACES = [
   "notifications",
   "securityHub",
 ] as const satisfies readonly MessageNamespace[];
+
+export const EMPLOYERS_CLIENT_NAMESPACES = [
+  "employersPage",
+] as const satisfies readonly MessageNamespace[];

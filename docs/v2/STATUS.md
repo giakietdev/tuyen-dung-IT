@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.14-C Full EN/VI UI Remediation & TSX Static Guardrail — DONE & LIVE**) · **Production Live:** `main` (`e6aafeb`, **v2.14-C LIVE**, deploy `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.14-C LIVE 100% trên `https://vnitjobs.me` (`main @ e6aafeb` · `0` DB migrations · `3,695/3,695` khóa song ngữ VI/EN parity 100% · `190/191` file `src/**/*.tsx` sạch 0 dấu VN qua TypeScript AST CI Guardrail · `93/93` files · `697/697` tests PASS · `build` PASS · Local Playwright Visual QA 9/9 màn EN PASS · Live Smoke `11/11` PASS · Vercel Runtime Logs `0` lỗi)**
+- **Nhánh đang phát triển:** `v2` (**v2.16 Tactile Neo-Craft Homepage & Dual-Track IA — DONE on `v2`, Ready for Deploy**) · **Production Live:** `main` (`09b6ffa`, **v2.15 LIVE**, deploy `dpl_AVQmmeM8xvrEEhD28HZipeJdaifM`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **v2.16 PASS 100% trên `v2 @ c901363` (`0` DB migrations · `0` npm deps · Tactile Neo-Craft Hero + Live Stack Pulse 4 phím cơ + Jobs-First 3 tab + Grid `JobCard` tinh gọn + trang `/employers` riêng + Header tách luồng `Nhà tuyển dụng ↔ Dành cho Ứng viên` + `/auth/sign-up` chọn vai · `/` JS decoded `673.0 KB` / transfer `203.3 KB`, `ROOT_CLIENT_NAMESPACES` `88.96 KB <= 95 KB` · `98/98` files · `719/719` tests PASS · `build` PASS · Playwright Visual QA Desktop `1440`/`1280`/`1024` & Mobile `390` VI/EN PASS 0 overlap/clipping)** — sẵn sàng cutover `v2 → main` khi chốt duyệt.
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0006`, **46/46 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0006`, `46/46 RLS`, `7/7` Drizzle ledger)**
 
 ## Tiến Độ Milestone 1
@@ -585,3 +585,48 @@ Triển khai qua `/swarm` 3 tracks song song (`i18n2-ws`, `i18n2-admin`, `i18n2-
 - **Production Cutover LIVE (`main @ e6aafeb`, `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`, `READY` `66s`, `sin1`, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
   - Live Smoke `https://vnitjobs.me` (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` VI (`lang="vi"`) & EN (`lang="en"`) `200`, `/search` / `/companies` / `/salary` EN `200`, `/auth/sign-in` EN `200` + `noindex, nofollow`, `/workspace` & `/admin` & `/candidate/cvs/builder` unauth `307` + `X-Robots-Tag: noindex, nofollow`, `POST /api/ai/copilot` EN `200`, `0` raw i18n keys.
   - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_GC3Zdikw5WDP7avj4yhb5SqpyRTk`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.15 Performance & Instant Interaction (`v2` → `main` · `0` DB Migration · `0` npm Deps) — `DONE (LIVE)`
+
+Triển khai qua `/swarm` 3 tracks tách file 100% (`v215-i18n`, `v215-server`, `v215-inp`) + Verifier độc lập (`v215-verifier`) (`3fc5a78..7fa0762`, **3 atomic commits** trên nhánh `v2`, `0` DB migrations, `0` npm dependencies mới, giữ nguyên `\$0/tháng`):
+
+- **i18n Client Bundle Diet & O(1) Lookup (`3fc5a78`):** Tách `src/lib/i18n-core.ts` (zero JSON imports) & `src/lib/i18n-namespaces.ts`, tiền trải phẳng (pre-flatten) `vi.json`/`en.json` thành bảng tra cứu O(1), chuyển `LocaleProvider` + `LocaleNamespaceProvider` sang Server-Sliced theo 5 layout (`root`, `auth`, `candidate`, mới `workspace/layout.tsx`, `admin`), rút sạch `@/lib/i18n` khỏi toàn bộ 8 client components còn sót + đăng ký fallback translator tại `vitest.setup.ts`, khóa chống tái phát bằng `tests/unit/v215-i18n-bundle-guard.test.ts` (AST 0 client value-import + 100% coverage + trần `<= 95 KB`).
+- **Per-Request `React.cache()` Dedup, 8 Instant `loading.tsx` Skeletons & Hero Composite Fix (`d991598`):** Thêm `getOptionalRequestSession()` với fast-path `0ms` cho khách chưa có session cookie (`getSessionCookie`), bọc `React.cache()` cho `requireSession`/`requireOrgMember` (default headers) và `getPublicJobBySlug`/`getPublicCompanyBySlug`/`getSkillBySlug`/`searchPublicJobs` chống gọi đôi DB giữa `generateMetadata` & `Page`, thêm `8` file `loading.tsx` skeleton sạch, nâng `MAINTENANCE_RAM_CACHE_TTL_MS` từ `10s → 30s`, gỡ `backdrop-blur-*` trên Hero `src/app/page.tsx` đè nền `.vn-daylight-mesh`, và thêm `tests/unit/v215-server-cache.test.ts`.
+- **INP Reflow Fix, Lazy Drawers/`authClient` & Prefetch Storm Containment (`7fa0762`):** Thay `void bar.offsetWidth` forced reflow trong `RouteProgressBar` bằng tracked `requestAnimationFrame`, tách `LazyCopilotDrawer` (giữ `⌘K`, `vnitjobs:open-copilot` `{ prompt }`, và hover/focus `preloadCopilotDrawer()`), lazy-load `JobCompareDrawer`, `JobCompareTray`, `LoginWelcomeSplash`, và `authClient` (chỉ nạp khi bấm Sign Out), đặt `prefetch={false}` trên `JobCard`, kèm `tests/unit/v215-inp-guards.test.ts`.
+
+### Bằng Chứng Nghiệm Thu Full Gate & Production LIVE v2.15 (`v2 @ 7fa0762` → `main @ 09b6ffa`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings).
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors).
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**96/96 test files · 711/711 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, **6/6** `v213-i18n-parity.test.ts`, và `+14` test guardrail mới `v215-*`).
+- `pnpm build` (`next build`): **PASS** (`0` errors, `4.8s` compile, `12/12` static pages).
+- **Production Cutover LIVE (`main @ 09b6ffa`, `dpl_AVQmmeM8xvrEEhD28HZipeJdaifM`, `READY` `102s`, `sin1`, `aliasError: null`, aliased `vnitjobs.me` / `www.vnitjobs.me`):**
+  - Live HTTP & API Smoke (**11/11 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/`, `/search`, `/companies`, `/salary`, `/auth/sign-in` `200`, `/workspace` & `/admin` & `/candidate/cvs/builder` `307`, `POST /api/ai/copilot` EN `200` (`source: "gemini"`).
+  - Live Playwright Before (`v2.14-C`) → After (`v2.15`) trên `https://vnitjobs.me`:
+    - `/` JS decoded: `1,257.0 KB` → **`685.1 KB`** (**`-45.5%`**) · transfer: `388.1 KB` → **`213.7 KB`** (**`-44.9%`**) · largest chunk: `430.9 KB` → **`224.5 KB`** (`react-dom`, **`-47.9%`**) · JS files: `21 → 16` · `backdropCount`: `6 → 3`.
+    - SPA nav: `/` → `/search` **`94 ms`** (`375–683 ms` trước đó), `/search` → `/jobs/[slug]` **`365 ms`** (`1,378 ms` trước đó — **nhanh gấp 3.8x**), `/search` `/jobs/*` prefetches **`0`**.
+    - EN switch & integrity: `lang="en"`, **`0` raw keys**, **`0` console errors**, **`0` page errors**, **`0` HTTP 5xx**.
+  - Vercel Runtime Logs (`error`/`fatal`/`warning` trên `dpl_AVQmmeM8xvrEEhD28HZipeJdaifM`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.16 Tactile Neo-Craft Homepage & Dual-Track IA (`v2` · `0` DB Migration · `0` npm Deps) — `DONE (Ready for Deploy)`
+
+Triển khai qua `/swarm` 2 sóng file-disjoint (`v216-foundation` → song song `v216-home` + `v216-dual-track` → `v216-i18n-prune` → `v216-verifier` + `v216-polish` + `v216-fix-final`) (**6 atomic commits** `f6ca90c..c901363` trên nhánh `v2`, `0` DB migrations, `0` npm deps mới, `0` extra DB queries trên `/`):
+
+- **Foundation Tactile Neo-Craft & Isolated `/employers` i18n Slice (`f6ca90c`, `2141f81`):** Bổ sung `.vn-neo-hero` (nền sáng tĩnh zero paint churn), `.vn-neo-dotgrid`, `.vn-tactile-frame`, `.vn-tactile-key` (zero-CLS mechanical keycap press) và `.vn-stamp-swap`; tách namespace `employersPage` vào `EMPLOYERS_CLIENT_NAMESPACES` (`0 bytes` lọt `ROOT_CLIENT_NAMESPACES`), mở rộng AST guard `v215-i18n-bundle-guard.test.ts` cho portal `employers`, và dọn `60` khóa `homeUi` cũ thừa kéo `ROOT_CLIENT_NAMESPACES` VI xuống **`88.96 KB` (`91,092 B <= 95 KB`)**.
+- **Tactile Neo-Craft Homepage, Live Stack Pulse & Jobs-First (`ba8b99c`, `0166bc7`, `c901363`):** Gỡ bỏ bộ template cũ (chữ gradient gạch chân SVG, 3 sticker bay nghiêng, 2 hàng Marquee, 4-tile Bento lẫn HR); dựng `NeoHeroHeadline` (solid tactile stamp xoay Emerald/Sky/Coral), `LiveStackPulse` (4 phím cơ `Next.js` · `Go` · `Python AI` · `DevOps` đọc dữ liệu thật tính Gross → Net 2026 & top 2 job lương cao nhất từ 1 `Promise.all` duy nhất), đẩy `HomeJobsShowcase` (3 tab tức thì `Mới nhất · Lương cao · Remote`) lên ngay dưới Hero, tinh gọn `JobCard layout="grid"` (ẩn *"Đang thu thập SLA"* khi trống, icon Verified gọn, tối đa 3 skill pills, giữ nguyên 100% `layout="row"` của `/search`), rút gọn `CandidateToolkitSection` còn đúng 2 thẻ Dev (Slider 2026 + CV Builder & AI `⌘K`) và thêm dải chuyển luồng HR cuối trang.
+- **Dual-Track Header, `/employers` Landing Page & `/auth/sign-up` Intent Toggle (`e404834`, `0166bc7`):** Thêm nút tách luồng **`Nhà tuyển dụng` ↔ `Dành cho Ứng viên`** trên Header (`1280px+` `xl:` desktop, Mobile Sheet & Footer), dựng trang `/employers` riêng (metadata `PM-001` canonical `/employers`, sitemap `static.xml`, Hero HR + bảng thông số Free Beta từ SSOT `constants.ts`, di dời cụm tương tác Blind Scorecard & tự chọn lịch `.ics` về đúng chủ), và thêm `role="radiogroup"` chọn vai `Tôi tìm việc IT` / `Tôi tuyển nhân sự IT` ngay đầu `/auth/sign-up` (hỗ trợ `?role=employer` & đồng bộ `callbackURL` cho Email/Google/GitHub, không đổi DB schema).
+
+### Bằng Chứng Nghiệm Thu Full Gate & Visual QA v2.16 (`v2 @ c901363`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings).
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors).
+- `pnpm test:ci` (PostgreSQL 16 thật): **PASS** (**98/98 test files · 719/719 tests**, `0` failed, `0` skipped — gồm **15/15** `architecture.guard.test.ts`, **6/6** `v213-i18n-parity.test.ts`, `v215-i18n-bundle-guard`, `v215-inp-guards`, và `+2` suite mới `v216-home-pulse.test.tsx` + `v216-employers-dual-track.test.tsx`).
+- `pnpm build` (`next build`): **PASS** (`0` errors, `3.4s` compile, `13/13` static pages).
+- Local Production Playwright Visual & Bundle QA (`http://127.0.0.1:3016`, `VI` & `EN`):
+  - Initial `/` JS: `16` files, **`673.0 KB` decoded / `203.3 KB` transfer** (`0` `vi.json`/`en.json`/`CopilotDrawer`/`better-auth`/`employersPage` leaked).
+  - Desktop `1440×900` & `1280×800` VI/EN: Header gap **`+105.5px`** (`/`) & **`+88.4px`** (`/employers`), `0` overlap, `4/4` keycaps untruncated.
+  - Tablet `1024×768`: Clean hamburger header (`0` overlap).
+  - Mobile `390×844`: Hero `h1`/`form`/`LiveStackPulse` `<= 374px`, `0` horizontal overflow, Mobile Sheet dual-track `44px` tap target.
+  - Interactive: `4/4` `LiveStackPulse` tabs, `3/3` `HomeJobsShowcase` tabs (`54–89ms`), Header `Nhà tuyển dụng ↔ Dành cho Ứng viên`, `/employers` Blind Scorecard unlock + `.ics` slot toggle, `/auth/sign-up?next=%2Fworkspace` auto-selected employer radio, `VI ↔ EN` `0` raw keys & `0` console/page/5xx errors.

@@ -55,10 +55,14 @@ export function JobCard({
     locale,
   );
 
+  const isGrid = layout === "grid";
+  const isDemoListing = isPortfolioDemoOrg(job.organization.slug);
+  const maxVisibleSkills = isGrid ? 3 : MAX_VISIBLE_SKILLS;
+
   const mustHaveSkills = job.skills.filter((skill) => skill.requirementType === "must_have");
   const skillPool = mustHaveSkills.length > 0 ? mustHaveSkills : job.skills;
-  const visibleSkills = skillPool.slice(0, MAX_VISIBLE_SKILLS);
-  const extraSkillsCount = Math.max(0, skillPool.length - MAX_VISIBLE_SKILLS);
+  const visibleSkills = skillPool.slice(0, maxVisibleSkills);
+  const extraSkillsCount = Math.max(0, skillPool.length - maxVisibleSkills);
 
   const trust = job.organization.trustMetrics;
   const hasQualifiedSla =
@@ -71,9 +75,6 @@ export function JobCard({
   const cityLabel = formatCityLabel(job.citySlug, locale);
   const workingFormLabel = t(`jobs.workingForms.${job.workingForm}`);
   const levelLabel = t(`jobs.levels.${job.level}`);
-
-  const isGrid = layout === "grid";
-  const isDemoListing = isPortfolioDemoOrg(job.organization.slug);
 
   return (
     <article
@@ -119,14 +120,24 @@ export function JobCard({
               </Link>
             </h3>
             {job.organization.hasVerifiedDomain ? (
-              <Badge variant="sky">
-                <VerifiedSealIcon className="h-3.5 w-3.5" />
-                Verified Domain
-              </Badge>
+              isGrid ? (
+                <span
+                  title="Verified Domain"
+                  aria-label="Verified Domain"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#bae6fd] bg-[var(--accent-sky-soft)]"
+                >
+                  <VerifiedSealIcon className="h-3.5 w-3.5" />
+                </span>
+              ) : (
+                <Badge variant="sky">
+                  <VerifiedSealIcon className="h-3.5 w-3.5" />
+                  Verified Domain
+                </Badge>
+              )
             ) : null}
             {isDemoListing ? (
               <Badge variant="outline" className="text-[var(--text-muted)]">
-                {getPortfolioDemoBadgeLabel(locale)}
+                {isGrid ? "Demo" : getPortfolioDemoBadgeLabel(locale)}
               </Badge>
             ) : null}
           </div>
@@ -175,12 +186,12 @@ export function JobCard({
                   })}
                 </span>
               </span>
-            ) : (
+            ) : !isGrid ? (
               <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
                 <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t("publicUi.slaCollecting")}</span>
               </span>
-            )}
+            ) : null}
           </div>
 
           {visibleSkills.length > 0 ? (
@@ -222,7 +233,8 @@ export function JobCard({
         <div className={cn("space-y-0.5", isGrid ? "text-left" : "sm:text-right")}>
           <p
             className={cn(
-              "text-base font-bold tabular-nums",
+              "tabular-nums",
+              isGrid ? "text-[17px] font-extrabold sm:text-lg" : "text-base font-bold",
               salary.typeLabel
                 ? "text-[var(--accent-primary)]"
                 : "text-[var(--text-secondary)]",

@@ -11,6 +11,8 @@ import {
   ChevronDown,
   LogOut,
   Menu,
+  Building2,
+  Briefcase,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
@@ -198,6 +200,7 @@ export function PublicShell({
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const isScrolled = useIsScrolled();
   const isDark = heroTone === "dark" && !isScrolled;
+  const isEmployersRoute = isPublicNavActive(pathname, ["/employers"]);
 
   React.useEffect(() => {
     const onOpenCopilot = () => setCopilotOpen(true);
@@ -207,7 +210,7 @@ export function PublicShell({
 
   const getNavLinkClass = (isActive: boolean) =>
     cn(
-      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm transition-colors duration-150",
+      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[13.5px] transition-colors duration-150",
       isActive
         ? isDark
           ? "border-white/20 bg-white/[0.12] font-semibold text-[var(--stage-text)]"
@@ -235,8 +238,8 @@ export function PublicShell({
             : "border-[var(--border-default)] bg-white/90 text-[var(--text-primary)] backdrop-blur-md",
         )}
       >
-        <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-6">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3.5 xl:gap-5">
             <Link
               href="/"
               className={cn(
@@ -248,7 +251,7 @@ export function PublicShell({
               <BrandWordmark className="text-[20px] sm:text-[21px]" />
             </Link>
 
-            <nav aria-label={t("common.mainNav")} className="hidden items-center gap-0.5 lg:flex">
+            <nav aria-label={t("common.mainNav")} className="hidden items-center gap-0.5 xl:flex">
               {PUBLIC_NAV_ITEMS.map(({ href, labelKey, matchPrefixes }) => {
                 const isActive = isPublicNavActive(pathname, matchPrefixes);
                 return (
@@ -265,7 +268,41 @@ export function PublicShell({
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "hidden h-5 w-px xl:block",
+                isDark ? "bg-white/15" : "bg-[var(--border-default)]",
+              )}
+            />
+            {isEmployersRoute ? (
+              <Link
+                href="/"
+                className={cn(
+                  "hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-semibold transition-colors duration-150 xl:inline-flex",
+                  isDark
+                    ? "border-[#34d399]/40 bg-[#10b981]/15 text-[#a7f3d0] hover:border-[#34d399] hover:bg-[#10b981]/25"
+                    : "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46] hover:border-[#34d399] hover:bg-[#d1fae5]",
+                )}
+              >
+                <Briefcase className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("nav.forCandidates")}</span>
+              </Link>
+            ) : (
+              <Link
+                href="/employers"
+                className={cn(
+                  "hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-semibold transition-colors duration-150 xl:inline-flex",
+                  isDark
+                    ? "border-[#fb923c]/40 bg-[#ea580c]/15 text-[#fed7aa] hover:border-[#fb923c] hover:bg-[#ea580c]/25"
+                    : "border-[#fed7aa] bg-[#fff7ed] text-[var(--accent-coral-text)] hover:border-[#fb923c] hover:bg-[#ffedd5]",
+                )}
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("nav.employers")}</span>
+              </Link>
+            )}
             <LanguageSwitcher
               tone={isDark ? "dark" : "light"}
               size="sm"
@@ -331,7 +368,7 @@ export function PublicShell({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="hidden items-center gap-1.5 lg:flex">
+              <div className="hidden items-center gap-1.5 xl:flex">
                 <Link
                   href="/auth/sign-in"
                   className={cn(
@@ -353,7 +390,7 @@ export function PublicShell({
               aria-label={t("publicUi.openNavMenu")}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
-              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 lg:hidden")}
+              className={cn(chromeButtonClass, "h-9 w-9 justify-center px-0 xl:hidden")}
             >
               <Menu className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -397,6 +434,26 @@ export function PublicShell({
                 </Link>
               );
             })}
+
+            {isEmployersRoute ? (
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mt-1 flex min-h-[44px] items-center gap-2 rounded-lg border border-[#a7f3d0] bg-[#ecfdf5] px-3.5 text-sm font-semibold text-[#065f46] transition-colors hover:border-[#34d399] hover:bg-[#d1fae5]"
+              >
+                <Briefcase className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("nav.forCandidates")}</span>
+              </Link>
+            ) : (
+              <Link
+                href="/employers"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mt-1 flex min-h-[44px] items-center gap-2 rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-3.5 text-sm font-semibold text-[var(--accent-coral-text)] transition-colors hover:border-[#fb923c] hover:bg-[#ffedd5]"
+              >
+                <Building2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("nav.employers")}</span>
+              </Link>
+            )}
 
             <div className="my-2 border-t border-[var(--border-default)]" />
 
@@ -502,6 +559,12 @@ export function PublicShell({
                 {t(labelKey)}
               </Link>
             ))}
+            <Link
+              href="/employers"
+              className="self-start text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--accent-primary)]"
+            >
+              {t("nav.employers")}
+            </Link>
           </nav>
 
           <nav aria-label={t("publicUi.footerCompanyAria")} className="flex flex-col gap-2.5 text-sm">

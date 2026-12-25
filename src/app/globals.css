@@ -394,6 +394,17 @@
   }
 }
 
+@keyframes vn-stamp-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 /* ------------------------------------------------------------------------ */
 /* BrandMascot & LoginWelcomeSplash keyframes (GPU transform & opacity only) */
 /* Per-keyframe physics timing eliminates mid-air braking / stutter.         */
@@ -1258,6 +1269,48 @@ html[data-vn-welcome-pending="1"]::after {
 }
 
 /* ------------------------------------------------------------------------ */
+/* Tactile Neo-Craft primitives (v2.16): static hero ground (zero paint     */
+/* churn on typing) + zero-CLS mechanical keycaps.                          */
+/* ------------------------------------------------------------------------ */
+
+.vn-neo-hero {
+  background:
+    radial-gradient(ellipse 46% 52% at 6% 8%, rgba(16, 185, 129, 0.09), transparent 68%),
+    radial-gradient(ellipse 46% 52% at 94% 10%, rgba(14, 165, 233, 0.09), transparent 68%),
+    radial-gradient(ellipse 42% 46% at 52% 96%, rgba(234, 88, 12, 0.05), transparent 70%),
+    linear-gradient(180deg, #ffffff 0%, #fafafa 100%);
+}
+
+.vn-neo-dotgrid {
+  background-image: radial-gradient(rgba(9, 9, 11, 0.11) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 35%, transparent 96%);
+}
+
+.vn-tactile-frame {
+  border: 2px solid rgba(9, 9, 11, 0.88);
+  box-shadow: 6px 6px 0 0 rgba(9, 9, 11, 0.08);
+}
+
+.vn-tactile-key {
+  border-width: 2px;
+  box-shadow: 0 3px 0 0 var(--vn-key-lip, rgba(9, 9, 11, 0.16));
+  transition:
+    transform 140ms var(--ease-out-expo),
+    box-shadow 140ms var(--ease-out-expo),
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.vn-tactile-key:active,
+.vn-tactile-key[aria-selected="true"],
+.vn-tactile-key[aria-pressed="true"] {
+  box-shadow: 0 1px 0 0 var(--vn-key-lip, rgba(9, 9, 11, 0.16));
+  transform: translate3d(0, 2px, 0);
+}
+
+/* ------------------------------------------------------------------------ */
 /* Opt-in motion: every spatial / looping animation lives behind            */
 /* prefers-reduced-motion: no-preference. Color transitions stay as-is.     */
 /* ------------------------------------------------------------------------ */
@@ -1434,6 +1487,10 @@ html[data-vn-welcome-pending="1"]::after {
 
   .vn-hero-card-swap {
     animation: vn-hero-card-swap 320ms var(--ease-out-expo) both;
+  }
+
+  .vn-stamp-swap {
+    animation: vn-stamp-swap 280ms var(--ease-out-expo) both;
   }
 
   /* BrandMascot & LoginWelcomeSplash opt-in GPU motion (60fps compositor-only) */

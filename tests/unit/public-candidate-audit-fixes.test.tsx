@@ -96,7 +96,7 @@ import { BLOG_ARTICLES, getBlogArticleBySlug } from "@/features/blog/articles";
 import { formatShortReceiptCode } from "@/features/contact/components/contact-feedback-form";
 import { PdplAccountControls } from "@/features/candidate/privacy/components/pdpl-account-controls";
 import { PrivacyBlockManager } from "@/features/candidate/privacy/components/privacy-block-manager";
-import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
+import { CandidateToolkitSection } from "@/components/home/candidate-toolkit-section";
 import {
   CopilotDrawer,
   stripRedundantSalaryBullets,
@@ -262,7 +262,7 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
     expect(isPublicNavActive("/blog/viet-cv-it-chuan-ats", ["/blog"])).toBe(true);
 
     const desktopNav = screen.getByRole("navigation", { name: "Điều hướng chính" });
-    expect(desktopNav.className).toContain("lg:flex");
+    expect(desktopNav.className).toContain("xl:flex");
     expect(desktopNav.className).not.toContain("md:flex");
     const desktopLinks = within(desktopNav).getAllByRole("link");
     for (const link of desktopLinks) {
@@ -270,7 +270,7 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
     }
 
     const menuTrigger = screen.getByRole("button", { name: "Mở menu điều hướng" });
-    expect(menuTrigger.className).toContain("lg:hidden");
+    expect(menuTrigger.className).toContain("xl:hidden");
     fireEvent.click(menuTrigger);
 
     const mobileNav = screen.getByRole("navigation", { name: "Điều hướng di động" });
@@ -517,7 +517,7 @@ describe("[P1-P1-2, P1-P1-4, P1-P1-5, P1-P1-6, P2-P1-7] Salary, Blog, Privacy & 
 
     render(
       <>
-        <PlayfulBentoGrid />
+        <CandidateToolkitSection />
         <CopilotDrawer open={true} onOpenChange={vi.fn()} />
       </>,
     );

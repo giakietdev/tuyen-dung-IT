@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
+import { AlertCircle, Briefcase, Building2, Check, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/components/i18n/locale-provider";
 import { GitHubLogoIcon, GoogleLogoIcon } from "@/components/icons/craft-icons";
@@ -39,6 +39,18 @@ export function SignUpForm({
   const { locale, t } = useI18n();
   const router = useRouter();
   const safeNext = sanitizeNextPath(nextPath, "/candidate");
+  const initialIntent: "candidate" | "employer" = safeNext.startsWith("/workspace")
+    ? "employer"
+    : "candidate";
+  const [intent, setIntent] = React.useState<"candidate" | "employer">(initialIntent);
+  const effectiveNext =
+    intent === "employer"
+      ? safeNext.startsWith("/workspace")
+        ? safeNext
+        : "/workspace"
+      : safeNext.startsWith("/workspace")
+        ? "/candidate"
+        : safeNext;
 
   const nameId = React.useId();
   const emailId = React.useId();
@@ -95,7 +107,7 @@ export function SignUpForm({
         name: parsed.data.name,
         email: parsed.data.email,
         password: parsed.data.password,
-        callbackURL: safeNext,
+        callbackURL: effectiveNext,
       });
 
       if (result.error) {
@@ -108,7 +120,7 @@ export function SignUpForm({
 
       markLoginWelcomePending();
       toast.success(t("authUi.forms.signUpSuccess"));
-      router.push(safeNext);
+      router.push(effectiveNext);
       router.refresh();
     } catch {
       setFormError(t("authUi.forms.authServerError"));
@@ -131,7 +143,7 @@ export function SignUpForm({
     try {
       const result = await authClient.signIn.social({
         provider,
-        callbackURL: appendWelcomeQuery(safeNext),
+        callbackURL: appendWelcomeQuery(effectiveNext),
       });
       if (result.error) {
         setFormError(
@@ -153,8 +165,8 @@ export function SignUpForm({
   const isSocialLoading = loadingProvider !== null;
 
   const signInHref =
-    safeNext && safeNext !== "/candidate"
-      ? `/auth/sign-in?next=${encodeURIComponent(safeNext)}`
+    effectiveNext && effectiveNext !== "/candidate"
+      ? `/auth/sign-in?next=${encodeURIComponent(effectiveNext)}`
       : "/auth/sign-in";
 
   const passwordDescribedBy = fieldErrors.password
@@ -173,6 +185,59 @@ export function SignUpForm({
             <span>{formError}</span>
           </div>
         ) : null}
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            {t("authUi.forms.intentLegend")}
+          </span>
+          <div
+            role="radiogroup"
+            aria-label={t("authUi.forms.intentLegend")}
+            className="grid grid-cols-2 gap-2"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={intent === "candidate"}
+              onClick={() => setIntent("candidate")}
+              className={cn(
+                "flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors duration-150",
+                intent === "candidate"
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--status-success-text)]"
+                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]",
+              )}
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <Briefcase className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("authUi.forms.intentCandidateTitle")}</span>
+              </span>
+              <span className="text-[11px] leading-snug opacity-80">
+                {t("authUi.forms.intentCandidateHint")}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={intent === "employer"}
+              onClick={() => setIntent("employer")}
+              className={cn(
+                "flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors duration-150",
+                intent === "employer"
+                  ? "border-[#fb923c] bg-[#fff7ed] text-[var(--accent-coral-text)]"
+                  : "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]",
+              )}
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("authUi.forms.intentEmployerTitle")}</span>
+              </span>
+              <span className="text-[11px] leading-snug opacity-80">
+                {t("authUi.forms.intentEmployerHint")}
+              </span>
+            </button>
+          </div>
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={nameId}>{t("auth.nameLabel")}</Label>
