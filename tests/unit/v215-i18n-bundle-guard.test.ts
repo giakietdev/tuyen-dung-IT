@@ -20,6 +20,7 @@ import {
   ADMIN_CLIENT_NAMESPACES,
   AUTH_CLIENT_NAMESPACES,
   CANDIDATE_CLIENT_NAMESPACES,
+  EMPLOYERS_CLIENT_NAMESPACES,
   ROOT_CLIENT_NAMESPACES,
   WORKSPACE_CLIENT_NAMESPACES,
 } from "@/lib/i18n-namespaces";
@@ -49,7 +50,7 @@ const ALL_VI_FLAT_KEYS = new Set(
   Object.keys(flattenMessageTree(viMessages as unknown as Record<string, unknown>))
 );
 
-type PortalName = "root" | "auth" | "candidate" | "workspace" | "admin";
+type PortalName = "root" | "auth" | "candidate" | "workspace" | "admin" | "employers";
 
 const PORTAL_SLICES: Record<PortalName, readonly MessageSlice[]> = {
   root: ROOT_CLIENT_NAMESPACES,
@@ -57,6 +58,7 @@ const PORTAL_SLICES: Record<PortalName, readonly MessageSlice[]> = {
   candidate: [...ROOT_CLIENT_NAMESPACES, ...CANDIDATE_CLIENT_NAMESPACES],
   workspace: [...ROOT_CLIENT_NAMESPACES, ...WORKSPACE_CLIENT_NAMESPACES],
   admin: [...ROOT_CLIENT_NAMESPACES, ...ADMIN_CLIENT_NAMESPACES],
+  employers: [...ROOT_CLIENT_NAMESPACES, ...EMPLOYERS_CLIENT_NAMESPACES],
 };
 
 function walkTsFiles(dir: string, out: string[] = []): string[] {
@@ -152,6 +154,7 @@ function portalForAppFile(rel: string): PortalName {
   if (rel.startsWith("src/app/workspace/")) return "workspace";
   if (rel.startsWith("src/app/candidate/")) return "candidate";
   if (rel.startsWith("src/app/auth/")) return "auth";
+  if (rel.startsWith("src/app/employers/")) return "employers";
   return "root";
 }
 
@@ -172,6 +175,9 @@ function fallbackPortalForClientFile(rel: string): PortalName {
     rel.includes("candidate-shell")
   ) {
     return "candidate";
+  }
+  if (rel.startsWith("src/components/employers/") || rel.startsWith("src/app/employers/")) {
+    return "employers";
   }
   return "root";
 }
@@ -325,6 +331,7 @@ describe("VN.ITJobs v2.15 — Client i18n Bundle & Route-Slicing Guards", () => 
       candidate: pickClientMessages("vi", PORTAL_SLICES.candidate),
       workspace: pickClientMessages("vi", PORTAL_SLICES.workspace),
       admin: pickClientMessages("vi", PORTAL_SLICES.admin),
+      employers: pickClientMessages("vi", PORTAL_SLICES.employers),
     };
 
     const missingKeys: Array<{ file: string; portal: PortalName; key: string }> = [];
