@@ -15,31 +15,71 @@ import type {
 import { cn } from "@/lib/utils";
 
 const TONE_KEY_STYLES: Readonly<
-  Record<StackPulseTone, { active: string; idle: string }>
+  Record<
+    StackPulseTone,
+    {
+      active: string;
+      idle: string;
+      topBar: string;
+      readoutBox: string;
+      netText: string;
+      barTrack: string;
+      barFill: string;
+      ctaClass: string;
+    }
+  >
 > = {
   sky: {
     active:
       "border-[#0284c7] bg-[#e0f2fe] text-[#075985] [--vn-key-lip:#0284c7]",
     idle:
-      "border-[var(--border-strong)] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(9,9,11,0.12)] hover:border-[#7dd3fc] hover:bg-[#f0f9ff] hover:text-[#075985]",
+      "border-[#e2e8f0] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(15,23,42,0.09)] hover:border-[#7dd3fc] hover:bg-[#f0f9ff] hover:text-[#075985]",
+    topBar: "from-[#0284c7] via-[#38bdf8] to-[#10b981]",
+    readoutBox: "border-[#bae6fd] bg-gradient-to-br from-[#f0f9ff] via-[#f8fcff] to-white",
+    netText: "text-[#0369a1]",
+    barTrack: "bg-[#bae6fd]",
+    barFill: "bg-gradient-to-r from-[#0284c7] to-[#10b981]",
+    ctaClass:
+      "border-[#bae6fd] bg-[#f0f9ff]/90 text-[#075985] hover:border-[#38bdf8] hover:bg-[#e0f2fe]",
   },
   emerald: {
     active:
-      "border-[#059669] bg-[#ecfdf5] text-[#065f46] [--vn-key-lip:#059669]",
+      "border-[#059669] bg-[#d1fae5] text-[#065f46] [--vn-key-lip:#059669]",
     idle:
-      "border-[var(--border-strong)] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(9,9,11,0.12)] hover:border-[#6ee7b7] hover:bg-[#ecfdf5] hover:text-[#065f46]",
+      "border-[#e2e8f0] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(15,23,42,0.09)] hover:border-[#6ee7b7] hover:bg-[#ecfdf5] hover:text-[#065f46]",
+    topBar: "from-[#059669] via-[#10b981] to-[#38bdf8]",
+    readoutBox: "border-[#a7f3d0] bg-gradient-to-br from-[#ecfdf5] via-[#f4fdf9] to-white",
+    netText: "text-[#047857]",
+    barTrack: "bg-[#a7f3d0]",
+    barFill: "bg-gradient-to-r from-[#059669] to-[#10b981]",
+    ctaClass:
+      "border-[#a7f3d0] bg-[#ecfdf5]/90 text-[#065f46] hover:border-[#34d399] hover:bg-[#d1fae5]",
   },
   amber: {
     active:
-      "border-[#d97706] bg-[#fffbeb] text-[#92400e] [--vn-key-lip:#d97706]",
+      "border-[#d97706] bg-[#fef3c7] text-[#92400e] [--vn-key-lip:#d97706]",
     idle:
-      "border-[var(--border-strong)] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(9,9,11,0.12)] hover:border-[#fcd34d] hover:bg-[#fffbeb] hover:text-[#92400e]",
+      "border-[#e2e8f0] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(15,23,42,0.09)] hover:border-[#fcd34d] hover:bg-[#fffbeb] hover:text-[#92400e]",
+    topBar: "from-[#f59e0b] via-[#fb923c] to-[#10b981]",
+    readoutBox: "border-[#fde68a] bg-gradient-to-br from-[#fffbeb] via-[#fffdf5] to-white",
+    netText: "text-[#b45309]",
+    barTrack: "bg-[#fde68a]",
+    barFill: "bg-gradient-to-r from-[#d97706] to-[#f97316]",
+    ctaClass:
+      "border-[#fde68a] bg-[#fffbeb]/90 text-[#92400e] hover:border-[#fbbf24] hover:bg-[#fef3c7]",
   },
   coral: {
     active:
-      "border-[#ea580c] bg-[#fff7ed] text-[#9a3412] [--vn-key-lip:#ea580c]",
+      "border-[#ea580c] bg-[#ffedd5] text-[#9a3412] [--vn-key-lip:#ea580c]",
     idle:
-      "border-[var(--border-strong)] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(9,9,11,0.12)] hover:border-[#fdba74] hover:bg-[#fff7ed] hover:text-[#9a3412]",
+      "border-[#e2e8f0] bg-white text-[var(--text-secondary)] [--vn-key-lip:rgba(15,23,42,0.09)] hover:border-[#fdba74] hover:bg-[#fff7ed] hover:text-[#9a3412]",
+    topBar: "from-[#ea580c] via-[#fb923c] to-[#38bdf8]",
+    readoutBox: "border-[#fed7aa] bg-gradient-to-br from-[#fff7ed] via-[#fffaf5] to-white",
+    netText: "text-[#c2410c]",
+    barTrack: "bg-[#fed7aa]",
+    barFill: "bg-gradient-to-r from-[#ea580c] to-[#fb923c]",
+    ctaClass:
+      "border-[#fed7aa] bg-[#fff7ed]/90 text-[#9a3412] hover:border-[#fb923c] hover:bg-[#ffedd5]",
   },
 };
 
@@ -68,6 +108,7 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
 
   const active =
     buckets.find((bucket) => bucket.id === selectedId) ?? buckets[0]!;
+  const activeTone = TONE_KEY_STYLES[active.tone];
 
   const grossDisplay =
     active.grossMinMillions !== null && active.grossMaxMillions !== null
@@ -116,8 +157,16 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
   return (
     <section
       aria-label={t("homeUi.pulseAria")}
-      className="vn-tactile-frame min-w-0 w-full max-w-full overflow-hidden rounded-2xl bg-white p-5 sm:p-6"
+      className="vn-tactile-frame relative min-w-0 w-full max-w-full overflow-hidden rounded-[22px] bg-white p-5 pt-6 sm:p-6 sm:pt-7"
     >
+      {/* Reactive Tri-Tone top accent bar */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r transition-colors duration-200",
+          activeTone.topBar,
+        )}
+      />
       {/* Header row */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -182,10 +231,10 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
         className="vn-panel-in mt-4 min-w-0 space-y-4"
       >
         {/* 2-column Gross & 2026 Net readout */}
-        <div className="min-w-0 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-4">
+        <div className={cn("min-w-0 rounded-xl border p-4 transition-colors duration-200", activeTone.readoutBox)}>
           <div className="grid min-w-0 grid-cols-2 gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--text-muted)]">
+              <p className="text-xs font-medium text-[var(--text-secondary)]">
                 {t("homeUi.pulseGrossLabel")}
               </p>
               <p className="mt-1 text-xl font-extrabold tabular-nums text-[var(--text-primary)] sm:text-2xl">
@@ -193,25 +242,25 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
               </p>
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--text-muted)]">
+              <p className="text-xs font-medium text-[var(--text-secondary)]">
                 {t("homeUi.pulseNetLabel")}
               </p>
-              <p className="mt-1 text-lg font-bold tabular-nums text-[var(--accent-primary)] sm:text-xl">
+              <p className={cn("mt-1 text-lg font-extrabold tabular-nums sm:text-xl", activeTone.netText)}>
                 {netDisplay}
               </p>
             </div>
           </div>
 
           <div
-            className="relative mt-3 h-2 w-full overflow-hidden rounded-full bg-[#e2e8f0]"
+            className="relative mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/90"
             aria-hidden="true"
           >
             <div
-              className="absolute inset-0 origin-left bg-[#bae6fd]"
+              className={cn("absolute inset-0 origin-left opacity-50", activeTone.barTrack)}
               style={{ transform: "scaleX(1)" }}
             />
             <div
-              className="absolute inset-0 origin-left bg-[var(--accent-signal)] transition-transform duration-200"
+              className={cn("absolute inset-0 origin-left transition-transform duration-200", activeTone.barFill)}
               style={{ transform: `scaleX(${netBarScale.toFixed(4)})` }}
             />
           </div>
@@ -284,7 +333,10 @@ export function LiveStackPulse({ buckets }: LiveStackPulseProps) {
         <Link
           href={active.searchHref}
           prefetch={false}
-          className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/80 px-4 py-2 text-xs font-bold text-[var(--text-primary)] transition-colors duration-150 hover:border-[#a7f3d0] hover:bg-[#ecfdf5] hover:text-[#065f46]"
+          className={cn(
+            "inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold transition-colors duration-150",
+            activeTone.ctaClass,
+          )}
         >
           <span>{t("homeUi.pulseViewAllStack", { stack: active.label })}</span>
           <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />

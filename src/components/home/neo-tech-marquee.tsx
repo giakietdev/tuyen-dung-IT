@@ -38,14 +38,14 @@ export function NeoTechMarquee({
         href={skill.href}
         prefetch={false}
         className={cn(
-          "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border-[1.5px] border-[#09090b]/18 bg-white px-3.5 text-sm font-semibold text-[var(--text-primary)] shadow-[0_2px_0_0_rgba(9,9,11,0.12)] transition-[transform,border-color,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-[#09090b]/45 hover:shadow-[0_3px_0_0_rgba(9,9,11,0.16)] active:translate-y-0.5 active:shadow-[0_1px_0_0_rgba(9,9,11,0.12)]",
+          "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-[#e2e8f0] bg-white px-3.5 text-sm font-semibold text-[var(--text-primary)] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.07),0_2px_0_0_rgba(15,23,42,0.06)] transition-[transform,border-color,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_14px_-4px_rgba(15,23,42,0.12),0_2px_0_0_rgba(15,23,42,0.08)] active:translate-y-0.5",
           tone.hoverLight,
         )}
       >
         <TechLogo name={skill.label} category={skill.category} className="h-4 w-4 shrink-0" />
         <span>{skill.label}</span>
         {skill.jobsCount && skill.jobsCount > 0 ? (
-          <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+          <span className="rounded-md bg-[#ecfdf5] px-1.5 py-0.5 text-xs font-bold tabular-nums text-[#047857]">
             {skill.jobsCount}
           </span>
         ) : null}

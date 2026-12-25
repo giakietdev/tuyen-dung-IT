@@ -100,19 +100,22 @@ const QUICK_CHIPS = [
     href: "/viec-lam-it/remote",
     labelKey: "homeUi.chipRemote" as const,
     icon: RemoteWaveIcon,
-    hoverClass: "hover:border-[#7dd3fc] hover:bg-[#f0f9ff]",
+    toneClass:
+      "border-[#bae6fd] bg-[#f0f9ff]/90 text-[#075985] hover:border-[#38bdf8] hover:bg-[#e0f2fe]",
   },
   {
     href: "/viec-lam-it/tai-ho-chi-minh",
     labelKey: "homeUi.chipHcm" as const,
     icon: HcmTowerIcon,
-    hoverClass: "hover:border-[#fdba74] hover:bg-[#fff7ed]",
+    toneClass:
+      "border-[#fed7aa] bg-[#fff7ed]/90 text-[#9a3412] hover:border-[#fb923c] hover:bg-[#ffedd5]",
   },
   {
     href: "/viec-lam-it/tai-ha-noi",
     labelKey: "homeUi.chipHanoi" as const,
     icon: HanoiTowerIcon,
-    hoverClass: "hover:border-[#6ee7b7] hover:bg-[#ecfdf5]",
+    toneClass:
+      "border-[#a7f3d0] bg-[#ecfdf5]/90 text-[#065f46] hover:border-[#34d399] hover:bg-[#d1fae5]",
   },
 ];
 
@@ -261,7 +264,7 @@ export default async function HomePage() {
               action="/search"
               method="get"
               role="search"
-              className="mt-7 flex min-w-0 max-w-full flex-col gap-1.5 rounded-2xl border-2 border-[#09090b]/85 bg-white p-1.5 shadow-[4px_4px_0_0_rgba(9,9,11,0.08)] sm:flex-row sm:items-center"
+              className="mt-7 flex min-w-0 max-w-full flex-col gap-1.5 rounded-2xl border border-[#cbd5e1]/90 bg-white p-1.5 shadow-[0_18px_40px_-16px_rgba(15,23,42,0.16),0_4px_14px_-4px_rgba(5,150,105,0.12)] transition-colors duration-150 focus-within:border-[#10b981] sm:flex-row sm:items-center"
             >
               <div className="relative min-w-0 flex-1">
                 <Search
@@ -312,14 +315,14 @@ export default async function HomePage() {
               aria-label={t("homeUi.quickExploreAria")}
               className="mt-4 flex flex-wrap items-center gap-2"
             >
-              {QUICK_CHIPS.map(({ href, labelKey, icon: Icon, hoverClass }) => (
+              {QUICK_CHIPS.map(({ href, labelKey, icon: Icon, toneClass }) => (
                 <Link
                   key={href}
                   href={href}
                   prefetch={false}
                   className={cn(
-                    "vn-spring-lift inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-white px-3.5 text-sm font-medium text-[var(--text-secondary)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:text-[var(--text-primary)] hover:shadow-sm",
-                    hoverClass,
+                    "vn-spring-lift inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold shadow-[0_2px_6px_-2px_rgba(15,23,42,0.06)] hover:shadow-sm",
+                    toneClass,
                   )}
                 >
                   <Icon className="h-4 w-4" />
@@ -346,7 +349,7 @@ export default async function HomePage() {
         </section>
 
         {/* Single-row Tactile Neo-Craft Tech-Keycap Marquee */}
-        <div className="border-t border-[var(--border-default)]/80 bg-white/80">
+        <div className="border-t border-[#e2e8f0]/80 bg-white/65">
           <div className="mx-auto w-full max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8">
             <NeoTechMarquee label={t("home.skillsMarquee")} skills={marqueeSkills} />
           </div>
@@ -363,41 +366,41 @@ export default async function HomePage() {
             <>
               <section
                 aria-label={t("homeUi.transparencyAria")}
-                className="vn-reveal grid divide-y divide-[var(--border-default)] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-crisp)] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+                className="vn-reveal grid divide-y divide-[var(--border-default)] overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-[0_12px_30px_-18px_rgba(15,23,42,0.14)] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
               >
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 bg-gradient-to-br from-[#ecfdf5]/85 via-white to-white px-5 py-4">
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--accent-signal)] ring-4 ring-[#d1fae5]"
                     aria-hidden="true"
                   />
-                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-primary)]">
+                  <span className="whitespace-nowrap text-2xl font-extrabold tracking-[-0.01em] tabular-nums text-[var(--accent-primary)]">
                     {stats.activeJobsCount}
                   </span>
-                  <span className="text-sm text-[var(--text-secondary)]">
+                  <span className="text-sm font-medium text-[var(--text-secondary)]">
                     {t("homeUi.kpiActiveJobs")}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 bg-gradient-to-br from-[#f0f9ff]/85 via-white to-white px-5 py-4">
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-sky)]"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--accent-sky)] ring-4 ring-[#e0f2fe]"
                     aria-hidden="true"
                   />
-                  <span className="whitespace-nowrap text-2xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-sky-text)]">
+                  <span className="whitespace-nowrap text-2xl font-extrabold tracking-[-0.01em] tabular-nums text-[var(--accent-sky-text)]">
                     {stats.verifiedOrgsCount}
                   </span>
-                  <span className="text-sm text-[var(--text-secondary)]">
+                  <span className="text-sm font-medium text-[var(--text-secondary)]">
                     {t("homeUi.kpiVerifiedOrgs")}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-5 py-4">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 bg-gradient-to-br from-[#fff7ed]/85 via-white to-white px-5 py-4">
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-coral)]"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--accent-coral)] ring-4 ring-[#ffedd5]"
                     aria-hidden="true"
                   />
-                  <span className="whitespace-nowrap text-xl font-bold tracking-[-0.01em] tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
+                  <span className="whitespace-nowrap text-xl font-extrabold tracking-[-0.01em] tabular-nums text-[var(--accent-coral-text)] lg:text-2xl">
                     {slaDisplay}
                   </span>
-                  <span className="whitespace-nowrap text-sm text-[var(--text-secondary)]">
+                  <span className="whitespace-nowrap text-sm font-medium text-[var(--text-secondary)]">
                     {t("homeUi.kpiResponse90d")}
                   </span>
                 </div>
@@ -642,11 +645,19 @@ export default async function HomePage() {
           {/* 5. Candidate Toolkit Section (2 Dev Cards) */}
           <CandidateToolkitSection />
 
-          {/* 6. Employer Handoff Band (High-Contrast Obsidian/Zinc Neo-Craft) */}
+          {/* 6. Employer Handoff Band (High-Contrast Obsidian with Soft Tri-Tone Glow) */}
           <section
             aria-label={t("homeUi.hrBandEyebrow")}
-            className="vn-stage relative isolate overflow-hidden rounded-[28px] border-2 border-[#09090b] bg-[#0b101b] px-6 py-12 text-[#fafafa] shadow-[6px_6px_0_0_rgba(9,9,11,0.12)] sm:px-10 sm:py-14"
+            className="vn-stage relative isolate overflow-hidden rounded-[28px] border border-[#1e293b] bg-[#0b101b] px-6 py-12 text-[#fafafa] shadow-[0_24px_60px_-28px_rgba(11,16,27,0.55)] sm:px-10 sm:py-14"
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 -z-10"
+              style={{
+                background:
+                  "radial-gradient(ellipse 42% 65% at 8% 12%, rgba(251, 146, 60, 0.22), transparent 68%), radial-gradient(ellipse 44% 68% at 92% 88%, rgba(16, 185, 129, 0.2), transparent 68%), radial-gradient(ellipse 36% 52% at 62% 10%, rgba(56, 189, 248, 0.14), transparent 70%)",
+              }}
+            />
             <div className="mx-auto flex max-w-[960px] flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
               <div className="max-w-[54ch] space-y-3.5">
                 <span className="inline-flex items-center gap-2 rounded-full border border-[#fb923c]/35 bg-[#431407]/70 px-3 py-1 text-xs font-semibold text-[#fdba74]">

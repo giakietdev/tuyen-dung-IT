@@ -11,9 +11,9 @@ const HERO_PHRASE_KEYS = [
 ] as const;
 
 const STAMP_STYLES = [
-  "border-2 border-[#059669] bg-[#ecfdf5] text-[#065f46] shadow-[0_3px_0_0_#059669]",
-  "border-2 border-[#0284c7] bg-[#e0f2fe] text-[#075985] shadow-[0_3px_0_0_#0284c7]",
-  "border-2 border-[#ea580c] bg-[#fff7ed] text-[#9a3412] shadow-[0_3px_0_0_#ea580c]",
+  "bg-gradient-to-r from-[#059669] to-[#10b981] text-white shadow-[0_10px_24px_-8px_rgba(5,150,105,0.5)]",
+  "bg-gradient-to-r from-[#0284c7] to-[#0ea5e9] text-white shadow-[0_10px_24px_-8px_rgba(2,132,199,0.5)]",
+  "bg-gradient-to-r from-[#ea580c] to-[#f97316] text-white shadow-[0_10px_24px_-8px_rgba(234,88,12,0.48)]",
 ] as const;
 
 const ROTATE_INTERVAL_MS = 3400;
