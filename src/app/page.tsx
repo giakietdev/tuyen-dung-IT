@@ -18,6 +18,7 @@ import { CandidateToolkitSection } from "@/components/home/candidate-toolkit-sec
 import { HomeJobsShowcase } from "@/components/home/home-jobs-showcase";
 import { LiveStackPulse } from "@/components/home/live-stack-pulse";
 import { NeoHeroHeadline } from "@/components/home/neo-hero-headline";
+import { NeoTechMarquee, type NeoMarqueeSkillLink } from "@/components/home/neo-tech-marquee";
 import {
   HanoiTowerIcon,
   HcmTowerIcon,
@@ -75,6 +76,24 @@ export async function generateMetadata(): Promise<Metadata> {
     },
   };
 }
+
+// Fallback tech stack for freshly launched DBs so the marquee never 404s.
+const FALLBACK_MARQUEE_STACK = [
+  "TypeScript",
+  "Next.js",
+  "Go",
+  "Python",
+  "React",
+  "Node.js",
+  "Kubernetes",
+  "Docker",
+  "PostgreSQL",
+  "AWS",
+  "Java",
+  "Rust",
+  "Flutter",
+  "DevOps",
+];
 
 const QUICK_CHIPS = [
   {
@@ -158,6 +177,31 @@ export default async function HomePage() {
     locale,
     t,
   );
+
+  // Build single-row Neo-Craft tech marquee: active DB skills first, topped up
+  // with canonical search fallbacks so the ribbon stays rich even on fresh DBs.
+  const marqueeSkills: NeoMarqueeSkillLink[] = allSkills
+    .filter((skill) => skill.activeJobsCount > 0)
+    .slice(0, 14)
+    .map((skill) => ({
+      label: skill.name,
+      href: `/viec-lam-it/${skill.canonicalSlug}`,
+      category: skill.category,
+      jobsCount: skill.activeJobsCount,
+    }));
+  const seenMarqueeLabels = new Set(marqueeSkills.map((s) => s.label.toLowerCase()));
+  for (const label of FALLBACK_MARQUEE_STACK) {
+    if (marqueeSkills.length >= 14) {
+      break;
+    }
+    if (!seenMarqueeLabels.has(label.toLowerCase())) {
+      seenMarqueeLabels.add(label.toLowerCase());
+      marqueeSkills.push({
+        label,
+        href: `/search?q=${encodeURIComponent(label)}`,
+      });
+    }
+  }
 
   const newestJobs = featuredJobsResult.items.slice(0, 6);
   const salaryJobs = [...featuredJobsResult.items]
@@ -300,6 +344,13 @@ export default async function HomePage() {
           {/* Right column: Live Stack Pulse switchboard */}
           <LiveStackPulse buckets={stackPulseBuckets} />
         </section>
+
+        {/* Single-row Tactile Neo-Craft Tech-Keycap Marquee */}
+        <div className="border-t border-[var(--border-default)]/80 bg-white/80">
+          <div className="mx-auto w-full max-w-[1200px] px-4 py-3 sm:px-6 lg:px-8">
+            <NeoTechMarquee label={t("home.skillsMarquee")} skills={marqueeSkills} />
+          </div>
+        </div>
       </div>
 
       {/* ------------------------------------------------------------ */}

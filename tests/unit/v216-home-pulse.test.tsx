@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HomeJobsShowcase } from "@/components/home/home-jobs-showcase";
 import { LiveStackPulse } from "@/components/home/live-stack-pulse";
+import { NeoTechMarquee } from "@/components/home/neo-tech-marquee";
 import { JobCard } from "@/components/jobs/job-card";
 import { buildStackPulseData } from "@/features/home/stack-pulse";
 import type { PublicJobCardItem, SkillWithActiveCount } from "@/features/jobs/queries";
@@ -357,5 +358,34 @@ describe("JobCard layout='grid' decluttering vs layout='row' preservation", () =
     expect(screen.queryByText("Redis")).not.toBeInTheDocument();
     expect(screen.getByText("+1")).toBeInTheDocument();
     expect(screen.getByText("40 – 60 triệu").className).toContain("font-bold");
+  });
+});
+
+describe("NeoTechMarquee (single-row Neo-Craft tech ribbon)", () => {
+  it("renders accessible skill keycaps with active counts and non-tabbable visual clone", () => {
+    const { container } = render(
+      <NeoTechMarquee
+        label="Kỹ năng IT phổ biến"
+        skills={[
+          { label: "Next.js", href: "/viec-lam-it/nextjs", category: "framework", jobsCount: 4 },
+          { label: "Go", href: "/viec-lam-it/go", category: "language", jobsCount: 2 },
+          { label: "Rust", href: "/search?q=Rust" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Kỹ năng IT phổ biến" })).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: /Next\.js/i });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/viec-lam-it/nextjs");
+    expect(links[0]).toHaveTextContent("4");
+
+    const cloneList = container.querySelector("ul.vn-marquee-clone");
+    expect(cloneList).toHaveAttribute("aria-hidden", "true");
+    const cloneLinks = cloneList?.querySelectorAll("a") ?? [];
+    expect(cloneLinks.length).toBe(3);
+    cloneLinks.forEach((el) => {
+      expect(el.getAttribute("tabindex")).toBe("-1");
+    });
   });
 });
