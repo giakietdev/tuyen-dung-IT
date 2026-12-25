@@ -11,9 +11,9 @@ import {
   getTimeOfDayGreeting,
   LoginWelcomeSplash,
 } from "@/components/motion/login-welcome-splash";
-import { HomeMarqueeBand } from "@/components/home/home-marquee-band";
-import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
-import { PlayfulHeroStage } from "@/components/home/playful-hero-stage";
+import { CandidateToolkitSection } from "@/components/home/candidate-toolkit-section";
+import { LiveStackPulse } from "@/components/home/live-stack-pulse";
+import { NeoHeroHeadline } from "@/components/home/neo-hero-headline";
 import { TechLogo } from "@/components/icons/tech-logos";
 import { KineticMarquee } from "@/components/motion/kinetic-marquee";
 import { getCompanyMonogramTone, getSkillCategoryTone } from "@/lib/brand-color";
@@ -176,112 +176,113 @@ describe("KineticMarquee WCAG 2.2.2 pause control", () => {
     expect(screen.getByRole("button", { name: "Tạm dừng" })).toBeInTheDocument();
   });
 
-  it("renders HomeMarqueeBand cleanly without a visible pause button (hover/focus-pause)", () => {
-    render(
-      <HomeMarqueeBand
-        skills={[
-          { label: "TypeScript", href: "/viec-lam-it/typescript", category: "language" },
-          { label: "Go", href: "/viec-lam-it/go", category: "language" },
-        ]}
-      />,
-    );
-
-    expect(screen.queryByRole("button", { name: /Tạm dừng|Chạy tiếp/i })).toBeNull();
-    expect(screen.getByRole("region", { name: "Kỹ năng IT phổ biến" })).toBeInTheDocument();
-  });
-
-  it("renders PlayfulHeroStage and PlayfulBentoGrid interactive toys without emojis", () => {
+  it("renders NeoHeroHeadline, LiveStackPulse, and CandidateToolkitSection cleanly without emojis or Sparkles", () => {
     const emojiRe = /\p{Extended_Pictographic}/u;
 
-    const { container: heroContainer } = render(<PlayfulHeroStage />);
-    expect(emojiRe.test(heroContainer.textContent ?? "")).toBe(false);
-    const saveDemoBtn = screen.getByRole("button", { name: "Lưu thử tin minh họa" });
-    fireEvent.click(saveDemoBtn);
-    expect(screen.getByText("Đã lưu!")).toBeInTheDocument();
+    const { container: headlineContainer } = render(
+      <NeoHeroHeadline lead="Việc làm IT công khai lương," />,
+    );
+    expect(emojiRe.test(headlineContainer.textContent ?? "")).toBe(false);
+    expect(headlineContainer.querySelector(".lucide-sparkles")).toBeNull();
+    expect(headlineContainer.querySelector("svg")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /Việc làm IT công khai lương,.*phản hồi thật\./i,
+    );
 
     cleanup();
 
-    render(
-      <PlayfulHeroStage
-        jobs={[
+    const { container: pulseContainer } = render(
+      <LiveStackPulse
+        buckets={[
           {
-            id: "j1",
-            href: "/jobs/vng-fullstack",
-            title: "Senior Fullstack Engineer",
-            companyName: "VNG Corporation",
-            companySlug: "vng-corporation",
-            companyLogoUrl: "/logos/companies/vng-corporation.svg",
-            hasVerifiedDomain: true,
-            isPortfolioDemo: true,
-            locationLabel: "TP. Hồ Chí Minh · Hybrid",
-            salaryPrimary: "45 – 65 triệu",
-            salarySubtext: "Gross / tháng · Chuẩn Luật Thuế 2026",
-            skills: [{ name: "TypeScript" }],
+            id: "nextjs",
+            label: "Next.js",
+            iconName: "Next.js",
+            tone: "sky",
+            searchHref: "/viec-lam-it/nextjs",
+            openJobsCount: 4,
+            grossMinMillions: 35,
+            grossMaxMillions: 65,
+            estNetMinMillions: 30,
+            estNetMaxMillions: 52,
+            netRatio: 0.8,
+            topJobs: [
+              {
+                id: "j1",
+                href: "/jobs/vng-fullstack",
+                title: "Senior Fullstack Engineer",
+                companyName: "VNG Corporation",
+                companySlug: "vng-corporation",
+                companyLogoUrl: "/logos/companies/vng-corporation.svg",
+                hasVerifiedDomain: true,
+                isPortfolioDemo: true,
+                locationLabel: "TP. Hồ Chí Minh · Hybrid",
+                salaryPrimary: "45 – 65 triệu",
+              },
+            ],
           },
           {
-            id: "j2",
-            href: "/jobs/momo-backend-go",
-            title: "Staff Backend Engineer (Go)",
-            companyName: "MoMo",
-            companySlug: "momo",
-            companyLogoUrl: "/logos/companies/momo.svg",
-            hasVerifiedDomain: true,
-            isPortfolioDemo: true,
-            locationLabel: "TP. Hồ Chí Minh · Hybrid",
-            salaryPrimary: "55 – 80 triệu",
-            salarySubtext: "Gross / tháng · Chuẩn Luật Thuế 2026",
-            skills: [{ name: "Go" }],
+            id: "go",
+            label: "Go / Backend",
+            iconName: "Go",
+            tone: "emerald",
+            searchHref: "/viec-lam-it/go",
+            openJobsCount: 3,
+            grossMinMillions: 45,
+            grossMaxMillions: 80,
+            estNetMinMillions: 37,
+            estNetMaxMillions: 63,
+            netRatio: 0.78,
+            topJobs: [
+              {
+                id: "j2",
+                href: "/jobs/momo-backend-go",
+                title: "Staff Backend Engineer (Go)",
+                companyName: "MoMo",
+                companySlug: "momo",
+                companyLogoUrl: "/logos/companies/momo.svg",
+                hasVerifiedDomain: true,
+                isPortfolioDemo: true,
+                locationLabel: "TP. Hồ Chí Minh · Hybrid",
+                salaryPrimary: "55 – 80 triệu",
+              },
+            ],
           },
         ]}
       />,
     );
+    expect(emojiRe.test(pulseContainer.textContent ?? "")).toBe(false);
+    expect(pulseContainer.querySelector(".lucide-sparkles")).toBeNull();
     expect(screen.getByText("Senior Fullstack Engineer")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Xem việc làm 2: Staff Backend Engineer/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Go \/ Backend/i }));
     expect(screen.getByText("Staff Backend Engineer (Go)")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Xem ngay/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Xem tất cả việc Go \/ Backend/i })).toHaveAttribute(
       "href",
-      "/jobs/momo-backend-go",
+      "/viec-lam-it/go",
     );
 
     cleanup();
 
-    const { container: bentoContainer } = render(<PlayfulBentoGrid />);
-    expect(emojiRe.test(bentoContainer.textContent ?? "")).toBe(false);
-    expect(bentoContainer.textContent ?? "").not.toContain("NaN");
+    const { container: toolkitContainer } = render(<CandidateToolkitSection />);
+    expect(emojiRe.test(toolkitContainer.textContent ?? "")).toBe(false);
+    expect(toolkitContainer.textContent ?? "").not.toContain("NaN");
+    expect(toolkitContainer.querySelector(".lucide-sparkles")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "55tr" }));
     expect(screen.getByText("55 triệu ₫")).toBeInTheDocument();
-    expect(bentoContainer.textContent ?? "").not.toContain("NaN");
-
-    fireEvent.click(screen.getByRole("radio", { name: /Thứ Sáu/i }));
-    expect(screen.getByText(/Đã chốt Thứ Sáu/i)).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /Nộp thử Scorecard để mở khóa điểm đồng đội/i }),
+    expect(toolkitContainer.textContent ?? "").not.toContain("NaN");
+    expect(screen.getByRole("link", { name: /Tạo CV IT miễn phí/i })).toHaveAttribute(
+      "href",
+      "/candidate/cvs/builder",
     );
-    expect(screen.getByText(/Mở khóa nhận xét đồng đội/i)).toBeInTheDocument();
-    expect(bentoContainer.querySelector(".lucide-sparkles")).toBeNull();
   });
 
-  it("renders bespoke TechLogo SVG marks and removes generic Lucide Sparkles from PublicShell and Marquee", () => {
+  it("renders bespoke TechLogo SVG marks and removes generic Lucide Sparkles from PublicShell", () => {
     const { container: shellContainer } = render(
       <PublicShell>
         <div>Nội dung</div>
       </PublicShell>,
     );
     expect(shellContainer.querySelector(".lucide-sparkles")).toBeNull();
-    cleanup();
-
-    const { container: marqueeContainer } = render(
-      <HomeMarqueeBand
-        skills={[
-          { label: "TypeScript", href: "/viec-lam-it/typescript", category: "language" },
-          { label: "PostgreSQL", href: "/viec-lam-it/postgresql", category: "database" },
-          { label: "Docker", href: "/viec-lam-it/docker", category: "cloud_devops" },
-        ]}
-      />,
-    );
-    expect(marqueeContainer.querySelector(".lucide-sparkles")).toBeNull();
-    expect(marqueeContainer.querySelectorAll("svg").length).toBeGreaterThanOrEqual(6);
     cleanup();
 
     for (const stack of ["TypeScript", "Next.js", "React", "Docker", "Kubernetes", "PostgreSQL", "AWS", "Go", "Rust", "CustomStack"]) {

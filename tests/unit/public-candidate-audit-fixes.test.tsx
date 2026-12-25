@@ -96,7 +96,7 @@ import { BLOG_ARTICLES, getBlogArticleBySlug } from "@/features/blog/articles";
 import { formatShortReceiptCode } from "@/features/contact/components/contact-feedback-form";
 import { PdplAccountControls } from "@/features/candidate/privacy/components/pdpl-account-controls";
 import { PrivacyBlockManager } from "@/features/candidate/privacy/components/privacy-block-manager";
-import { PlayfulBentoGrid } from "@/components/home/playful-bento-grid";
+import { CandidateToolkitSection } from "@/components/home/candidate-toolkit-section";
 import {
   CopilotDrawer,
   stripRedundantSalaryBullets,
@@ -517,7 +517,7 @@ describe("[P1-P1-2, P1-P1-4, P1-P1-5, P1-P1-6, P2-P1-7] Salary, Blog, Privacy & 
 
     render(
       <>
-        <PlayfulBentoGrid />
+        <CandidateToolkitSection />
         <CopilotDrawer open={true} onOpenChange={vi.fn()} />
       </>,
     );
