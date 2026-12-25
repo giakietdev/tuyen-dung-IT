@@ -262,7 +262,7 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
     expect(isPublicNavActive("/blog/viet-cv-it-chuan-ats", ["/blog"])).toBe(true);
 
     const desktopNav = screen.getByRole("navigation", { name: "Điều hướng chính" });
-    expect(desktopNav.className).toContain("lg:flex");
+    expect(desktopNav.className).toContain("xl:flex");
     expect(desktopNav.className).not.toContain("md:flex");
     const desktopLinks = within(desktopNav).getAllByRole("link");
     for (const link of desktopLinks) {
@@ -270,7 +270,7 @@ describe("[P1-SYS-1 & P1-SYS-7] Public & Candidate Navigation", () => {
     }
 
     const menuTrigger = screen.getByRole("button", { name: "Mở menu điều hướng" });
-    expect(menuTrigger.className).toContain("lg:hidden");
+    expect(menuTrigger.className).toContain("xl:hidden");
     fireEvent.click(menuTrigger);
 
     const mobileNav = screen.getByRole("navigation", { name: "Điều hướng di động" });

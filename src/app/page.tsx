@@ -501,7 +501,7 @@ export default async function HomePage() {
                   </Link>
                 }
               />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
                 {verifiedCompaniesResult.items.map((company) => {
                   const trust = company.trustMetrics;
                   const qualified =
@@ -514,7 +514,7 @@ export default async function HomePage() {
                       key={company.id}
                       href={`/companies/${company.slug}`}
                       prefetch={false}
-                      className="vn-spring-lift group flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] hover:border-[#bae6fd] hover:shadow-[var(--shadow-raised)]"
+                      className="vn-spring-lift group flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-crisp)] hover:border-[#bae6fd] hover:shadow-[var(--shadow-raised)]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-3">
