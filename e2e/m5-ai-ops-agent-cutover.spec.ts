@@ -837,9 +837,14 @@ test.describe.serial(
       await adminPage.getByRole("button", { name: "Xác nhận mã 2FA" }).click();
       await adminPage.waitForURL(/\/admin\/skills/);
 
-      // Dismiss LoginWelcomeSplash if shown after 2FA sign-in (pointer hover pauses its auto-dismiss timer)
+      // Dismiss LoginWelcomeSplash if shown after 2FA sign-in (waitFor actually honors timeout, unlike isVisible)
       const welcomeSplash = adminPage.getByTestId("login-welcome-splash");
-      if (await welcomeSplash.isVisible({ timeout: 1_500 }).catch(() => false)) {
+      if (
+        await welcomeSplash
+          .waitFor({ state: "visible", timeout: 4_000 })
+          .then(() => true)
+          .catch(() => false)
+      ) {
         await adminPage.keyboard.press("Escape");
         await expect(welcomeSplash).toBeHidden();
       }
