@@ -13,6 +13,8 @@ import {
   getUserSessionRevocationStamp,
   revokeUserSecondarySessions,
 } from "@/lib/auth";
+import { verifyBotIdBasic } from "@/lib/botid";
+import { isBotIdProtectedAuthPath } from "@/lib/botid-config";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store",
@@ -228,6 +230,16 @@ function wrapAuthHandler(handler: (request: Request) => Promise<Response>) {
         { error: "Not found", code: "ENDPOINT_DISABLED" },
         { status: 404, headers: NO_STORE_HEADERS }
       );
+    }
+
+    if (request.method === "POST" && isBotIdProtectedAuthPath(normalizedPath)) {
+      const botCheck = await verifyBotIdBasic(`auth:${normalizedPath}`);
+      if (!botCheck.allowed) {
+        return NextResponse.json(
+          { error: "Automated request blocked", code: "BOT_DETECTED" },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
     }
 
     const blockedResponse = await guardAuthenticatedAuthRoute(request, normalizedPath);
