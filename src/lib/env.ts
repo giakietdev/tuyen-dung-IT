@@ -91,6 +91,7 @@ const serverEnvSchema = z.object({
   SUPABASE_LOGO_BUCKET: withDefault(DEFAULT_COMPANY_LOGO_BUCKET, z.string().min(1)),
   LOCAL_CV_STORAGE_DIR: emptyToUndefined(z.string().min(1)),
   USD_TO_VND_RATE: withDefault(DEFAULT_USD_TO_VND_RATE, z.coerce.number().finite().positive()),
+  BOTID_MODE: withDefault("enforce", z.enum(["enforce", "log", "off"])),
   LOG_LEVEL: z.preprocess(
     sanitizeEnvString,
     z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info")

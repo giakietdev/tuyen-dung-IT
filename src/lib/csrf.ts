@@ -7,8 +7,12 @@ import { getServerEnv } from "@/lib/env";
  * and the configured `APP_URL` origin, while rejecting mismatched `Origin` headers
  * and `Sec-Fetch-Site: cross-site` requests.
  */
-export function isOriginAllowed(request: NextRequest): boolean {
-  const allowedOrigins = new Set<string>([request.nextUrl.origin]);
+export function isOriginAllowed(request: Request | NextRequest): boolean {
+  const requestOrigin =
+    "nextUrl" in request && request.nextUrl
+      ? request.nextUrl.origin
+      : new URL(request.url).origin;
+  const allowedOrigins = new Set<string>([requestOrigin]);
   try {
     allowedOrigins.add(new URL(getServerEnv().APP_URL).origin);
   } catch {

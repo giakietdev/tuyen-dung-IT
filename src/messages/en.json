@@ -26,7 +26,8 @@
     "mainNav": "Main navigation",
     "mobileNav": "Mobile navigation",
     "expandSidebar": "Expand sidebar",
-    "collapseSidebar": "Collapse sidebar"
+    "collapseSidebar": "Collapse sidebar",
+    "botCheckFailed": "Unable to verify your browser session. Please reload the page or disable strict script blockers and try again."
   },
   "nav": {
     "jobs": "IT Jobs",
