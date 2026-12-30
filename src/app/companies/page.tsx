@@ -20,7 +20,11 @@ import { COMPANY_MODELS, type CompanyModel } from "@/db/schema";
 import { listVerifiedCompanies } from "@/features/companies/queries";
 import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { formatCityLabel } from "@/lib/locations";
-import { APP_URL_DEFAULT } from "@/lib/constants";
+import {
+  APP_URL_DEFAULT,
+  MAX_COMPANY_SEARCH_QUERY_LENGTH,
+  MAX_PUBLIC_COMPANIES_PAGE,
+} from "@/lib/constants";
 import { getServerI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
@@ -55,14 +59,20 @@ export default async function CompaniesPage({
   searchParams: CompaniesSearchParams;
 }) {
   const [{ locale, t }, raw] = await Promise.all([getServerI18n(), searchParams]);
-  const q = pickFirst(raw.q);
+  const q = pickFirst(raw.q)
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_COMPANY_SEARCH_QUERY_LENGTH);
   const city = pickFirst(raw.city);
   const rawModel = pickFirst(raw.model);
   const model = (COMPANY_MODELS as readonly string[]).includes(rawModel)
     ? (rawModel as CompanyModel)
     : undefined;
   const parsedPage = Number.parseInt(pickFirst(raw.page) || "1", 10);
-  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+  const page =
+    Number.isFinite(parsedPage) && parsedPage >= 1
+      ? Math.min(MAX_PUBLIC_COMPANIES_PAGE, parsedPage)
+      : 1;
 
   const result = await listVerifiedCompanies({
     q: q || undefined,

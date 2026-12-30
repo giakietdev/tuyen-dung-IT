@@ -46,8 +46,13 @@ import {
   isShowcaseOrg,
 } from "@/lib/demo-showcase";
 import { VN_LOCATIONS, formatCityLabel, getLocationDisplayName } from "@/lib/locations";
-import { APP_URL_DEFAULT, FREE_ACTIVE_JOB_LIMIT } from "@/lib/constants";
+import {
+  APP_URL_DEFAULT,
+  FREE_ACTIVE_JOB_LIMIT,
+  PUBLIC_STATS_CACHE_TTL_SECONDS,
+} from "@/lib/constants";
 import { getServerI18n } from "@/lib/i18n-server";
+import { runWithPublicDataCache } from "@/lib/public-cache";
 import { getOptionalRequestSession } from "@/lib/request-session";
 import { cn } from "@/lib/utils";
 
@@ -158,9 +163,17 @@ export default async function HomePage() {
   const [{ locale, t }, stats, featuredJobsResult, allSkills, verifiedCompaniesResult] =
     await Promise.all([
       getServerI18n(),
-      getHomepageStats(),
+      runWithPublicDataCache(
+        ["public-homepage-stats"],
+        PUBLIC_STATS_CACHE_TTL_SECONDS,
+        () => getHomepageStats()
+      ),
       searchPublicJobs({ page: 1, pageSize: 36, sort: "newest" }),
-      listSkillsWithActiveCounts(),
+      runWithPublicDataCache(
+        ["public-skills-active-counts"],
+        PUBLIC_STATS_CACHE_TTL_SECONDS,
+        () => listSkillsWithActiveCounts()
+      ),
       listVerifiedCompanies({ page: 1, pageSize: 4 }),
     ]);
 

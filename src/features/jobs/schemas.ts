@@ -5,6 +5,7 @@ import {
   type JobLevel,
   type WorkingForm,
 } from "@/db/schema/jobs";
+import { MAX_PUBLIC_SEARCH_PAGE } from "@/lib/constants";
 import { isValidCitySlug } from "@/lib/locations";
 
 export const JOB_SEARCH_SORTS = ["relevance", "newest", "salary_desc"] as const;
@@ -165,7 +166,7 @@ export function normalizeJobSearchFilters(
 
   const page =
     typeof input.page === "number" && Number.isFinite(input.page) && input.page >= 1
-      ? Math.floor(input.page)
+      ? Math.min(MAX_PUBLIC_SEARCH_PAGE, Math.floor(input.page))
       : 1;
 
   const rawPageSize =
