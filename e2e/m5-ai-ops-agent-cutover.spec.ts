@@ -211,7 +211,9 @@ async function signUpCandidate(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng ký" }).click();
 
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng ký" }).click();
@@ -237,7 +239,9 @@ async function signInWithEmail(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
@@ -591,7 +595,7 @@ test.describe.serial(
         page.getByText("Chi tiết biểu thuế lũy tiến 5 bậc (2026)")
       ).toBeVisible();
       for (const bracketLabel of ["Bậc 1:", "Bậc 2:", "Bậc 3:", "Bậc 4:", "Bậc 5:"]) {
-        await expect(page.getByText(bracketLabel)).toBeVisible();
+        await expect(page.getByText(bracketLabel, { exact: true })).toBeVisible();
       }
       for (const rateLabel of ["5%", "10%", "20%", "30%", "35%"]) {
         await expect(page.getByRole("cell", { name: rateLabel, exact: true }).first()).toBeVisible();
@@ -771,6 +775,7 @@ test.describe.serial(
       await adminPage.getByLabel("Xác nhận mật khẩu hiện tại").fill(adminPassword);
       await adminPage.getByRole("button", { name: "Bắt đầu thiết lập 2FA" }).click();
 
+      await adminPage.locator("details:has([data-testid='totp-uri']) > summary").click();
       const totpUriEl = adminPage.getByTestId("totp-uri");
       await expect(totpUriEl).toBeVisible();
       const parsedTotp = OTPAuth.URI.parse(((await totpUriEl.textContent()) ?? "").trim());

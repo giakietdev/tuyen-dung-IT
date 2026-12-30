@@ -225,7 +225,9 @@ async function signInAndCacheState(browser: Browser, email: string): Promise<Sto
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
   // Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit, wait out the window once.
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();

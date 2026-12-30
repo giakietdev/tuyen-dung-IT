@@ -52,7 +52,9 @@ async function signUpCandidate(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng ký" }).click();
 
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng ký" }).click();
@@ -80,7 +82,9 @@ async function signInWithEmail(
 
   // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit during
   // consecutive E2E flows on localhost, wait out the 10s window and submit once more.
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
@@ -392,7 +396,7 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
     await expect(page.getByText("v1", { exact: true })).toBeVisible();
 
     // 2e. In-Place CV Swap (v1 -> v2)
-    await page.getByRole("button", { name: "Đổi CV (In-Place Swap)" }).click();
+    await page.getByRole("button", { name: "Cập nhật CV mới" }).click();
     const swapDialog = page.getByRole("dialog");
     await expect(swapDialog).toBeVisible();
     await swapDialog.getByText("CV Fullstack v2").click();
@@ -402,7 +406,7 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
       page.getByRole("status").filter({ hasText: /Đã cập nhật CV sang phiên bản v2/ })
     ).toBeVisible();
     await expect(page.getByText("v2", { exact: true })).toBeVisible();
-    await expect(page.getByText("Đã cập nhật phiên bản CV mới (In-Place Swap)")).toBeVisible();
+    await expect(page.getByText("Đã cập nhật phiên bản CV mới", { exact: true })).toBeVisible();
 
     // 2f. Soft Withdraw
     await page.getByRole("button", { name: "Rút hồ sơ" }).click();
