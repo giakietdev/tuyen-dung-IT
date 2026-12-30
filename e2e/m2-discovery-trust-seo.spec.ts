@@ -523,7 +523,7 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
     const orgRow = page.locator("[data-queue-row]", { hasText: targetOrgName }).first();
     await expect(orgRow).toBeVisible();
     await orgRow.getByRole("button", { name: "Phê duyệt" }).click();
-    await expect(page.getByText("Đã phê duyệt doanh nghiệp thành công.")).toBeVisible();
+    await expect(page.getByText("Đã phê duyệt doanh nghiệp thành công.").first()).toBeVisible();
 
     // Reject test pending job on /admin/jobs via Side Drawer
     await page.goto("/admin/jobs?status=pending_moderation");
