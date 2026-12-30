@@ -1,7 +1,7 @@
 # VN.ITJobs v2 — Trạng Thái Hiện Tại (`STATUS.md`)
 
-- **Nhánh đang phát triển:** `v2` (**v2.16 Tactile Neo-Craft Homepage & Dual-Track IA — LIVE**) · **Production Live:** `main` (`a4c26ab`, **v2.16 LIVE**, deploy `dpl_2kwvyu6iqHy23ErNa237ci8E1pV9`, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
-- **Trạng thái hiện tại:** **v2.16 LIVE trên `https://vnitjobs.me` (`main @ a4c26ab`, `dpl_2kwvyu6iqHy23ErNa237ci8E1pV9`, `READY` `84s`, `sin1`, `aliasError: null` · `0` DB migrations · `0` npm deps · Tactile Neo-Craft Hero + Live Stack Pulse 4 phím cơ + Jobs-First 3 tab + Grid `JobCard` tinh gọn + trang `/employers` riêng + Header tách luồng `Nhà tuyển dụng ↔ Dành cho Ứng viên` + `/auth/sign-up` chọn vai · `/` JS decoded `673.0 KB` / transfer `203.3 KB`, `ROOT_CLIENT_NAMESPACES` `88.96 KB <= 95 KB` · `98/98` files · `719/719` tests PASS · Live HTTP/API/Playwright Smoke PASS 100%, `0` lỗi Vercel Runtime Logs)**
+- **Nhánh đang phát triển:** `v2` (**v2.17 Anti-Scrape, BotID Basic & Public Cache — VERIFIED ON `v2`**) · **Production Live:** `main` (`a99ec84`, **v2.16.2 LIVE**, backup tag v1: `v1-final` @ `f546511`) tại **`https://vnitjobs.me`**
+- **Trạng thái hiện tại:** **Production LIVE v2.16.2 trên `https://vnitjobs.me` (`main @ a99ec84`) · Nhánh `v2 @ 6257f2b` đã hoàn tất & nghiệm thu v2.17 Anti-Scrape, BotID Basic (`botid@^1.5.17`), Trusted Client IP SSOT, Token Verify Rate-Limit (`20/60s`), Public Short-TTL Cache (`60s`/`120s`) & Pagination Clamping (`0` DB migrations · `pnpm lint:ci` `0`w · `pnpm typecheck` exit `0` · `pnpm vitest run tests/unit` `59/59` files / `493/493` tests PASS · `pnpm build` PASS `13/13` static · DB integration & Playwright E2E bỏ qua cục bộ do Docker Postgres `:5432` đang dừng)**
 - **Môi trường DB đã kiểm chứng:** Local Docker PostgreSQL 16 (`vn_itjobs_v2`, migration `0006`, **46/46 RLS**) + **Supabase Cloud PostgreSQL 17 (`ap-southeast-1`, Supavisor `:6543` qua `pg` + Direct `:5432`, migration `0006`, `46/46 RLS`, `7/7` Drizzle ledger)**
 
 ## Tiến Độ Milestone 1
@@ -634,3 +634,35 @@ Triển khai qua `/swarm` 2 sóng file-disjoint (`v216-foundation` → song song
   - Live HTTP & API Smoke (**10/10 PASS**): `/api/health` `200` (`database: connected, redis: upstash`), `/` (`0` `employersPage` leak, `hasEmployersNav: true`, `hasStackPulse: true`), `/employers` (`canonical: https://vnitjobs.me/employers`, `hasForCandidates: true`), `/auth/sign-up?next=%2Fworkspace` (`200`, `X-Robots-Tag: noindex, nofollow`, `role="radiogroup"`), `/sitemaps/static.xml` (`200`, chứa `https://vnitjobs.me/employers`), `/search`, `/companies`, `/salary` (`200`), `POST /api/ai/copilot` EN (`200`, `ok: true`, `blockReason: "in_domain"`).
   - Live Playwright Smoke trên `https://vnitjobs.me` (`1440×900` & `390×844`, VI ↔ EN): `/` header clearance **`+114.5px`**, `Python AI` keycap + `Lương cao` tab PASS, `/employers` VI ↔ EN switch PASS (`0` raw keys), `/auth/sign-up?next=%2Fworkspace` pre-selects employer radio (`aria-checked="true"`), Mobile `390px` `h1Right: 374px <= 390px` (`0` horizontal overflow), **`0` console/page/5xx errors**.
   - Vercel Runtime Logs (`error`/`fatal` trên `dpl_2kwvyu6iqHy23ErNa237ci8E1pV9`): **`0` bản ghi lỗi**.
+
+---
+
+## v2.16.1–v2.16.2 Neo-Craft Tech Marquee & Daylight Tri-Tone Revival (`v2` → `main` · `0` DB Migration · `0` npm Deps) — `DONE (LIVE)`
+
+- **v2.16.1 (`a1d2088` → `main @ d4ea7fe`):** Bổ sung băng chuyền phím cơ 1 hàng `<NeoTechMarquee />` chuẩn Tactile Neo-Craft trên trang chủ `/` (`hover`/`focus-pause` + tôn trọng `prefers-reduced-motion`) kèm kiểm thử đơn vị trong `tests/unit/v216-home-pulse.test.tsx`.
+- **v2.16.2 (`41886b9` → `main @ a99ec84`):** Khôi phục sắc thái Daylight Tri-Tone rực rỡ trên trang chủ (`globals.css`, `page.tsx`, `live-stack-pulse.tsx`, `neo-hero-headline.tsx`, `neo-tech-marquee.tsx`) giữ nguyên bố cục Jobs-First và ngân sách JS/CSS nhẹ của v2.16.
+- **Vệ sinh Git (`1b19db9`):** Siết `.gitignore` bỏ qua mọi biến thể `.env.*` ngoại trừ `.env.example`.
+
+---
+
+## v2.17 Anti-Scrape, Vercel BotID Basic, Trusted IP & Public Short-TTL Cache (`v2` · `0` DB Migration · `1` npm Dep `botid@^1.5.17`) — `VERIFIED ON v2`
+
+Triển khai lớp phòng thủ chống cạo dữ liệu, chống lạm dụng auth/AI và giới hạn tải DB công khai qua 3 giai đoạn không xung đột (`ad756bf..6257f2b`, **8 atomic commits** trên nhánh `v2`, `0` DB migrations):
+
+- **Vercel BotID Basic & Chặn Nguồn Lạ (`ad756bf`, `3a8a48a`, `9a3642a`, `5f56686`, `35e6c82`):**
+  - Cài đặt `botid@^1.5.17`, tách module thuần client `src/lib/botid-config.ts` (`BOTID_PROTECTED_ROUTES` + `isBotIdProtectedAuthPath`) và server guard `src/lib/botid.ts` (`verifyBotIdBasic`, tự bypass ngoài Vercel, hỗ trợ `BOTID_MODE=enforce|log|off`, fail-open an toàn xuống rate-limit khi lỗi mạng).
+  - Gắn `src/instrumentation-client.ts` (khóa khởi chạy `initBotId` theo `NEXT_PUBLIC_VERCEL_RUNTIME === "1"` từ `next.config.ts` để giữ sạch mọi bản build production ngoài Vercel như CI Playwright / Docker / local `next start`).
+  - Bảo vệ 6 tuyến POST `/api/auth/*` nhạy cảm (`sign-up/email`, `sign-in/*`, `email-otp/*`, `forget-password`, `request-password-reset`, `send-verification-email`) giữ mở OAuth callback/API công khai/MCP; bảo vệ `POST /api/ai/copilot` (mở rộng `isOriginAllowed` nhận chuẩn `Request | NextRequest` trả `403 FORBIDDEN_ORIGIN` + BotID `403 BOT_DETECTED`) và 3 Server Action công khai (`createJobAlertAction`, `reportJobAction`, `submitContactFeedbackAction`); bổ sung thông điệp song ngữ VI/EN cho mã `BOT_DETECTED`.
+- **Trusted Client IP SSOT & Token Verify Rate-Limit (`9abb990`):**
+  - Chuẩn hóa toàn hệ thống qua `extractTrustedClientIp()` (`x-vercel-forwarded-for` → `cf-connecting-ip` → `x-real-ip` → rightmost `x-forwarded-for`), gỡ toàn bộ xử lý `x-forwarded-for` rời rạc khỏi `agent-readiness/catalog.ts` và `candidate/engagement/actions.ts`, đồng thời đưa `x-vercel-forwarded-for` lên ưu tiên số 1 trong `auth.options.advanced.ipAddress.ipAddressHeaders`.
+  - Bổ sung bucket `token_verify` (`20 req / 60s` theo Trusted IP) trả `429` + `Retry-After` + `Cache-Control: private, no-store` trên `GET /api/job-alerts/confirm` và `GET /api/alerts/unsubscribe`.
+- **Public Short-TTL Data Cache & Pagination Clamping (`4bea956`, `35e6c82`):**
+  - Thêm `src/lib/public-cache.ts` (`runWithPublicDataCache`, hoạt động qua Next.js `unstable_cache` trên Vercel với TTL `60s` cho thống kê trang chủ / danh mục kỹ năng và `120s` cho benchmark lương, bypass ngoài Vercel; gắn `safeInvalidatePublicJobsMetaCache()` vào các hành động quản trị kỹ năng).
+  - Chặn phân trang sâu bằng hằng số SSOT (`MAX_PUBLIC_SEARCH_PAGE = 100`, `MAX_PUBLIC_COMPANIES_PAGE = 50`, `MAX_PUBLIC_REVIEWS_PAGE = 50`, `MAX_SITEMAP_JOBS_PAGE = 100`, `MAX_COMPANY_SEARCH_QUERY_LENGTH = 120`) đồng bộ trên `/search`, `/viec-lam-it/[slug]`, `/viec-lam-it/[slug]/[city]`, `/viec-lam-it/remote`, `/companies`, `/companies/[slug]` và `/sitemaps/[file]`.
+
+### Bằng Chứng Nghiệm Thu Verification Gate v2.17 (`v2 @ 6257f2b`)
+- `pnpm lint:ci` (`eslint . --max-warnings=0`): **PASS** (`0` errors, `0` warnings).
+- `pnpm typecheck` (`tsc --noEmit`): **PASS** (`0` errors).
+- `pnpm vitest run tests/unit`: **PASS** (**59/59 test files · 493/493 tests**, `0` failed — gồm **15/15** `architecture.guard.test.ts`, **6/6** `v213-i18n-parity.test.ts`, **4/4** `v215-i18n-bundle-guard.test.ts`, và **19/19** suite mới `tests/unit/v217-anti-scrape-security.test.ts`).
+- `pnpm build` (`next build`): **PASS** (`6.7s` compile, `13/13` static pages, `src/instrumentation-client.ts` build sạch `0` errors/warnings).
+- **Ghi chú môi trường cục bộ:** Local Docker PostgreSQL `127.0.0.1:5432` đang tắt nên các suite DB integration (`tests/integration/*`) và Playwright E2E (`pnpm test:e2e`) được bỏ qua cục bộ ở phiên kiểm chứng này.
