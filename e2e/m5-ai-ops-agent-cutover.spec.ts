@@ -778,12 +778,10 @@ test.describe.serial(
 
       const contactSuccess = guestPage.getByRole("status").filter({ hasText: /Mã tiếp nhận:/ });
       await expect(contactSuccess).toBeVisible();
-      const contactSuccessText = (await contactSuccess.textContent()) ?? "";
-      const reportIdMatch = contactSuccessText.match(
-        /Mã tiếp nhận:\s*([0-9a-f-]{36})/i
-      );
-      const submittedReportId = reportIdMatch?.[1] ?? "";
-      expect(submittedReportId).toBeTruthy();
+      const receiptCodeEl = contactSuccess.getByTestId("contact-receipt-code");
+      await expect(receiptCodeEl).toBeVisible();
+      const submittedReportId = (await receiptCodeEl.getAttribute("title"))?.trim() ?? "";
+      expect(submittedReportId).toMatch(/^[0-9a-f-]{36}$/i);
       createdReportIds.push(submittedReportId);
       await guestContext.close();
 
