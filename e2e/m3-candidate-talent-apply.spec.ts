@@ -55,12 +55,16 @@ async function signUpCandidate(
   const rateLimitAlert = page
     .getByRole("alert")
     .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
-  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+  const outcome = await Promise.race([
+    page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 }).then(() => "navigated" as const),
+    rateLimitAlert.waitFor({ state: "visible", timeout: 15_000 }).then(() => "rate_limited" as const),
+  ]);
+  if (outcome === "rate_limited") {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng ký" }).click();
+    await page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 });
   }
 
-  await page.waitForURL(/\/candidate(\?|$)/);
   await expect(
     page.getByRole("heading", { name: new RegExp(`Xin chào, ${params.name}`) })
   ).toBeVisible();
@@ -80,14 +84,21 @@ async function signInWithEmail(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
-  // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit during
-  // consecutive E2E flows on localhost, wait out the 10s window and submit once more.
+  // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; race navigation
+  // against the localized 429 alert so slow CI responses never miss a retry.
   const rateLimitAlert = page
     .getByRole("alert")
     .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
-  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+  const outcome = await Promise.race([
+    page
+      .waitForURL((url) => !url.pathname.startsWith("/auth/sign-in"), { timeout: 15_000 })
+      .then(() => "navigated" as const),
+    rateLimitAlert.waitFor({ state: "visible", timeout: 15_000 }).then(() => "rate_limited" as const),
+  ]);
+  if (outcome === "rate_limited") {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/auth/sign-in"), { timeout: 15_000 });
   }
 }
 

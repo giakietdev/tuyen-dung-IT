@@ -214,12 +214,16 @@ async function signUpCandidate(
   const rateLimitAlert = page
     .getByRole("alert")
     .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
-  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+  const outcome = await Promise.race([
+    page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 }).then(() => "navigated" as const),
+    rateLimitAlert.waitFor({ state: "visible", timeout: 15_000 }).then(() => "rate_limited" as const),
+  ]);
+  if (outcome === "rate_limited") {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng ký" }).click();
+    await page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 });
   }
 
-  await page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 });
   await expect(
     page.getByRole("heading", { name: new RegExp(`Xin chào, ${params.name}`) })
   ).toBeVisible();
@@ -832,6 +836,13 @@ test.describe.serial(
       await adminPage.getByLabel("Mã xác thực 6 chữ số (TOTP)").fill(parsedTotp.generate());
       await adminPage.getByRole("button", { name: "Xác nhận mã 2FA" }).click();
       await adminPage.waitForURL(/\/admin\/skills/);
+
+      // Dismiss LoginWelcomeSplash if shown after 2FA sign-in (pointer hover pauses its auto-dismiss timer)
+      const welcomeSplash = adminPage.getByTestId("login-welcome-splash");
+      if (await welcomeSplash.isVisible({ timeout: 1_500 }).catch(() => false)) {
+        await adminPage.keyboard.press("Escape");
+        await expect(welcomeSplash).toBeHidden();
+      }
 
       // 3c. Create temporary duplicate skill on /admin/skills & atomically merge into targetMergeSkill
       await adminPage.getByRole("button", { name: "Thêm kỹ năng mới" }).click();
