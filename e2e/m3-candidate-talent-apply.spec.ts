@@ -52,13 +52,19 @@ async function signUpCandidate(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng ký" }).click();
 
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
-  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
+  const outcome = await Promise.race([
+    page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 }).then(() => "navigated" as const),
+    rateLimitAlert.waitFor({ state: "visible", timeout: 15_000 }).then(() => "rate_limited" as const),
+  ]);
+  if (outcome === "rate_limited") {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng ký" }).click();
+    await page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 });
   }
 
-  await page.waitForURL(/\/candidate(\?|$)/);
   await expect(
     page.getByRole("heading", { name: new RegExp(`Xin chào, ${params.name}`) })
   ).toBeVisible();
@@ -78,12 +84,21 @@ async function signInWithEmail(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
-  // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit during
-  // consecutive E2E flows on localhost, wait out the 10s window and submit once more.
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
-  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+  // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; race navigation
+  // against the localized 429 alert so slow CI responses never miss a retry.
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
+  const outcome = await Promise.race([
+    page
+      .waitForURL((url) => !url.pathname.startsWith("/auth/sign-in"), { timeout: 15_000 })
+      .then(() => "navigated" as const),
+    rateLimitAlert.waitFor({ state: "visible", timeout: 15_000 }).then(() => "rate_limited" as const),
+  ]);
+  if (outcome === "rate_limited") {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/auth/sign-in"), { timeout: 15_000 });
   }
 }
 
@@ -392,7 +407,7 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
     await expect(page.getByText("v1", { exact: true })).toBeVisible();
 
     // 2e. In-Place CV Swap (v1 -> v2)
-    await page.getByRole("button", { name: "Đổi CV (In-Place Swap)" }).click();
+    await page.getByRole("button", { name: "Cập nhật CV mới" }).click();
     const swapDialog = page.getByRole("dialog");
     await expect(swapDialog).toBeVisible();
     await swapDialog.getByText("CV Fullstack v2").click();
@@ -402,7 +417,7 @@ test.describe("VN.ITJobs v2 — Milestone 3 Candidate Vault, Privacy, Talent Poo
       page.getByRole("status").filter({ hasText: /Đã cập nhật CV sang phiên bản v2/ })
     ).toBeVisible();
     await expect(page.getByText("v2", { exact: true })).toBeVisible();
-    await expect(page.getByText("Đã cập nhật phiên bản CV mới (In-Place Swap)")).toBeVisible();
+    await expect(page.getByText("Đã cập nhật phiên bản CV mới", { exact: true })).toBeVisible();
 
     // 2f. Soft Withdraw
     await page.getByRole("button", { name: "Rút hồ sơ" }).click();

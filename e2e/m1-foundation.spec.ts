@@ -18,6 +18,16 @@ async function signUpCandidate(page: Page, params: { name: string; email: string
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng ký" }).click();
 
+  // Production Better Auth rate-limits /sign-up/email to 3 req/10s per IP; if hit during
+  // consecutive E2E flows on localhost, wait out the 10s window and submit once more.
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
+  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+    await page.waitForTimeout(10_500);
+    await page.getByRole("button", { name: "Đăng ký" }).click();
+  }
+
   await page.waitForURL(/\/candidate(\?|$)/);
   await expect(page.getByRole("heading", { name: new RegExp(`Xin chào, ${params.name}`) })).toBeVisible();
 }
@@ -38,7 +48,9 @@ async function signInWithEmail(
 
   // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit during
   // consecutive E2E flows on localhost, wait out the 10s window and submit once more.
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
@@ -50,13 +62,14 @@ test.describe("VN.ITJobs v2 — Milestone 1 Foundation E2E", () => {
     page,
     request,
   }) => {
-    const landingResponse = await page.goto("/");
+    const landingResponse = await page.goto("/", { waitUntil: "networkidle" });
     expect(landingResponse).not.toBeNull();
     expect(landingResponse?.status()).toBe(200);
 
     const robotsHeader = landingResponse?.headers()["x-robots-tag"] ?? "";
     expect(robotsHeader.toLowerCase()).not.toContain("noindex");
     await expect(page.getByRole("link", { name: /VN\.ITJobs/i }).first()).toBeVisible();
+    await expect(page.locator("header").getByRole("button", { name: /Trợ lý AI/i })).toBeVisible();
 
     // Open Copilot drawer via Control+k and close with Escape
     await page.keyboard.press("Control+k");
@@ -118,6 +131,7 @@ test.describe("VN.ITJobs v2 — Milestone 1 Foundation E2E", () => {
     await page.getByLabel("Xác nhận mật khẩu hiện tại").fill(password);
     await page.getByRole("button", { name: "Bắt đầu thiết lập 2FA" }).click();
 
+    await page.locator("details:has([data-testid='totp-uri']) > summary").click();
     const totpUriEl = page.getByTestId("totp-uri");
     await expect(totpUriEl).toBeVisible();
     const totpUri = (await totpUriEl.textContent())?.trim() ?? "";

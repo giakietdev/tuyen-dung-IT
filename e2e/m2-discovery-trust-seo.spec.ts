@@ -36,7 +36,9 @@ async function signUpCandidate(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng ký" }).click();
 
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng ký" }).click();
@@ -62,7 +64,9 @@ async function signInWithEmail(
 
   // Production Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit during
   // consecutive E2E flows on localhost, wait out the 10s window and submit once more.
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
@@ -277,13 +281,15 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
     expect(robotsTxt).toContain("Disallow: /admin");
     expect(robotsTxt).toContain("Disallow: /workspace");
 
-    // /blog (200) & /blog/legacy-post (redirects to /blog)
+    // /blog (200), live article detail (200), & unknown slug /blog/legacy-post (404)
     const blogRes = await request.get("/blog");
     expect(blogRes.status()).toBe(200);
 
+    const blogArticleRes = await request.get("/blog/luat-thue-tncn-2026-cho-dev-it");
+    expect(blogArticleRes.status()).toBe(200);
+
     const legacyBlogRes = await request.get("/blog/legacy-post", { maxRedirects: 0 });
-    expect([301, 302, 307, 308]).toContain(legacyBlogRes.status());
-    expect(legacyBlogRes.headers()["location"]).toMatch(/\/blog$/);
+    expect(legacyBlogRes.status()).toBe(404);
   });
 
   test("Flow 3: Employer draft with skills + Knockout, 5/5 Free Quota -> pause -> publish & Hiring Manager 403", async ({
@@ -388,7 +394,7 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
 
     // Create new organization on /workspace
     await page.goto("/workspace");
-    await page.getByLabel("Tên công ty").fill(orgName);
+    await page.getByLabel("Tên công ty", { exact: true }).fill(orgName);
     await page.getByLabel("Đường dẫn Workspace (URL Slug)").fill(orgSlug);
     await page.getByRole("button", { name: "Tạo không gian công ty" }).click();
     await page.waitForURL(new RegExp(`/workspace/${orgSlug}$`));
@@ -455,6 +461,7 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
     await page.getByLabel("Xác nhận mật khẩu hiện tại").fill(adminPassword);
     await page.getByRole("button", { name: "Bắt đầu thiết lập 2FA" }).click();
 
+    await page.locator("details:has([data-testid='totp-uri']) > summary").click();
     const totpUriEl = page.getByTestId("totp-uri");
     await expect(totpUriEl).toBeVisible();
     const totpUri = (await totpUriEl.textContent())?.trim() ?? "";
@@ -516,7 +523,7 @@ test.describe("VN.ITJobs v2 — Milestone 2 Discovery, Trust & SEO E2E", () => {
     const orgRow = page.locator("[data-queue-row]", { hasText: targetOrgName }).first();
     await expect(orgRow).toBeVisible();
     await orgRow.getByRole("button", { name: "Phê duyệt" }).click();
-    await expect(page.getByText("Đã phê duyệt doanh nghiệp thành công.")).toBeVisible();
+    await expect(page.getByText("Đã phê duyệt doanh nghiệp thành công.").first()).toBeVisible();
 
     // Reject test pending job on /admin/jobs via Side Drawer
     await page.goto("/admin/jobs?status=pending_moderation");

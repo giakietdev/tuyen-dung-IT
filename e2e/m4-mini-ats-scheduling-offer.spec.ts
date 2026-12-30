@@ -224,14 +224,22 @@ async function signInAndCacheState(browser: Browser, email: string): Promise<Sto
   await page.getByLabel("Mật khẩu", { exact: true }).fill(SEED_DEFAULT_PASSWORD);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
-  // Better Auth rate-limits /sign-in/email to 3 req/10s per IP; if hit, wait out the window once.
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
-  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+  // Better Auth rate-limits /sign-in/email to 3 req/10s per IP; race navigation against the 429 alert.
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
+  const outcome = await Promise.race([
+    page
+      .waitForURL((url) => !url.pathname.startsWith("/auth/sign-in"), { timeout: 15_000 })
+      .then(() => "navigated" as const),
+    rateLimitAlert.waitFor({ state: "visible", timeout: 15_000 }).then(() => "rate_limited" as const),
+  ]);
+  if (outcome === "rate_limited") {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/auth/sign-in"), { timeout: 15_000 });
   }
 
-  await page.waitForURL((url) => !url.pathname.startsWith("/auth/sign-in"), { timeout: 15_000 });
   const state = await context.storageState();
   cachedStorageStates.set(email, state);
   await context.close();

@@ -211,13 +211,19 @@ async function signUpCandidate(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng ký" }).click();
 
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
-  if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
+  const outcome = await Promise.race([
+    page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 }).then(() => "navigated" as const),
+    rateLimitAlert.waitFor({ state: "visible", timeout: 15_000 }).then(() => "rate_limited" as const),
+  ]);
+  if (outcome === "rate_limited") {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng ký" }).click();
+    await page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 });
   }
 
-  await page.waitForURL(/\/candidate(\?|$)/, { timeout: 15_000 });
   await expect(
     page.getByRole("heading", { name: new RegExp(`Xin chào, ${params.name}`) })
   ).toBeVisible();
@@ -237,7 +243,9 @@ async function signInWithEmail(
   await page.getByLabel("Mật khẩu", { exact: true }).fill(params.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
-  const rateLimitAlert = page.getByRole("alert").filter({ hasText: /Too many requests/i });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Too many requests|thao tác quá nhanh|quá nhiều yêu cầu/i });
   if (await rateLimitAlert.isVisible({ timeout: 1_500 }).catch(() => false)) {
     await page.waitForTimeout(10_500);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
@@ -591,7 +599,7 @@ test.describe.serial(
         page.getByText("Chi tiết biểu thuế lũy tiến 5 bậc (2026)")
       ).toBeVisible();
       for (const bracketLabel of ["Bậc 1:", "Bậc 2:", "Bậc 3:", "Bậc 4:", "Bậc 5:"]) {
-        await expect(page.getByText(bracketLabel)).toBeVisible();
+        await expect(page.getByText(bracketLabel, { exact: true })).toBeVisible();
       }
       for (const rateLabel of ["5%", "10%", "20%", "30%", "35%"]) {
         await expect(page.getByRole("cell", { name: rateLabel, exact: true }).first()).toBeVisible();
@@ -696,6 +704,16 @@ test.describe.serial(
       await hrContext.close();
 
       // 2c. Assigned Hiring Manager (techlead@techviet.vn) views cached Screening Summary + 5Q Kit
+      // (or generates on-demand in CI deterministic-fallback mode, where anti-poison-cache skips DB caching)
+      const cachedAiRows = await sql<{ analysis_type: string }[]>`
+        SELECT analysis_type
+        FROM ai_analysis_cache
+        WHERE application_id = ${aiAppMinhId}
+      `;
+      const hasCachedScreeningAndKit =
+        cachedAiRows.some((row) => row.analysis_type === "screening_summary") &&
+        cachedAiRows.some((row) => row.analysis_type === "interview_kit");
+
       const { context: tlContext, page: tlPage } = await newAuthenticatedContext(
         browser,
         "techlead@techviet.vn"
@@ -706,13 +724,28 @@ test.describe.serial(
       );
       const tlScreeningCard = tlPage.getByTestId("ats-ai-screening-card");
       await expect(tlScreeningCard).toBeVisible();
-      await expect(tlScreeningCard.getByTestId("ai-screening-summary-result")).toBeVisible({
-        timeout: 15_000,
-      });
-      await expect(tlScreeningCard.getByTestId("ai-interview-kit-result")).toBeVisible({
-        timeout: 15_000,
-      });
-      await expect(tlScreeningCard.getByText("Đã lưu cache")).toBeVisible();
+
+      if (hasCachedScreeningAndKit) {
+        await expect(tlScreeningCard.getByTestId("ai-screening-summary-result")).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(tlScreeningCard.getByTestId("ai-interview-kit-result")).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(tlScreeningCard.getByText("Đã lưu cache")).toBeVisible();
+      } else {
+        await tlScreeningCard.getByRole("button", { name: "Tạo tóm tắt 30 giây" }).click();
+        await expect(tlScreeningCard.getByTestId("ai-screening-summary-result")).toBeVisible({
+          timeout: 25_000,
+        });
+        await tlScreeningCard
+          .getByRole("button", { name: "Tạo 5 câu hỏi phỏng vấn kỹ thuật" })
+          .click();
+        await expect(tlScreeningCard.getByTestId("ai-interview-kit-result")).toBeVisible({
+          timeout: 25_000,
+        });
+      }
+
       for (let i = 1; i <= 5; i += 1) {
         await expect(
           tlScreeningCard.getByTestId(`interview-kit-question-${i}`)
@@ -749,12 +782,10 @@ test.describe.serial(
 
       const contactSuccess = guestPage.getByRole("status").filter({ hasText: /Mã tiếp nhận:/ });
       await expect(contactSuccess).toBeVisible();
-      const contactSuccessText = (await contactSuccess.textContent()) ?? "";
-      const reportIdMatch = contactSuccessText.match(
-        /Mã tiếp nhận:\s*([0-9a-f-]{36})/i
-      );
-      const submittedReportId = reportIdMatch?.[1] ?? "";
-      expect(submittedReportId).toBeTruthy();
+      const receiptCodeEl = contactSuccess.getByTestId("contact-receipt-code");
+      await expect(receiptCodeEl).toBeVisible();
+      const submittedReportId = (await receiptCodeEl.getAttribute("title"))?.trim() ?? "";
+      expect(submittedReportId).toMatch(/^[0-9a-f-]{36}$/i);
       createdReportIds.push(submittedReportId);
       await guestContext.close();
 
@@ -771,6 +802,7 @@ test.describe.serial(
       await adminPage.getByLabel("Xác nhận mật khẩu hiện tại").fill(adminPassword);
       await adminPage.getByRole("button", { name: "Bắt đầu thiết lập 2FA" }).click();
 
+      await adminPage.locator("details:has([data-testid='totp-uri']) > summary").click();
       const totpUriEl = adminPage.getByTestId("totp-uri");
       await expect(totpUriEl).toBeVisible();
       const parsedTotp = OTPAuth.URI.parse(((await totpUriEl.textContent()) ?? "").trim());
@@ -781,9 +813,10 @@ test.describe.serial(
       await adminPage.getByRole("button", { name: "Xác nhận và kích hoạt 2FA" }).click();
       await expect(adminPage.getByText("Đang bật 2FA")).toBeVisible();
 
+      // Destructive skill merge requires platform_role = 'superadmin' (v2.14-B RBAC hardening)
       const [promoted] = await sql<{ id: string }[]>`
         UPDATE users
-        SET platform_role = 'admin'
+        SET platform_role = 'superadmin'
         WHERE email = ${adminEmail}
         RETURNING id
       `;
@@ -804,6 +837,18 @@ test.describe.serial(
       await adminPage.getByRole("button", { name: "Xác nhận mã 2FA" }).click();
       await adminPage.waitForURL(/\/admin\/skills/);
 
+      // Dismiss LoginWelcomeSplash if shown after 2FA sign-in (waitFor actually honors timeout, unlike isVisible)
+      const welcomeSplash = adminPage.getByTestId("login-welcome-splash");
+      if (
+        await welcomeSplash
+          .waitFor({ state: "visible", timeout: 4_000 })
+          .then(() => true)
+          .catch(() => false)
+      ) {
+        await adminPage.keyboard.press("Escape");
+        await expect(welcomeSplash).toBeHidden();
+      }
+
       // 3c. Create temporary duplicate skill on /admin/skills & atomically merge into targetMergeSkill
       await adminPage.getByRole("button", { name: "Thêm kỹ năng mới" }).click();
       const createDialog = adminPage.getByRole("dialog");
@@ -813,7 +858,7 @@ test.describe.serial(
       await createDialog.getByRole("button", { name: "Thêm kỹ năng mới" }).click();
 
       await expect(
-        adminPage.getByRole("status").filter({ hasText: `Đã thêm kỹ năng "${dupSkillName}"` })
+        adminPage.getByRole("status").filter({ hasText: `Đã thêm kỹ năng "${dupSkillName}"` }).first()
       ).toBeVisible();
 
       const [dupSkillRow] = await sql<{ id: string }[]>`
@@ -823,7 +868,7 @@ test.describe.serial(
 
       // Reload to ensure freshly created skill appears in the Merge dialog select options
       await adminPage.reload();
-      await adminPage.getByRole("button", { name: "Gộp kỹ năng (Atomic Merge)" }).click();
+      await adminPage.getByRole("button", { name: "Gộp kỹ năng" }).click();
       const mergeDialog = adminPage.getByRole("dialog");
       await expect(mergeDialog).toBeVisible();
 
@@ -835,6 +880,7 @@ test.describe.serial(
         adminPage
           .getByRole("status")
           .filter({ hasText: `Đã gộp thành công vào "${targetMergeSkillName}"` })
+          .first()
       ).toBeVisible();
 
       // Verify DB state after atomic merge: source deleted, aliases absorbed into target
@@ -897,18 +943,18 @@ test.describe.serial(
       // 3f. Verify all 3 admin actions appear in /admin/audit-logs
       await adminPage.goto("/admin/audit-logs");
       await expect(
-        adminPage.getByRole("heading", { name: "Tra cứu Nhật ký kiểm toán (Audit Logs)" })
+        adminPage.getByRole("heading", { name: "Tra cứu Nhật ký kiểm toán" })
       ).toBeVisible();
 
-      for (const expectedAction of [
-        "skill.merged",
-        "organization.quota_updated",
-        "report.status_updated",
+      for (const expected of [
+        { action: "skill.merged", label: "Gộp kỹ năng" },
+        { action: "organization.quota_updated", label: "Điều chỉnh hạn mức doanh nghiệp" },
+        { action: "report.status_updated", label: "Cập nhật trạng thái báo cáo" },
       ]) {
-        await adminPage.locator("#audit-filter-action").fill(expectedAction);
+        await adminPage.locator("#audit-filter-action").fill(expected.action);
         await adminPage.getByRole("button", { name: "Lọc nhật ký" }).click();
-        await adminPage.waitForURL(new RegExp(`action=${encodeURIComponent(expectedAction)}`));
-        await expect(adminPage.locator("table")).toContainText(expectedAction);
+        await adminPage.waitForURL(new RegExp(`action=${encodeURIComponent(expected.action)}`));
+        await expect(adminPage.locator("table")).toContainText(expected.label);
         await expect(adminPage.locator("table")).toContainText(adminEmail);
       }
 
