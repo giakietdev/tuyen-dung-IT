@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { getSavedJobIds } from "@/features/candidate/engagement/queries";
 import { getCachedSearchPublicJobs, getCachedSkillBySlug } from "@/features/jobs/queries";
-import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
+import { APP_URL_DEFAULT, MAX_PUBLIC_SEARCH_PAGE, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
 import { getLocationBySlug, getLocationDisplayName } from "@/lib/locations";
 import { getServerI18n } from "@/lib/i18n-server";
 import { getOptionalRequestSession } from "@/lib/request-session";
@@ -21,7 +21,9 @@ type SkillCitySearchParams = Promise<Record<string, string | string[] | undefine
 function parsePage(raw: Record<string, string | string[] | undefined>): number {
   const value = Array.isArray(raw.page) ? raw.page[0] : raw.page;
   const parsed = Number.parseInt(value ?? "1", 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+  return Number.isFinite(parsed) && parsed >= 1
+    ? Math.min(MAX_PUBLIC_SEARCH_PAGE, parsed)
+    : 1;
 }
 
 async function resolveSkillAndCity(rawSlug: string, rawCity: string) {
