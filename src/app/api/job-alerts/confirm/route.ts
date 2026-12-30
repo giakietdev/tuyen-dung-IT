@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { confirmJobAlertByToken } from "@/features/candidate/engagement/service";
 import { escapeHtml } from "@/lib/email-templates";
 import { logger } from "@/lib/logger";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { extractTrustedClientIp } from "@/lib/request-ip";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +110,36 @@ function renderConfirmationHtml(params: {
  */
 export async function GET(request: Request): Promise<NextResponse> {
   try {
+    const clientIp = extractTrustedClientIp(request.headers) ?? "anonymous";
+    const rate = await checkRateLimit("token_verify", `alert-confirm:${clientIp}`);
+    if (!rate.allowed) {
+      const retryAfter = String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000)));
+      const rateLimitHeaders = {
+        ...NO_STORE_HEADERS,
+        "Retry-After": retryAfter,
+      };
+      if (prefersJson(request)) {
+        return NextResponse.json(
+          { ok: false, error: "Too many requests" },
+          { status: 429, headers: rateLimitHeaders }
+        );
+      }
+      return new NextResponse(
+        renderConfirmationHtml({
+          ok: false,
+          title: "Quá nhiều yêu cầu",
+          message: "Bạn đang gửi quá nhiều yêu cầu xác nhận. Vui lòng thử lại sau ít phút.",
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            ...rateLimitHeaders,
+          },
+        }
+      );
+    }
+
     const url = new URL(request.url);
     const rawToken = url.searchParams.get("token") ?? "";
     const result = await confirmJobAlertByToken(rawToken);

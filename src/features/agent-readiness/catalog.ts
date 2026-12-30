@@ -6,6 +6,7 @@ import {
   CONTACT_EMAIL,
 } from "@/lib/constants";
 import { getServerEnv } from "@/lib/env";
+import { extractTrustedClientIp } from "@/lib/request-ip";
 
 export const MCP_PROTOCOL_VERSION = "2025-03-26" as const;
 export const AGENT_SKILLS_SCHEMA_URL =
@@ -395,18 +396,7 @@ export function resolvePublicOrigin(baseUrl?: string): string {
 }
 
 export function extractClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) {
-      return first;
-    }
-  }
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) {
-    return realIp;
-  }
-  return "anonymous";
+  return extractTrustedClientIp(request.headers) ?? "anonymous";
 }
 
 export function buildApiCatalog(baseUrl?: string): Record<string, unknown> {
