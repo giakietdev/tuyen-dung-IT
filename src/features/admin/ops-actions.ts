@@ -39,8 +39,10 @@ import {
   type AdminOrgVietQrLookupInput,
   type AdminOrgVietQrLookupResult,
 } from "@/features/admin/vietqr-admin-service";
+import { verifyBotIdBasic } from "@/lib/botid";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { logger } from "@/lib/logger";
+import { safeInvalidatePublicJobsMetaCache } from "@/lib/public-cache";
 import { extractTrustedClientIp } from "@/lib/request-ip";
 
 async function resolveRequestHeaders(): Promise<Headers | undefined> {
@@ -96,6 +98,7 @@ export async function createSkillAction(
     });
 
     if (result.ok) {
+      safeInvalidatePublicJobsMetaCache();
       safeRevalidatePath("/admin/skills");
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath("/search");
@@ -124,6 +127,7 @@ export async function updateSkillAction(
     });
 
     if (result.ok) {
+      safeInvalidatePublicJobsMetaCache();
       safeRevalidatePath("/admin/skills");
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath("/search");
@@ -152,6 +156,7 @@ export async function deleteSkillAction(
     });
 
     if (result.ok) {
+      safeInvalidatePublicJobsMetaCache();
       safeRevalidatePath("/admin/skills");
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath("/search");
@@ -180,6 +185,7 @@ export async function mergeSkillsAction(
     });
 
     if (result.ok) {
+      safeInvalidatePublicJobsMetaCache();
       safeRevalidatePath("/admin/skills");
       safeRevalidatePath("/admin/audit-logs");
       safeRevalidatePath("/search");
@@ -321,6 +327,17 @@ export async function submitContactFeedbackAction(
   }>
 > {
   try {
+    const botCheck = await verifyBotIdBasic("action:submit_contact_feedback");
+    if (!botCheck.allowed) {
+      return {
+        ok: false,
+        code: "BOT_DETECTED",
+        statusCode: 403,
+        error:
+          "Không thể xác minh phiên trình duyệt hợp lệ. Vui lòng tải lại trang hoặc tắt tiện ích chặn script rồi thử lại.",
+      };
+    }
+
     const reqHeaders = await resolveRequestHeaders();
     let userId: string | null = null;
     let fallbackEmail: string | null = null;

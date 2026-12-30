@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { copilotRequestSchema, runCareerCopilot } from "@/features/ai/copilot";
 import { auth } from "@/lib/auth";
+import { verifyBotIdBasic } from "@/lib/botid";
 import { extractRequestConsentMeta } from "@/lib/consent-context";
 import { PUBLIC_AGENT_MAX_BODY_BYTES } from "@/lib/constants";
+import { isOriginAllowed } from "@/lib/csrf";
 import { readBodyWithByteLimit } from "@/lib/http-body";
 import { LOCALE_COOKIE_NAME, normalizeLocale, type Locale } from "@/lib/i18n";
 import { logger } from "@/lib/logger";
@@ -34,6 +36,35 @@ export async function POST(request: Request): Promise<NextResponse> {
   let effectiveLocale: Locale = resolveRequestCookieLocale(request.headers);
 
   try {
+    if (!isOriginAllowed(request)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "FORBIDDEN_ORIGIN",
+          error:
+            effectiveLocale === "en"
+              ? "Request origin is not allowed."
+              : "Nguồn truy cập không hợp lệ.",
+        },
+        { status: 403, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
+    const botCheck = await verifyBotIdBasic("api:ai:copilot");
+    if (!botCheck.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "BOT_DETECTED",
+          error:
+            effectiveLocale === "en"
+              ? "Unable to verify your browser session. Please reload the page or disable strict script blockers and try again."
+              : "Không thể xác minh phiên trình duyệt hợp lệ. Vui lòng tải lại trang hoặc tắt tiện ích chặn script rồi thử lại.",
+        },
+        { status: 403, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
     const rateKey = await resolveCopilotRateLimitKey(request.headers);
     const rate = await checkRateLimit("ai_copilot", rateKey);
     if (!rate.allowed) {
