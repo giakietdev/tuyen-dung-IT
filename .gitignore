@@ -8,7 +8,7 @@ out/
 
 # Environment Variables & Secrets
 .env
-.env*.local
+.env.*
 !.env.example
 
 # Storage & Uploads (preserve .gitkeep)

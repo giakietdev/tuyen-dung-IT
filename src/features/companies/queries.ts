@@ -21,6 +21,10 @@ import {
 import { getCompanyReviewsSummaryMap } from "@/features/reviews/queries";
 import { createEmptyCompanyReviewSummary } from "@/features/reviews/scoring";
 import type { CompanyReviewSummary } from "@/features/reviews/types";
+import {
+  MAX_COMPANY_SEARCH_QUERY_LENGTH,
+  MAX_PUBLIC_COMPANIES_PAGE,
+} from "@/lib/constants";
 import { isValidCitySlug } from "@/lib/locations";
 
 const COMPANY_MODEL_SET: ReadonlySet<string> = new Set(COMPANY_MODELS);
@@ -77,7 +81,7 @@ function buildVerifiedCompanyConditions(params: ListVerifiedCompaniesParams): SQ
     isNull(organizations.deletedAt),
   ];
 
-  const q = params.q?.replace(/\s+/g, " ").trim().slice(0, 120) ?? "";
+  const q = params.q?.replace(/\s+/g, " ").trim().slice(0, MAX_COMPANY_SEARCH_QUERY_LENGTH) ?? "";
   if (q.length > 0) {
     const escaped = escapeLikePattern(q);
     const ilikeExpr = sql`('%' || public.f_unaccent_vn(${escaped}) || '%')`;
@@ -114,7 +118,7 @@ export async function listVerifiedCompanies(
 ): Promise<ListVerifiedCompaniesResult> {
   const page =
     typeof params.page === "number" && Number.isFinite(params.page) && params.page >= 1
-      ? Math.floor(params.page)
+      ? Math.min(MAX_PUBLIC_COMPANIES_PAGE, Math.floor(params.page))
       : 1;
   const rawPageSize =
     typeof params.pageSize === "number" && Number.isFinite(params.pageSize)

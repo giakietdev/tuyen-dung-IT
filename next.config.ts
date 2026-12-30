@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["pdfkit"],
   allowedDevOrigins: ["127.0.0.1", "localhost"],
+  env: {
+    NEXT_PUBLIC_VERCEL_RUNTIME: process.env.VERCEL === "1" ? "1" : "0",
+  },
   images: {
     unoptimized: false,
   },

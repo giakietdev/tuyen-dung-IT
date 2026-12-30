@@ -37,6 +37,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
       DATABASE_DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
       BETTER_AUTH_SECRET: ci-test-better-auth-secret-at-least-32-chars-ok
+      REVIEW_PEPPER_SECRET: ci-test-review-pepper-secret-at-least-32-chars-ok
       BETTER_AUTH_URL: http://127.0.0.1:3000
       APP_URL: http://127.0.0.1:3000
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
@@ -97,6 +98,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
       DATABASE_DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/vn_itjobs_v2
       BETTER_AUTH_SECRET: ci-e2e-better-auth-secret-at-least-32-chars-ok
+      REVIEW_PEPPER_SECRET: ci-e2e-review-pepper-secret-at-least-32-chars-ok
+      ALLOW_LOCAL_PROD_SMOKE: "true"
       BETTER_AUTH_URL: http://127.0.0.1:3000
       APP_URL: http://127.0.0.1:3000
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
@@ -136,6 +139,9 @@ jobs:
         run: |
           pnpm db:migrate
           pnpm db:seed
+
+      - name: Build Next.js Production Bundle
+        run: pnpm build
 
       - name: Run Playwright E2E Suites
         run: pnpm test:e2e
@@ -196,6 +202,8 @@ jobs:
             -e DATABASE_URL=postgresql://postgres:postgres@ci-postgres:5432/vn_itjobs_v2 \
             -e DATABASE_DIRECT_URL=postgresql://postgres:postgres@ci-postgres:5432/vn_itjobs_v2 \
             -e BETTER_AUTH_SECRET=ci_smoke_better_auth_secret_at_least_32_chars_ok \
+            -e REVIEW_PEPPER_SECRET=ci_smoke_review_pepper_secret_at_least_32_chars_ok \
+            -e ALLOW_LOCAL_PROD_SMOKE=true \
             -e BETTER_AUTH_URL=http://127.0.0.1:3000 \
             -e APP_URL=http://127.0.0.1:3000 \
             vn-itjobs:ci

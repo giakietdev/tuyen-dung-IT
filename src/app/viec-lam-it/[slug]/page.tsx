@@ -12,10 +12,16 @@ import {
   getCachedSkillBySlug,
   listSkillsWithActiveCounts,
 } from "@/features/jobs/queries";
-import { APP_URL_DEFAULT, SEO_INDEX_MIN_JOBS } from "@/lib/constants";
+import {
+  APP_URL_DEFAULT,
+  MAX_PUBLIC_SEARCH_PAGE,
+  PUBLIC_STATS_CACHE_TTL_SECONDS,
+  SEO_INDEX_MIN_JOBS,
+} from "@/lib/constants";
 import { getSkillCategoryTone } from "@/lib/brand-color";
 import { VN_LOCATIONS, getLocationBySlug, getLocationDisplayName } from "@/lib/locations";
 import { getServerI18n } from "@/lib/i18n-server";
+import { runWithPublicDataCache } from "@/lib/public-cache";
 import { getOptionalRequestSession } from "@/lib/request-session";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +33,9 @@ type SeoSearchParams = Promise<Record<string, string | string[] | undefined>>;
 function parsePage(raw: Record<string, string | string[] | undefined>): number {
   const value = Array.isArray(raw.page) ? raw.page[0] : raw.page;
   const parsed = Number.parseInt(value ?? "1", 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+  return Number.isFinite(parsed) && parsed >= 1
+    ? Math.min(MAX_PUBLIC_SEARCH_PAGE, parsed)
+    : 1;
 }
 
 async function resolveSeoTarget(rawSlug: string) {
@@ -152,7 +160,11 @@ export default async function SeoSlugPage({
             sort: "newest",
           })
         ),
-    listSkillsWithActiveCounts(),
+    runWithPublicDataCache(
+      ["public-skills-active-counts"],
+      PUBLIC_STATS_CACHE_TTL_SECONDS,
+      () => listSkillsWithActiveCounts()
+    ),
     getOptionalRequestSession(),
   ]);
 

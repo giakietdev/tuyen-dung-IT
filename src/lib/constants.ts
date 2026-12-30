@@ -238,3 +238,13 @@ export const MAINTENANCE_FETCH_TIMEOUT_MS = 800;
 export const MAINTENANCE_DEFAULT_RETRY_AFTER_SECONDS = 300;
 export const SANCTION_DURATION_PRESETS = ["24h", "7d", "30d", "permanent"] as const;
 export type SanctionDurationPreset = (typeof SANCTION_DURATION_PRESETS)[number];
+
+// v2.17 BotID Basic, Public Cache & Pagination Hardening SSOT Constants
+export const MAX_PUBLIC_SEARCH_PAGE = 100;
+export const MAX_PUBLIC_COMPANIES_PAGE = 50;
+export const MAX_PUBLIC_REVIEWS_PAGE = 50;
+export const MAX_COMPANY_SEARCH_QUERY_LENGTH = 120;
+export const MAX_SITEMAP_JOBS_PAGE = 100;
+export const PUBLIC_STATS_CACHE_TTL_SECONDS = 60;
+export const PUBLIC_SALARY_CACHE_TTL_SECONDS = 120;
+export const PUBLIC_JOBS_META_CACHE_TAG = "public-jobs-meta" as const;

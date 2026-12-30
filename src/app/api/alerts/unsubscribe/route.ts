@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { unsubscribeJobAlertByToken } from "@/features/candidate/engagement/service";
 import { logger } from "@/lib/logger";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { extractTrustedClientIp } from "@/lib/request-ip";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,21 @@ const NO_STORE_HEADERS = {
  */
 export async function GET(request: Request): Promise<NextResponse> {
   try {
+    const clientIp = extractTrustedClientIp(request.headers) ?? "anonymous";
+    const rate = await checkRateLimit("token_verify", `alert-unsub:${clientIp}`);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { ok: false, error: "Too many requests" },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE_HEADERS,
+            "Retry-After": String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000))),
+          },
+        }
+      );
+    }
+
     const url = new URL(request.url);
     const rawToken = url.searchParams.get("token") ?? "";
     const result = await unsubscribeJobAlertByToken(rawToken);

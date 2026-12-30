@@ -47,6 +47,8 @@ const CODE_TO_VI: Readonly<Record<string, string>> = {
     "Yêu cầu đăng nhập bị chặn do khác nguồn truy cập. Vui lòng tải lại trang và thử lại.",
   FORBIDDEN:
     "Yêu cầu bị từ chối bởi chính sách bảo mật. Vui lòng tải lại trang và thử lại.",
+  BOT_DETECTED:
+    "Không thể xác minh phiên trình duyệt hợp lệ. Vui lòng tải lại trang hoặc tắt tiện ích chặn script rồi thử lại.",
   FAILED_TO_CREATE_USER: "Không thể tạo tài khoản lúc này. Vui lòng thử lại.",
   FAILED_TO_CREATE_SESSION:
     "Không thể khởi tạo phiên đăng nhập lúc này. Vui lòng thử lại.",
@@ -96,6 +98,8 @@ const CODE_TO_EN: Readonly<Record<string, string>> = {
     "Sign-in request was blocked due to a cross-site navigation check. Please reload the page and try again.",
   FORBIDDEN:
     "Request rejected by security policy. Please reload the page and try again.",
+  BOT_DETECTED:
+    "Unable to verify your browser session. Please reload the page or disable strict script blockers and try again.",
   FAILED_TO_CREATE_USER: "Unable to create your account right now. Please try again.",
   FAILED_TO_CREATE_SESSION:
     "Unable to start a sign-in session right now. Please try again.",

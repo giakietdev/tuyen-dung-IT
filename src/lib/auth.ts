@@ -336,6 +336,16 @@ export const auth = betterAuth({
       // Mandatory for Supabase Realtime auth.uid() UUID compatibility
       generateId: "uuid",
     },
+    ipAddress: {
+      // Prioritize Vercel Edge's unspoofable single-IP header so spoofed X-Forwarded-For chains
+      // never collapse Better Auth's rate-limiter into the shared "no-trusted-ip" bucket.
+      ipAddressHeaders: [
+        "x-vercel-forwarded-for",
+        "cf-connecting-ip",
+        "x-real-ip",
+        "x-forwarded-for",
+      ],
+    },
   },
   user: {
     fields: {

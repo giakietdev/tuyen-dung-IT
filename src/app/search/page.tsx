@@ -14,8 +14,9 @@ import {
   type JobSearchFilters,
 } from "@/features/jobs/schemas";
 import { getCachedSearchPublicJobs, listSkillsWithActiveCounts } from "@/features/jobs/queries";
-import { APP_URL_DEFAULT } from "@/lib/constants";
+import { APP_URL_DEFAULT, PUBLIC_STATS_CACHE_TTL_SECONDS } from "@/lib/constants";
 import { getServerI18n } from "@/lib/i18n-server";
+import { runWithPublicDataCache } from "@/lib/public-cache";
 import { getOptionalRequestSession } from "@/lib/request-session";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +71,11 @@ export default async function SearchPage({
 
   const [result, skillsOptions, session] = await Promise.all([
     getCachedSearchPublicJobs(JSON.stringify(filters)),
-    listSkillsWithActiveCounts(),
+    runWithPublicDataCache(
+      ["public-skills-active-counts"],
+      PUBLIC_STATS_CACHE_TTL_SECONDS,
+      () => listSkillsWithActiveCounts()
+    ),
     getOptionalRequestSession(),
   ]);
 

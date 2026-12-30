@@ -3,7 +3,9 @@ import { z } from "zod";
 import { JOB_LEVELS } from "@/db/schema/jobs";
 import { extractClientIp } from "@/features/agent-readiness/catalog";
 import { getSalaryBenchmark } from "@/features/salary/benchmark";
+import { PUBLIC_SALARY_CACHE_TTL_SECONDS } from "@/lib/constants";
 import { isValidCitySlug } from "@/lib/locations";
+import { runWithPublicDataCache } from "@/lib/public-cache";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -72,11 +74,21 @@ export async function GET(request: Request) {
     );
   }
 
-  const benchmark = await getSalaryBenchmark({
-    level: parsed.data.level ?? null,
-    skillSlug: parsed.data.skill ?? null,
-    citySlug: parsed.data.city ?? null,
-  });
+  const benchmark = await runWithPublicDataCache(
+    [
+      "public-salary-benchmark",
+      parsed.data.level ?? "all",
+      parsed.data.skill?.toLowerCase() ?? "all",
+      parsed.data.city?.toLowerCase() ?? "all",
+    ],
+    PUBLIC_SALARY_CACHE_TTL_SECONDS,
+    () =>
+      getSalaryBenchmark({
+        level: parsed.data.level ?? null,
+        skillSlug: parsed.data.skill ?? null,
+        citySlug: parsed.data.city ?? null,
+      })
+  );
 
   return NextResponse.json(
     {

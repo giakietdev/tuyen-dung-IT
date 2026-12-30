@@ -6,8 +6,9 @@ import { PublicShellServer } from "@/components/jobs/public-shell-server";
 import { buttonVariants } from "@/components/ui/button";
 import { getSalaryBenchmark } from "@/features/salary/benchmark";
 import { SalaryBenchmarkSection } from "@/features/salary/components/salary-benchmark-section";
-import { APP_URL_DEFAULT } from "@/lib/constants";
+import { APP_URL_DEFAULT, PUBLIC_SALARY_CACHE_TTL_SECONDS } from "@/lib/constants";
 import { getServerI18n } from "@/lib/i18n-server";
+import { runWithPublicDataCache } from "@/lib/public-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SalaryCalculatorPage() {
   const [{ t }, initialBenchmark] = await Promise.all([
     getServerI18n(),
-    getSalaryBenchmark(),
+    runWithPublicDataCache(
+      ["public-salary-benchmark", "all", "all", "all"],
+      PUBLIC_SALARY_CACHE_TTL_SECONDS,
+      () => getSalaryBenchmark()
+    ),
   ]);
 
   return (

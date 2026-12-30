@@ -33,7 +33,7 @@ import {
   type CompanyReviewSortOption,
 } from "@/features/reviews/queries";
 import { buildOrganizationJsonLd, serializeJsonLdSafe } from "@/features/seo/json-ld";
-import { APP_URL_DEFAULT } from "@/lib/constants";
+import { APP_URL_DEFAULT, MAX_PUBLIC_REVIEWS_PAGE } from "@/lib/constants";
 import { getPortfolioDemoBadgeLabel, isPortfolioDemoOrg } from "@/lib/demo-showcase";
 import { resolveCompanyMapLocation } from "@/lib/google-maps";
 import { formatCityLabel } from "@/lib/locations";
@@ -158,7 +158,9 @@ export default async function CompanyDetailPage({
   const reviewSort = parseReviewSortParam(pickFirstParam(rawSearchParams.reviewSort));
   const parsedReviewPage = Number.parseInt(pickFirstParam(rawSearchParams.reviewPage) || "1", 10);
   const reviewPage =
-    Number.isFinite(parsedReviewPage) && parsedReviewPage >= 1 ? parsedReviewPage : 1;
+    Number.isFinite(parsedReviewPage) && parsedReviewPage >= 1
+      ? Math.min(MAX_PUBLIC_REVIEWS_PAGE, parsedReviewPage)
+      : 1;
 
   // PM-011 pool concurrency budget: run 3 lightweight user queries first, then
   // `getCompanyReviewsPageData` sequentially so nested Promise.all never exceeds 4.

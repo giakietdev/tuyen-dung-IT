@@ -20,7 +20,9 @@ import {
   type ToggleJobAlertResult,
   type ToggleSavedJobResult,
 } from "@/features/candidate/engagement/service";
+import { verifyBotIdBasic } from "@/lib/botid";
 import { logger } from "@/lib/logger";
+import { extractTrustedClientIp } from "@/lib/request-ip";
 
 export interface EngagementActionErrorResult {
   ok: false;
@@ -73,21 +75,6 @@ function safeRevalidatePath(path: string): void {
   } catch {
     // No-op when invoked outside Next.js request lifecycle (e.g. integration tests)
   }
-}
-
-function extractClientIp(reqHeaders?: Headers): string | undefined {
-  if (!reqHeaders) {
-    return undefined;
-  }
-  const forwardedFor = reqHeaders.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
-    }
-  }
-  const realIp = reqHeaders.get("x-real-ip")?.trim();
-  return realIp || undefined;
 }
 
 function handleEngagementError(
@@ -159,6 +146,17 @@ export async function createJobAlertAction(
   input: CreateJobAlertInput
 ): Promise<CreateJobAlertActionResult> {
   try {
+    const botCheck = await verifyBotIdBasic("action:create_job_alert");
+    if (!botCheck.allowed) {
+      return {
+        ok: false,
+        code: "BOT_DETECTED",
+        statusCode: 403,
+        error:
+          "Không thể xác minh phiên trình duyệt hợp lệ. Vui lòng tải lại trang hoặc tắt tiện ích chặn script rồi thử lại.",
+      };
+    }
+
     const reqHeaders = await resolveRequestHeaders();
     let userId: string | null = null;
     let userEmailVerified = false;
@@ -181,7 +179,7 @@ export async function createJobAlertAction(
       userId,
       userEmailVerified,
       fallbackEmail,
-      clientKey: extractClientIp(reqHeaders),
+      clientKey: extractTrustedClientIp(reqHeaders) ?? undefined,
     });
 
     safeRevalidatePath("/candidate/alerts");

@@ -23,6 +23,7 @@ import {
   createEmptyCompanyReviewSummary,
   type ReviewScoringInput,
 } from "@/features/reviews/scoring";
+import { MAX_PUBLIC_REVIEWS_PAGE } from "@/lib/constants";
 import type {
   CompanyReviewSummary,
   InterviewSubRatings,
@@ -230,7 +231,7 @@ export async function getCompanyReviewsPageData(
   const now = params.now ?? new Date();
   const page =
     typeof params.page === "number" && Number.isFinite(params.page) && params.page >= 1
-      ? Math.floor(params.page)
+      ? Math.min(MAX_PUBLIC_REVIEWS_PAGE, Math.floor(params.page))
       : 1;
   const rawPageSize =
     typeof params.pageSize === "number" && Number.isFinite(params.pageSize)
